@@ -1,0 +1,41 @@
+[package]
+name = "clodagy"
+version = "0.60.5"
+edition = "2024"
+rust-version = "1.93"
+description = "Espaço de trabalho nativo para agentes de terminal no Linux"
+
+[dependencies]
+alacritty_terminal = "=0.25.1"
+async-channel = "=2.5.0"
+async-io = "=2.6.0"
+arboard = "=3.7.0"
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
+base64 = "=0.22.1"
+eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+futures-lite = "=2.6.1"
+egui_commonmark = { version = "=0.20.0", default-features = false, features = ["pulldown_cmark"] }
+egui_dock = "=0.16.0"
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
+libc = "=0.2.183"
+pulldown-cmark = { version = "=0.12.2", default-features = false }
+quick-xml = "=0.41.0"
+raw-window-handle = "=0.6.2"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.149"
+shlex = "=2.0.1"
+syntect = { version = "=5.3.0", default-features = false, features = ["default-syntaxes", "default-themes", "regex-fancy"] }
+subtle = "=2.6.1"
+tokio = { version = "=1.52.3", features = ["net", "rt", "sync", "time"] }
+toml_edit = { version = "=0.25.21", default-features = false, features = ["parse"] }
+url = "=2.5.9"
+wayland-client = { version = "=0.31.15", features = ["system", "dlopen"] }
+wayland-protocols = { version = "=0.32.13", features = ["client", "staging"] }
+x11rb = "=0.13.2"
+zbus = { version = "=5.19.0", default-features = false, features = ["async-io"] }
+
+[profile.release]
+strip = "debuginfo"
+
+[profile.dev]
+debug = 0

@@ -1,0 +1,41 @@
+[
+  {
+    "scenario": "Janela antes do envio",
+    "sessions": 0,
+    "seconds": 2.05,
+    "app_pss_mib": 51.11,
+    "app_cpu_pct": 0.0,
+    "cli_pss_mib": 0,
+    "cli_cpu_pct": 0.0,
+    "ai_memory_pss_mib": 0,
+    "ai_memory_cpu_pct": 0.0,
+    "total_pss_mib": 51.11,
+    "total_cpu_pct": 0.0
+  },
+  {
+    "scenario": "Durante o turno delegado",
+    "sessions": 1,
+    "seconds": 2.02,
+    "app_pss_mib": 76.09,
+    "app_cpu_pct": 0.0,
+    "cli_pss_mib": 812.74,
+    "cli_cpu_pct": 6.42,
+    "ai_memory_pss_mib": 0,
+    "ai_memory_cpu_pct": 0.0,
+    "total_pss_mib": 888.83,
+    "total_cpu_pct": 6.42
+  },
+  {
+    "scenario": "Apos o turno, CLI conectada",
+    "sessions": 1,
+    "seconds": 2.21,
+    "app_pss_mib": 76.09,
+    "app_cpu_pct": 0.0,
+    "cli_pss_mib": 801.94,
+    "cli_cpu_pct": 0.0,
+    "ai_memory_pss_mib": 0,
+    "ai_memory_cpu_pct": 0.0,
+    "total_pss_mib": 878.03,
+    "total_cpu_pct": 0.0
+  }
+]

@@ -1,0 +1,98 @@
+{
+  "kernel": "7.0.0-44-generic",
+  "arch": "x86_64",
+  "profile": "release",
+  "display": ":101",
+  "dimensions": [
+    1130,
+    740
+  ],
+  "scenarios": [
+    {
+      "scenario": "Sem sessões",
+      "sessions": 0,
+      "seconds": 2.05,
+      "app_pss_mib": 48.63,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 0,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 48.63,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Uma CLI de teste em repouso",
+      "sessions": 1,
+      "seconds": 2.06,
+      "app_pss_mib": 54.62,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 6.24,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 60.85,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Quatro CLIs em repouso",
+      "sessions": 4,
+      "seconds": 2.07,
+      "app_pss_mib": 60.47,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 24.42,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 84.88,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Rajada de saída",
+      "sessions": 4,
+      "seconds": 2.49,
+      "app_pss_mib": 62.86,
+      "app_cpu_pct": 115.27,
+      "cli_pss_mib": 24.48,
+      "cli_cpu_pct": 8.43,
+      "total_pss_mib": 87.34,
+      "total_cpu_pct": 123.7
+    },
+    {
+      "scenario": "Após oito ciclos de abertura e fechamento",
+      "sessions": 4,
+      "seconds": 2.08,
+      "app_pss_mib": 63.01,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 24.48,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 87.49,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Repouso após uso",
+      "sessions": 4,
+      "seconds": 4.16,
+      "app_pss_mib": 63.0,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 28.07,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 91.06,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Reaberto com layout salvo",
+      "sessions": 0,
+      "seconds": 2.05,
+      "app_pss_mib": 45.95,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 0,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 45.95,
+      "total_cpu_pct": 0.0
+    }
+  ],
+  "binary_sha256": "4ad39e8227cb235c21f176937a59dc28388bf22888483a63cffb6796d8e06f33",
+  "distribution": "Ubuntu 26.04.1 LTS",
+  "libc": [
+    "glibc",
+    "2.43"
+  ],
+  "software_gl": "1",
+  "mesa_threads": "2",
+  "output_bytes": 14942208
+}

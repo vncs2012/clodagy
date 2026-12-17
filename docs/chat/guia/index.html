@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clodagy na prática · Guia ilustrado da versão 0.48.0</title>
+<meta name="description" content="Como usar o Clodagy no Linux e no celular. Um tutorial ilustrado para criar conversas, importar a seu-bugnaldo, acompanhar agentes e revisar entregas.">
+<style>
+:root {
+  color-scheme:light;
+  --bg:#edf1f9; --paper:#fff; --ink:#111e39; --mid:#41516e; --muted:#536784;
+  --line:#d9e1ee; --tint:#eef3ff; --blue:#284cca; --green:#006754; --mint:#e9f8f2;
+  --amber:#854304; --sand:#fff5e6; --rail:#101a30;
+  font-family:Lato,"Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  -webkit-text-size-adjust:100%; scroll-padding-top:20px;
+}
+* {box-sizing:border-box}
+body,h1,h2,h3,p,ol,ul,figure,blockquote {margin:0}
+body {font-size:17px;line-height:1.52;color:var(--ink);background:var(--bg);overflow-wrap:anywhere}
+strong,b {font-weight:750}
+a {color:var(--blue);text-decoration-thickness:1px;text-underline-offset:.16em}
+button,select {font:inherit;cursor:pointer;color:inherit}
+a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #008467;outline-offset:3px}
+.rail {background:var(--rail);position:fixed;inset:0 auto 0 0;width:262px;padding:28px 15px 18px;color:#f6f9ff;overflow:auto}
+.brand,.folio,.bottom,.rail a,.quick a,.bar,.quote-top,.line {display:flex;align-items:center}
+.brand {gap:11px;padding:0 10px}
+.brand img {width:40px;height:40px}
+.brand b {display:block;font-size:22px;letter-spacing:-.03em;line-height:1.12}
+.brand small {display:block;font-size:13px;color:#c0cfe7}
+.rail nav {margin:30px 0 20px}
+.rail a {gap:11px;min-height:42px;padding:8px 12px;margin-bottom:3px;color:#d5def0;font-size:15px;line-height:1.25;border-radius:8px;text-decoration:none}
+.rail a span {font-size:12px;font-weight:700;color:#99b2d6}
+.rail a:hover {background:#202e49}
+.rail a[aria-current=true] {background:#293f69;color:#fff}
+.rail a[aria-current=true] span {color:#84efce}
+.rail a:focus-visible {outline-color:#8beacc;outline-offset:-1px}
+.rail .label {padding:16px 12px 8px;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#95abd0}
+.rail .fine {font-size:13px;padding:14px 12px;color:#bac9e5;border-top:1px solid #304465}
+.skip {position:absolute;left:-10000px}
+.skip:focus {position:fixed;left:10px;top:8px;z-index:9;padding:6px 12px;background:var(--paper)}
+.bar {display:none}
+main {margin-left:262px;padding:28px clamp(12px,3vw,54px) 40px}
+article {max-width:950px;margin:0 auto 25px;background:var(--paper);border-radius:18px;box-shadow:0 6px 25px #2335530b;padding:clamp(24px,4.3vw,60px);border:1px solid var(--line)}
+.folio,.bottom {justify-content:space-between;gap:10px}
+.folio {font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:24px}
+.folio .line {gap:9px;font-size:16px;color:var(--ink);font-weight:800}
+.folio img {height:26px;width:26px;vertical-align:middle}
+.folio small {font-size:12px;color:var(--muted);font-weight:500}
+.folio .part {display:flex;align-items:center;gap:12px}
+.folio .part b {color:var(--blue);font-size:15px}
+.tag {text-transform:uppercase;font-size:12px;font-weight:850;letter-spacing:.135em;color:var(--blue);display:flex;gap:9px;align-items:center;margin-bottom:8px}
+.tag:before {content:"";width:18px;height:3px;background:currentColor;border-radius:10px}
+h1,h2 {font-size:clamp(30px,3.35vw,46px);line-height:1.09;letter-spacing:-.037em;font-weight:860;text-wrap:balance}
+h1 {font-size:clamp(36px,4.1vw,58px)}
+.lead {font-size:1.12em;color:var(--mid);max-width:68ch;margin-top:12px;line-height:1.44;text-wrap:pretty}
+h3 {font-size:1.18em;line-height:1.23;font-weight:800;letter-spacing:-.018em;margin:21px 0 7px}
+p+p {margin-top:.65em}
+p,li,blockquote,dd {text-wrap:pretty}
+code,kbd {font:600 .92em/1.3 "Liberation Mono",monospace;letter-spacing:-.025em}
+code {color:var(--blue)}
+kbd {display:inline-block;white-space:nowrap;font-size:.82em;color:var(--ink);padding:2px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--bg)}
+.steps {list-style:none;padding:0;counter-reset:step;margin-top:20px}
+.steps li {counter-increment:step;position:relative;padding-left:38px;min-height:28px;margin-bottom:13px}
+.steps li:last-child {margin-bottom:0}
+.steps li:before {content:counter(step);display:grid;place-items:center;color:var(--blue);background:var(--tint);border-radius:50%;font-size:.88em;line-height:1;font-weight:820;position:absolute;top:0;left:0;width:27px;height:27px}
+.note,.hint,.prompt {padding:15px 18px;margin-top:19px;border-radius:10px;background:var(--mint)}
+.hint {background:var(--sand)}
+.note b {color:var(--green)}
+.hint b {color:var(--amber)}
+.prompt {background:var(--tint);border-left:3px solid var(--blue);border-radius:0 10px 10px 0}
+.quote-top {min-height:22px;gap:15px;justify-content:space-between;margin-bottom:5px;font-size:.88em;font-weight:800;color:var(--blue)}
+.copy {background:var(--paper);border:1px solid var(--line);border-radius:7px;min-height:38px;padding:5px 12px;font-size:14px}
+.copy:hover {border-color:var(--blue)}
+blockquote {line-height:1.49;user-select:all}
+figure {margin-top:22px}
+figure img {width:100%;display:block;border-radius:12px;background:#111318}
+.zoom {display:block;background:none;padding:0;border:0;width:100%;border-radius:12px;cursor:zoom-in}
+figcaption {margin-top:7px;color:var(--muted);font-size:.84em;line-height:1.38}
+.split,.columns,.duo,.quick {display:grid;gap:24px}
+.split {grid-template-columns:minmax(0,1fr) 34%;align-items:start;margin-top:23px;gap:32px}
+.split figure,.split .steps,.split h3:first-child,.columns h3:first-child {margin-top:0}
+.phone img,.phone .zoom {border-radius:18px}
+.phone {max-width:305px;margin-inline:auto}
+.duo {grid-template-columns:1fr 1fr;gap:22px;margin:19px auto 0;max-width:650px}
+.duo figure {margin-top:0;max-width:100%}
+.columns {grid-template-columns:1fr 1fr;margin-top:20px;gap:28px}
+.quick {grid-template-columns:1fr 1fr;column-gap:24px;row-gap:0}
+.quick a {min-height:45px;justify-content:space-between;border-bottom:1px solid var(--line);font-size:.94em;text-decoration:none;gap:10px;font-weight:700;padding:5px 0}
+.quick a span {font-size:.85em;color:var(--muted);font-weight:700}
+.bottom {margin-top:30px;padding-top:13px;border-top:1px solid var(--line);font-size:.86em;font-weight:700;color:var(--muted)}
+.bottom a {padding-block:7px;text-decoration:none}
+.bottom a:last-child {text-align:right}
+.bottom a:hover,.quick a:hover {text-decoration:underline}
+.rows {display:grid;margin-top:16px}
+.lineitem {display:grid;grid-template-columns:29% minmax(0,1fr);gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.lineitem>strong {line-height:1.4}
+.rowtext {color:var(--mid)}
+.key {color:var(--blue)}
+.keys {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 26px}
+.keys p {margin:0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:7px;padding:7px 0;font-size:.95em}
+.fine {font-size:.86em;line-height:1.45;color:var(--muted);margin-top:18px}
+dialog {width:min(1280px,98vw);max-width:98vw;max-height:97dvh;padding:0;border:0;background:#111318;color:#f1f7ff;border-radius:14px;overflow:hidden}
+dialog::backdrop {background:#06112cdc}
+dialog header {display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 14px;background:#172543;font-size:15px}
+dialog button {border:1px solid #8fa1c2;border-radius:8px;background:transparent;padding:7px 12px;min-height:42px}
+#photo {max-height:calc(97dvh - 82px);overflow:auto;overscroll-behavior:contain}
+#photo img {display:block;max-height:calc(97dvh - 82px);max-width:100%;margin:auto}
+#photo.full img {max-width:none;max-height:none}
+@media screen and (prefers-color-scheme:dark) {
+  :root{color-scheme:dark;--bg:#0b1020;--paper:#151f33;--ink:#f0f5ff;--mid:#cad5ed;--muted:#b3c3e1;--line:#334563;--tint:#223457;--blue:#a6c6ff;--green:#7de4c8;--mint:#123934;--amber:#ffd29b;--sand:#3e3024;--rail:#10192b}
+}
+@media screen and (max-width:1000px) {
+  :root {scroll-padding-top:80px}
+  .rail {display:none}
+  .bar {position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;gap:14px;background:var(--rail);color:#fff;padding:10px 18px}
+  .bar .brand {padding:0;gap:8px}
+  .bar .brand b {font-size:18px}
+  .bar .brand img {width:30px;height:30px}
+  .bar select {min-width:0;max-width:70%;height:43px;background:#213358;color:white;font-size:16px;border:1px solid #526a94;padding:5px 8px;border-radius:8px}
+  main {margin-left:0;padding:14px}
+}
+@media screen and (max-width:690px) {
+  body {font-size:16px}
+  main {padding:0}
+  article {padding:24px 19px 28px;border:0;border-radius:0;margin-bottom:10px}
+  .folio {padding-bottom:10px;margin-bottom:18px}
+  .folio img,.folio .line b {display:none}
+  .folio .line {gap:0}
+  .tag {font-size:11.5px}
+  .bar {padding:9px 14px;gap:10px}
+  .bar select {width:100%}
+  h1 {font-size:35px} h2 {font-size:30px}
+  .lead {font-size:1.05em}
+  .steps li {padding-left:35px}
+  .split,.columns,.keys {grid-template-columns:1fr;gap:18px}
+  .keys {row-gap:2px}
+  .split figure {max-width:270px}
+  .split .narrow {max-width:330px}
+  .quick {grid-template-columns:1fr}
+  .duo {gap:13px}
+  .lineitem {grid-template-columns:1fr;gap:3px}
+  .note,.hint,.prompt {padding:13px 15px}
+  .phone img,.phone .zoom {border-radius:10px}
+  .zoom {border-radius:8px}
+  .bottom {margin-top:24px}
+  .bottom a:first-child {flex-shrink:0}
+  .quote-top {gap:6px}
+  .copy {min-height:43px}
+}
+@media screen and (max-width:420px) {
+  .bar .brand b {display:none}
+  .bar select {max-width:calc(100% - 45px)}
+  .duo {grid-template-columns:1fr;gap:22px}
+  .duo figure {max-width:270px}
+}
+@page {size:A4;margin:0}
+@media print {
+  * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body {font-size:11.55pt;line-height:1.425;background:white}
+  .rail,.bar,.skip,dialog,.copy {display:none!important}
+  main {margin:0;padding:0}
+  article {position:relative;break-before:page;box-shadow:none;max-width:none;width:210mm;height:296.7mm;margin:0;border:0;border-radius:0;padding:12mm 15mm 14mm}
+  article:first-child {break-before:auto}
+  .folio {font-size:10pt;margin-bottom:5.5mm;padding-bottom:2.8mm}
+  .folio .line {font-size:12pt}
+  .tag {font-size:9.3pt;margin-bottom:1.8mm}
+  h1 {font-size:30pt}
+  h2 {font-size:25pt}
+  h3 {font-size:13.65pt;margin:4.4mm 0 1.6mm}
+  .lead {font-size:12.6pt;margin-top:2.4mm;line-height:1.39}
+  a {text-decoration:none}
+  figure {margin-top:4.7mm}
+  figure img {width:auto;max-width:100%;max-height:126mm;margin-inline:auto;border-radius:8px}
+  figcaption {font-size:9.65pt;margin-top:1.8mm;line-height:1.3}
+  .steps {margin-top:4mm}
+  .steps li {padding-left:8.7mm;min-height:25px;margin-bottom:2.75mm}
+  .steps li:before {width:24px;height:24px}
+  .columns {margin-top:4.7mm;gap:7mm}
+  .split {grid-template-columns:1fr 63mm;gap:8mm;margin-top:6.2mm}
+  .split .phone img,.narrow img {width:100%;max-height:none;border-radius:12px}
+  .duo {max-width:none;width:147mm;gap:9mm;margin-top:5mm}
+  .duo img {width:100%;max-height:none;border-radius:11px}
+  .note,.hint,.prompt {padding:3.3mm 4mm;margin-top:4mm}
+  .quote-top {min-height:0;margin-bottom:1mm}
+  .rows {margin-top:3.7mm}
+  .lineitem {padding:2.25mm 0}
+  .quick {gap:0 8mm}
+  .quick a {min-height:9mm;font-size:10.8pt}
+  .bottom {position:absolute;left:15mm;right:15mm;bottom:8.7mm;font-size:9.7pt;margin:0;padding-top:3mm;line-height:1.25}
+  .bottom a {padding:0}
+  .keys {gap:1.4mm 7mm}
+  .keys p {padding:1.5mm 0}
+  .zoom {cursor:auto}
+}
+figure img {height:auto}
+figure + p:not(.note):not(.hint), .prompt + p {margin-top:15px}
+#inicio .split {grid-template-columns:1fr 33%}
+#inicio .split .phone {max-width:280px}
+#inicio .lead {max-width:59ch}
+#ajuda .lineitem {grid-template-columns:27% 1fr}
+@media screen and (max-width:690px) {
+  #inicio .split,#ajuda .lineitem {grid-template-columns:1fr}
+  .folio .line {font-size:14px}
+}
+@media print {
+  #inicio .split {grid-template-columns:1fr 60mm;gap:7.3mm}
+  #inicio .lead {max-width:none}
+  #sala .duo {width:139mm;gap:9mm}
+  #ajuda .lineitem {padding:2.6mm 0}
+  #rotina figure img,#bugnaldo figure img,#rodada figure img,#decisoes figure img {max-height:113.5mm}
+  #git .split {grid-template-columns:1fr 65mm}
+  #git .narrow img {max-height:86mm;object-fit:contain}
+  #git .narrow {align-self:center}
+}
+@media print {
+  #decisoes,#rotina,#ajuda {font-size:11.1pt;line-height:1.36}
+  #decisoes .lineitem,#rotina .lineitem {padding:1.9mm 0}
+  #ajuda .lineitem {padding:2.15mm 0}
+  #ajuda .keys p {padding:1.25mm 0}
+}
+.copy-help:not(:empty) {display:block;margin-top:8px;color:var(--mid)}
+@media print {
+  .copy-help {display:none!important}
+  #rodada figure img {max-height:109mm}
+}
+
+</style></head>
+<body>
+<a class="skip" href="#inicio">Ir para o tutorial</a>
+<aside class="rail">
+<div class="brand"><img src="icone.png" alt="" width="30" height="30"><div><b>Clodagy</b><small>Guia prático · 0.48.0</small></div></div>
+<nav aria-label="Capítulos">
+<div class="label">Primeiros passos</div>
+<a href="#inicio"><span>01</span>Primeira conversa</a>
+<a href="#conectar"><span>02</span>Conectar o celular</a>
+<a href="#tarefa"><span>03</span>Projeto e tarefa</a>
+<a href="#conversa"><span>04</span>Chat e subagentes</a>
+<div class="label">Equipes</div>
+<a href="#montar"><span>05</span>Editor visual</a>
+<a href="#bugnaldo"><span>06</span>Importar seu-bugnaldo</a>
+<a href="#rodada"><span>07</span>Chat e execução</a>
+<a href="#decisoes"><span>08</span>Liberações e pareceres</a>
+<a href="#sala"><span>09</span>Equipe no celular</a>
+<div class="label">Rotina e revisão</div>
+<a href="#git"><span>10</span>Git e checkpoints</a>
+<a href="#rotina"><span>11</span>Painel, fila e agenda</a>
+<a href="#consumo"><span>12</span>Memória e consumo</a>
+<a href="#ajuda"><span>13</span>Atalhos e soluções</a>
+</nav>
+<p class="fine">Clique em uma captura para ampliá-la. Os exemplos podem ser copiados para o chat.</p></aside>
+<div class="bar"><div class="brand"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b></div><select id="picker" aria-label="Ir para o capítulo">
+<option value="inicio">01 · Primeira conversa</option>
+<option value="conectar">02 · Conectar o celular</option>
+<option value="tarefa">03 · Projeto e tarefa</option>
+<option value="conversa">04 · Chat e subagentes</option>
+<option value="montar">05 · Editor visual</option>
+<option value="bugnaldo">06 · Importar seu-bugnaldo</option>
+<option value="rodada">07 · Chat e execução</option>
+<option value="decisoes">08 · Liberações e pareceres</option>
+<option value="sala">09 · Equipe no celular</option>
+<option value="git">10 · Git e checkpoints</option>
+<option value="rotina">11 · Painel, fila e agenda</option>
+<option value="consumo">12 · Memória e consumo</option>
+<option value="ajuda">13 · Atalhos e soluções</option>
+</select></div>
+<main>
+<article id="inicio" aria-labelledby="title-1" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Primeiros passos<b>01 / 13</b></span></div>
+<div class="tag">Guia prático  /  Linux e Mobile 2.0</div><h1 id="title-1">Clodagy na prática</h1>
+<p class="lead">Comece pelo celular. Peça três testes para um formulário e confira a mesma conversa no computador. Você pode fazer este exercício sem abrir um projeto.</p>
+<div class="split"><div><ol class="steps">
+<li><strong>Abra o link privado</strong> com o Tailscale conectado. Mantenha o Clodagy aberto no PC. Se precisar do link, veja a <a href="#conectar">página 2</a>.</li>
+<li>Em <strong>Tarefas → Nova conversa</strong>, escolha <strong>Sem projeto</strong> e um agente com login ativo, como <strong>Codex CLI</strong>.</li>
+<li>Dê o nome <strong>Testes do cadastro</strong>, toque em <strong>Criar conversa</strong> e envie a mensagem abaixo.</li>
+</ol><div class="prompt"><div class="quote-top">Primeiro pedido</div><blockquote>Liste três testes para um cadastro com e-mail obrigatório. Dê a entrada e o resultado esperado. Responda em texto, sem usar ferramentas nem alterar arquivos.</blockquote></div><p class="note"><b>Confira o resultado.</b> Procure uma resposta com e-mail vazio, inválido e válido. No PC, pressione <kbd>Ctrl+Alt+K</kbd> e busque o nome da tarefa.</p></div><figure class="phone"><img src="novocel.png" alt="Formulário Nova conversa com Sem projeto, Codex CLI e Testes do cadastro." width="585" height="1266"></figure></div><h3>O que você quer fazer?</h3><nav class="quick" aria-label="Índice do guia"><a href="#conectar">Conectar o celular <span>02</span></a><a href="#tarefa">Projeto e tarefa <span>03</span></a><a href="#conversa">Chat e subagentes <span>04</span></a><a href="#montar">Editor visual <span>05</span></a><a href="#bugnaldo">Importar seu-bugnaldo <span>06</span></a><a href="#rodada">Chat e execução <span>07</span></a><a href="#decisoes">Liberações e pareceres <span>08</span></a><a href="#sala">Equipe no celular <span>09</span></a><a href="#git">Git e checkpoints <span>10</span></a><a href="#rotina">Painel, fila e agenda <span>11</span></a><a href="#consumo">Memória e consumo <span>12</span></a><a href="#ajuda">Atalhos e soluções <span>13</span></a></nav>
+<footer class="bottom"><span>Guia ilustrado</span><a href="#conectar">Conectar o celular →</a></footer>
+</article>
+<article id="conectar" aria-labelledby="title-2" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Primeiros passos<b>02 / 13</b></span></div>
+<div class="tag">Celular  /  Acesso remoto</div><h2 id="title-2">Abra ou recupere seu link privado</h2>
+<p class="lead">O Clodagy executa os agentes no computador. O celular mostra as conversas e envia os seus pedidos. Se já aparece <strong>Ao vivo</strong>, a conexão está pronta.</p>
+<figure class=""><img src="remoto.png" alt="Preferências do Clodagy com a seção Acesso remoto à esquerda e os botões Copiar link privado, Abrir painel neste PC e Manter link ao reabrir." width="1140" height="788"><figcaption>No computador, o cartão Acesso remoto fica em Preferências. A tela mostra o link disponível.</figcaption></figure><ol class="steps">
+<li>Conecte o PC e o celular à mesma rede <strong>Tailscale</strong>, com o HTTPS do Tailscale Serve habilitado. No PC, abra <kbd>Ctrl+Alt+P</kbd> → <strong>Acesso remoto</strong>. Se o acesso estiver desligado, clique em <strong>Ativar acesso remoto</strong>.</li>
+<li>Quando o link estiver disponível, clique em <strong>Copiar link privado</strong>. Abra o endereço completo no celular. Para reutilizá-lo nas próximas vezes, escolha <strong>Manter link ao reabrir</strong> no computador.</li>
+<li>No celular, use <strong>Painel → Instalar Clodagy</strong>. No Safari, use <strong>Compartilhar → Adicionar à Tela de Início</strong>. Se o atalho pedir conexão, cole o link inteiro e toque em <strong>Conectar</strong>.</li>
+</ol><p class="hint"><b>Guarde o link como uma senha.</b> Ele dá acesso às conversas. Se o compartilhar por engano, clique em <strong>Desativar</strong> no PC para revogá-lo e, depois, ative o acesso novamente.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#tarefa">Projeto e tarefa →</a></footer>
+</article>
+<article id="tarefa" aria-labelledby="title-3" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Primeiros passos<b>03 / 13</b></span></div>
+<div class="tag">Computador  /  Preparação</div><h2 id="title-3">Crie uma tarefa na pasta certa</h2>
+<p class="lead">Um <strong>projeto</strong> é a pasta de trabalho. Uma <strong>tarefa</strong> reúne a conversa, os terminais e o histórico de um objetivo. Você pode ter várias tarefas no mesmo projeto.</p>
+<ol class="steps">
+<li>Abra <strong>Agentes locais</strong> com <kbd>Ctrl+Alt+A</kbd>. A CLI é o programa do agente instalado no PC. Confira se está disponível e se você fez login nele. Volte a <strong>Tarefas</strong> com <kbd>Ctrl+Alt+B</kbd>.</li>
+<li>Para trabalhar com arquivos, use o <strong>+</strong> ao lado de <strong>Projetos</strong> ou <kbd>Ctrl+Alt+O</kbd> e escolha a pasta. Para uma pergunta avulsa, escolha <strong>Sem projeto</strong> em <strong>Nova tarefa</strong>.</li>
+<li>Clique em <strong>Nova tarefa</strong>. Confira a pasta, dê um nome, escolha agente e perfil. Marque <strong>Conversa</strong> e clique em <strong>Iniciar conversa</strong>.</li>
+</ol><figure class=""><img src="nova.png" alt="Janela Nova tarefa com pasta Loja, nome Revisar o cadastro, Codex CLI e modo Conversa selecionado." width="1140" height="788"><figcaption>Exemplo com o projeto fictício Loja. O modo Terminal abre a interface da própria CLI.</figcaption></figure><p class="note"><b>Vai editar o código em paralelo?</b> Em um projeto Git com pelo menos um commit, marque <strong>Usar branch e pasta próprias</strong> para separar as edições. Veja os cuidados na <a href="#git">página 10</a>.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#conversa">Chat e subagentes →</a></footer>
+</article>
+<article id="conversa" aria-labelledby="title-4" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Primeiros passos<b>04 / 13</b></span></div>
+<div class="tag">Computador  /  Conversa</div><h2 id="title-4">Continue de onde parou</h2>
+<p class="lead">Abra <strong>Testes do cadastro</strong>. Cada mensagem enviada gera um turno do agente. Use a mesma tarefa para aprofundar o assunto e manter o histórico junto.</p>
+<figure class=""><img src="conversa.png" alt="Conversa de exemplo com os três testes, a caixa de mensagem embaixo, o botão Terminal acima e a opção Delegar na lateral direita." width="1140" height="788"><figcaption>O exemplo mostra o projeto Loja. O exercício da página 1 também funciona sem projeto.</figcaption></figure><div class="prompt"><div class="quote-top">Segundo pedido</div><blockquote>Organize os três casos em uma tabela com entrada, resultado esperado e prioridade. Indique um caso que ainda falta testar. Não altere arquivos.</blockquote></div><ol class="steps">
+<li>Escolha <strong>Modelo</strong> e <strong>Esforço</strong> se o perfil oferecer essas opções. Use <kbd>Ctrl+Enter</kbd> para enviar. Para anexar uma skill, digite <kbd>/</kbd> no campo vazio e selecione-a com <kbd>Enter</kbd>.</li>
+<li>Para pedir uma segunda análise, abra <strong>Subagentes → + Delegar → Delegar instrução</strong>. Escreva a subtarefa, confira pasta e perfil e use <strong>Delegar e iniciar</strong>. A nova conversa pode consumir cota.</li>
+<li>Veja o retorno em <strong>Detalhes da execução</strong>. Para continuar com outra CLI, use <kbd>Ctrl+Alt+G</kbd>, selecione o contexto e confira <strong>Revisar envio</strong> antes de <strong>Enviar e trocar</strong>.</li>
+</ol>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#montar">Editor visual →</a></footer>
+</article>
+<article id="montar" aria-labelledby="title-5" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Equipes<b>05 / 13</b></span></div>
+<div class="tag">Computador  /  Equipe reutilizável</div><h2 id="title-5">Monte uma equipe de quatro papéis</h2>
+<p class="lead">Uma equipe é um modelo reutilizável. O exemplo abaixo se chama <strong>Oficina</strong>. Para partir de uma skill pronta, vá direto à <a href="#bugnaldo">página 6</a>.</p>
+<ol class="steps">
+<li>Abra <strong>Equipes</strong> com <kbd>Ctrl+Alt+E</kbd>. Clique em <strong>Usar exemplo</strong> e dê o nome <strong>Oficina</strong>. O exemplo começa com Implementação, Revisão e Testes.</li>
+<li>Em <strong>Editor visual</strong>, clique em <strong>+ Etapa</strong>. Dê a ela a função <strong>Entrega</strong>, escolha o perfil e escreva a instrução “Resuma as mudanças e as pendências. Não edite arquivos.”</li>
+<li>Ligue a saída de <strong>Revisão</strong> a <strong>Entrega</strong>. Repita de <strong>Testes</strong> para <strong>Entrega</strong>. Para reproduzir a pausa da página 8, selecione <strong>Revisão</strong> e marque <strong>Exigir liberação</strong>. Confira cada perfil e clique em <strong>Salvar equipe</strong>.</li>
+</ol><figure class=""><img src="editor.png" alt="Editor visual da equipe Oficina com Implementação à esquerda, Revisão e Testes em paralelo e Entrega à direita." width="1140" height="788"><figcaption>Para criar uma ligação, arraste a saída à direita do cartão até a etapa que depende dele.</figcaption></figure><p class="note"><b>Leia o fluxo pelas setas.</b> Depois da implementação, Revisão e Testes podem trabalhar em paralelo. A Entrega aguarda os dois. Mover os cartões só muda o desenho.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#bugnaldo">Importar seu-bugnaldo →</a></footer>
+</article>
+<article id="bugnaldo" aria-labelledby="title-6" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Equipes<b>06 / 13</b></span></div>
+<div class="tag">Computador  /  Skill local</div><h2 id="title-6">Importe a skill seu-bugnaldo</h2>
+<p class="lead">Importe a skill como uma equipe editável. A leitura local prepara os papéis e suas instruções sem iniciar os agentes.</p>
+<figure class=""><img src="../equipes-skills/implementacao.png" alt="Prévia de importação da seu-bugnaldo, com Implementar, Pleno e Dev com Sol médio selecionados e quatro etapas sugeridas." width="1140" height="900"><figcaption>O caminho da captura é de demonstração. No seu perfil, pesquise pelo nome da skill.</figcaption></figure><ol class="steps">
+<li>Em <strong>Equipes → Importar skill…</strong>, procure <strong>seu-bugnaldo</strong>. Se a busca não achar a skill, selecione o arquivo <code>SKILL.md</code> em <code>~/.agents/skills/seu-bugnaldo/</code>.</li>
+<li>Selecione <strong>Implementar</strong> e um único desenvolvedor, entre <strong>Júnior</strong>, <strong>Pleno</strong> e <strong>Sênior</strong>. Com Codex, marque <strong>Dev com Sol médio</strong> para usar GPT-6.2 Sol com esforço médio, se disponível no perfil.</li>
+<li>Confira cada instrução. Dev e Roteiro QA podem começar juntos. Testes aguarda o Dev e a Validação QA usa uma sessão nova. Clique em <strong>Usar no editor → Salvar equipe</strong>.</li>
+</ol><p>Confira as permissões de cada CLI. A importação copia instruções e deixa de fora os <em>hooks</em> e as restrições de ferramentas da skill. Para atualizar a cópia, use <strong>Reimportar…</strong>.</p><p class="note"><b>Escolha o menor fluxo necessário.</b> Use <strong>Só QA</strong> ou <strong>Só testes</strong> para validar. <strong>Triagem</strong> inclui uma etapa inicial. <strong>Alto risco</strong> escolhe Sênior e acrescenta revisão independente.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#rodada">Chat e execução →</a></footer>
+</article>
+<article id="rodada" aria-labelledby="title-7" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Equipes<b>07 / 13</b></span></div>
+<div class="tag">Computador  /  Orquestração</div><h2 id="title-7">Faça o primeiro pedido à equipe</h2>
+<p class="lead">Em <strong>Equipes → Chat de equipe</strong>, escolha Oficina. Dê o nome <strong>Cadastro</strong>, indique projeto e orquestrador e clique em <strong>Criar conversa</strong>. Para experimentar, use <strong>Sem projeto</strong>.</p>
+<div class="prompt"><div class="quote-top">Para ver o plano antes de executar</div><blockquote>@todos Conferir o cadastro e validar os campos.</blockquote></div><p>Envie com <kbd>Ctrl+Enter</kbd>. A menção <code>@todos</code> monta a prévia das etapas. Para só conhecer a tela, escolha <strong>Descartar plano</strong>. Para trabalhar no código, confirme primeiro a pasta do projeto.</p><figure class=""><img src="rodada.png" alt="Prévia Revisar rodada com os quatro papéis, as opções de compartilhamento e os botões Iniciar rodada e Descartar plano." width="1140" height="900"><figcaption>Rodada de demonstração sem projeto. Confira objetivo, instruções, perfis e permissões antes de iniciar.</figcaption></figure><p>Confira <strong>Paralelismo</strong> e <strong>Checkpoints</strong>. Clique em <strong>Iniciar rodada</strong>. Cada papel usa sua própria conversa. A síntese opcional consome um turno extra do orquestrador.</p><p>Para usar as etapas salvas, escolha <strong>Executar fluxo → Preparar execução</strong>. Informe o objetivo e clique em <strong>Revisar execução → Iniciar equipe</strong>.</p><p class="note"><b>Para chamar só um papel,</b> use <code>@Revisão</code> ou <code>@2</code> seguido do pedido. Sem menção, a mensagem já vai à CLI do orquestrador, que pode responder ou propor um plano.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#decisoes">Liberações e pareceres →</a></footer>
+</article>
+<article id="decisoes" aria-labelledby="title-8" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Equipes<b>08 / 13</b></span></div>
+<div class="tag">Computador  /  Acompanhamento</div><h2 id="title-8">Descubra por que a equipe parou</h2>
+<p class="lead">No chat da equipe, abra <strong>Fluxo</strong> e selecione a etapa destacada. Na tela abaixo, a etapa de Testes já terminou. A Entrega espera a Revisão, que precisa da sua liberação.</p>
+<figure class=""><img src="liberacao.png" alt="Fluxo com Revisão selecionada, status Aguardando liberação e botão Liberar etapa no canto inferior direito." width="1140" height="900"><figcaption>Em Atividade, selecione um agente para consultar o andamento e usar Abrir conversa.</figcaption></figure><div class="rows">
+  <div class="lineitem"><strong>Aguardando liberação</strong><p class="rowtext">Antes de iniciar, confira o pedido e acrescente referências se necessário. Clique em <strong>Liberar etapa</strong>.</p></div>
+  <div class="lineitem"><strong>Aguardando parecer</strong><p class="rowtext">O turno terminou. Confira a versão e as evidências. Para decidir manualmente, justifique e escolha <strong>Aprovar</strong> ou <strong>Reprovar</strong>.</p></div>
+  <div class="lineitem"><strong>Reprovada</strong><p class="rowtext">Ao fim da rodada, selecione a etapa e use <strong>Pedir correção</strong>. Revise o responsável e os testes que precisarão ser repetidos.</p></div>
+  <div class="lineitem"><strong>Interrompida</strong><p class="rowtext">Verifique os arquivos. Em <strong>Fluxo → Retomar rodada</strong>, confira as etapas restantes antes de confirmar.</p></div>
+</div><p class="hint"><b>Concluída indica o fim do turno.</b> Confira as evidências antes de aceitar a entrega. <strong>Cancelar pendentes</strong> mantém as etapas que já começaram.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#sala">Equipe no celular →</a></footer>
+</article>
+<article id="sala" aria-labelledby="title-9" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Equipes<b>09 / 13</b></span></div>
+<div class="tag">Celular  /  Agentes e etapas</div><h2 id="title-9">Veja o trabalho de cada agente</h2>
+<p class="lead">Abra <strong>Equipes</strong> na barra inferior e toque na sala desejada. As abas <strong>Conversa</strong> e <strong>Fluxo</strong> apresentam duas formas de acompanhar a mesma rodada.</p>
+<div class="duo"><figure class="phone"><img src="equipe.png" alt="Conversa da equipe Cadastro no celular com as respostas de Implementação, Revisão, Testes e Entrega." width="585" height="1266"><figcaption><strong>Conversa.</strong> Toque no nome do papel para abrir a conversa individual. Volte com <strong>‹ Equipes</strong>.</figcaption></figure><figure class="phone"><img src="fluxo.png" alt="Fluxo da equipe no celular, com Revisão selecionada e quatro etapas concluídas." width="585" height="1266"><figcaption><strong>Fluxo.</strong> Toque na etapa e veja os detalhes abaixo do mapa. Use a pinça ou <strong>−</strong> e <strong>+</strong>. Toque em <strong>Ajustar</strong> para reenquadrar.</figcaption></figure></div><h3>Para começar outra sala</h3><p>Em <strong>Equipes → Nova sala</strong>, escolha a equipe salva no computador, o projeto ou <strong>Sem projeto</strong> e o coordenador. Toque em <strong>Criar sala</strong>. A criação guarda uma cópia da equipe. O primeiro pedido só segue quando você toca em <strong>Enviar</strong>.</p><p class="note"><b>Quando aparece uma pendência,</b> você pode responder às aprovações de CLI compatíveis na conversa. Para iniciar um plano, liberar uma etapa ou emitir um parecer, volte ao computador.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#git">Git e checkpoints →</a></footer>
+</article>
+<article id="git" aria-labelledby="title-10" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Rotina e revisão<b>10 / 13</b></span></div>
+<div class="tag">Computador  /  Arquivos</div><h2 id="title-10">Proteja os arquivos antes de editar</h2>
+<p class="lead">Se o projeto usa Git e já tem um commit, você pode comparar o antes e o depois de uma tarefa. Comece verificando qual pasta e qual branch o agente vai usar.</p>
+<div class="split"><div><ol class="steps">
+<li>Na tarefa, pressione <kbd>Ctrl+Alt+Z</kbd> ou abra <strong>··· → Histórico Git e checkpoints</strong>. Confira a raiz e clique em <strong>Criar checkpoint</strong> antes de pedir alterações.</li>
+<li>Em uma equipe, abra <strong>Checkpoints</strong> na prévia da rodada. Marque cada etapa que vai editar arquivos. Confira também as que já vieram marcadas.</li>
+<li>Depois do turno, abra <strong>Alterações</strong> para inspecionar os arquivos. No histórico Git, clique em <strong>Revisar</strong> para comparar a pasta com o ponto salvo.</li>
+<li>Para desfazer uma edição, confira o que será substituído e encerre as execuções na pasta. Marque a confirmação e use <strong>Restaurar arquivos</strong> apenas se quiser aplicar essa troca.</li>
+</ol></div><figure class="narrow"><img src="../fase-9/revisar-checkpoint-diff-500.png" alt="Prévia de restauração do histórico Git com a diferença em vermelho e verde e a confirmação desmarcada." width="500" height="430"><figcaption>Exemplo de prévia antes de restaurar.</figcaption></figure></div><p class="hint"><b>O checkpoint cobre arquivos rastreados.</b> Arquivos novos ainda não rastreados, o índice do Git e os commits ficam fora da restauração. Em pasta compartilhada, a cópia inclui as edições de outros agentes. Antes de restaurar, feche também os terminais ativos na pasta. O Clodagy guarda uma cópia chamada <strong>Antes da restauração</strong>.</p><h3>Se dois agentes precisam editar ao mesmo tempo</h3><p>Na prévia, abra <strong>Paralelismo → Worktrees</strong>, marque as etapas que editam arquivos, confira a base e clique em <strong>Preparar pastas</strong>. Cada etapa marcada ganha uma pasta e uma branch a partir do commit atual, sem as edições pendentes. Para usar a mesma pasta, escolha <strong>Em sequência</strong>.</p><p>Se o QA depende de duas pastas separadas, use <strong>Integrar dependências</strong>. Ao final, abra <strong>Revisar integração</strong>, confira destino, commits e diferenças antes de <strong>Integrar localmente</strong>. A integração fica no computador, sem publicação automática.</p><p><strong>Tarefa individual com worktree.</strong> Faça os commits na pasta da tarefa e deixe as duas pastas sem alterações pendentes. Em <kbd>Ctrl+Alt+Z</kbd> → <strong>Integrar branch</strong>, confira o destino e as diferenças. Marque a confirmação e clique em <strong>Integrar localmente</strong>.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#rotina">Painel, fila e agenda →</a></footer>
+</article>
+<article id="rotina" aria-labelledby="title-11" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Rotina e revisão<b>11 / 13</b></span></div>
+<div class="tag">Computador  /  Organização</div><h2 id="title-11">Acompanhe várias tarefas de uma vez</h2>
+<p class="lead">Pressione <kbd>Ctrl+Alt+1</kbd>, abra <strong>Mosaico</strong> e escolha duas ou quatro posições. Use <strong>Fixar tarefa</strong> em cada uma. Fixar só muda o que você vê.</p>
+<figure class=""><img src="../paralelismo/mosaico.png" alt="Mosaico do Painel com quatro tarefas de projetos diferentes e botões para abrir, trocar ou desafixar." width="1140" height="900"><figcaption>Para agir em um cartão, escolha Abrir tarefa, Abrir decisão ou Abrir aprovação, conforme a situação.</figcaption></figure><div class="rows">
+  <div class="lineitem"><strong>Encadear pedidos</strong><p class="rowtext">Na conversa individual, abra <strong>Fila de mensagens → Nova mensagem</strong>. Escreva, use <strong>Guardar</strong> e repita. Escolha <strong>Iniciar fila</strong> ou <strong>Enviar após o turno</strong>. <strong>Pausar</strong> suspende os próximos envios.</p></div>
+  <div class="lineitem"><strong>Executar testes</strong><p class="rowtext">Em <strong>Receitas</strong> (<kbd>Ctrl+Alt+L</kbd>), salve o comando de teste. Confira a pasta antes de <strong>Executar</strong>. Acompanhe o andamento na aba <strong>Fila</strong>.</p></div>
+  <div class="lineitem"><strong>Repetir uma rotina</strong><p class="rowtext">Em <strong>Painel → Agendamentos → Novo agendamento</strong>, escolha tarefa ou equipe, pasta, objetivo e horário. Use <strong>Pedir confirmação</strong>. O modo automático pode editar arquivos e gastar cota com a janela oculta.</p></div>
+</div><p class="note"><b>Use a busca para retomar.</b> <kbd>Ctrl+Alt+K</kbd> encontra tarefas por nome, projeto, perfil ou branch. A aba <strong>Mensagens</strong> também pesquisa no histórico salvo.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#consumo">Memória e consumo →</a></footer>
+</article>
+<article id="consumo" aria-labelledby="title-12" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Rotina e revisão<b>12 / 13</b></span></div>
+<div class="tag">Celular e computador  /  Recursos</div><h2 id="title-12">Acompanhe memória, tokens e avisos</h2>
+<p class="lead">O <strong>Painel</strong> do celular mostra o uso do computador inteiro. Para descobrir quanto uma tarefa consumiu em tokens, abra a conversa no desktop.</p>
+<div class="split"><div><h3>No celular</h3><p>Veja CPU, RAM, swap e agentes ativos. Os números de memória incluem os outros programas do computador. Toque em <strong>Em execução</strong> para filtrar as tarefas ou em <strong>Pendências</strong> para ver o que precisa de atenção.</p><h3>Para receber avisos</h3><p>Ative <strong>Notificações</strong> e permita os avisos no navegador. Eles acompanham conclusões, falhas e aprovações enquanto o painel pode consultar o PC. Fechar o painel ou suspender o navegador interrompe os avisos.</p><h3>Para reduzir as consultas</h3><p>Ative <strong>Modo econômico</strong>. Com a tela ativa, o intervalo passa de 1 para 6 segundos. Use o botão de atualizar para consultar na hora. A opção reduz o tráfego do painel e mantém o mesmo contexto enviado aos agentes.</p></div><figure class="phone"><img src="../mobile/painel.png" alt="Painel do celular com os indicadores do computador e os controles Notificações e Modo econômico." width="390" height="844"><figcaption>Valores de uma sessão de teste.</figcaption></figure></div><h3>No desktop, consulte o consumo por tarefa</h3><p>Clique em <strong>Uso da tarefa</strong> no rodapé do chat e compare <strong>Por turno</strong> e <strong>Por agente</strong>. As medições dependem da CLI. <strong>Sem medição</strong> indica falta de dados. Em <strong>Painel → Relatórios</strong>, compare períodos ou copie o CSV.</p><p class="note"><b>Para limitar uma equipe,</b> abra <strong>Consumo e limites</strong>, ajuste <strong>Agentes simultâneos</strong> ou <strong>Tokens por execução</strong> e clique em <strong>Salvar limites</strong>. O teto pausa novos envios entre etapas. Turnos em andamento ainda podem ultrapassá-lo.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#ajuda">Atalhos e soluções →</a></footer>
+</article>
+<article id="ajuda" aria-labelledby="title-13" tabindex="-1">
+<div class="folio"><span class="line"><img src="icone.png" alt="" width="30" height="30"><b>Clodagy</b><small>0.48.0</small></span><span class="part">Rotina e revisão<b>13 / 13</b></span></div>
+<div class="tag">Consulta rápida  /  Linux e celular</div><h2 id="title-13">Quando algo não sair como esperado</h2>
+<p class="lead">Se a conexão cair, confira a última mensagem da tarefa antes de repetir um pedido.</p>
+<div class="rows">
+  <div class="lineitem"><strong>O celular não conecta</strong><p class="rowtext">Mantenha o PC ligado, o Clodagy aberto e o Tailscale conectado nos dois aparelhos. Teste <strong>Abrir painel neste PC</strong>. Confira o HTTPS do Tailscale Serve e o <a href="#conectar">link privado</a>.</p></div>
+  <div class="lineitem"><strong>O agente sumiu</strong><p class="rowtext">Em <strong>Agentes locais → Detalhes</strong>, confira o executável. Faça login pela própria CLI e clique em <strong>Verificar novamente</strong>. Se o Claude pedir confiança, confira a pasta antes de autorizar.</p></div>
+  <div class="lineitem"><strong>A equipe está parada</strong><p class="rowtext">Abra <strong>Pendências → De equipes</strong>. Selecione o item para revisar o plano, a liberação ou o parecer. Se houver pausa por cota, veja <strong>Consumo e limites</strong>.</p></div>
+  <div class="lineitem"><strong>Quero usar o GALES</strong><p class="rowtext">Em <strong>Regras, evidências e conhecimento</strong>, selecione o papel e use <strong>Consultar GALES</strong> se a base local estiver configurada. Revise o texto e use <strong>Adicionar trecho à etapa</strong>. Para registrar uma regra, abra <strong>Aprendizados do projeto</strong> na etapa.</p></div>
+  <div class="lineitem"><strong>Quero encerrar</strong><p class="rowtext">Ao terminar os turnos e fechar os terminais, use <strong>··· → Finalizar tarefa</strong>. Para voltar, abra <strong>Finalizadas → Reabrir tarefa</strong>. Fechar só a aba mantém o histórico.</p></div>
+</div><h3>Atalhos no computador</h3><div class="keys">
+<p>Enviar mensagem<kbd>Ctrl+Enter</kbd></p>
+<p>Buscar<kbd>Ctrl+Alt+K</kbd></p>
+<p>Equipes<kbd>Ctrl+Alt+E</kbd></p>
+<p>Pendências<kbd>Ctrl+Alt+I</kbd></p>
+<p>Próxima decisão<kbd>Ctrl+Alt+D</kbd></p>
+<p>Painel<kbd>Ctrl+Alt+1</kbd></p>
+<p>Agentes locais<kbd>Ctrl+Alt+A</kbd></p>
+<p>Preferências<kbd>Ctrl+Alt+P</kbd></p>
+<p>Histórico Git<kbd>Ctrl+Alt+Z</kbd></p>
+<p>Voltar a Tarefas<kbd>Ctrl+Alt+B</kbd></p>
+</div><p class="note"><b>Quer manter um terminal ao sair?</b> Com o <strong>tmux</strong> instalado, escolha <strong>Nova tarefa → Terminal → Manter terminal ao sair</strong>. Use <kbd>Ctrl+Alt+S</kbd> para reconectar. Terminais comuns encerram o processo ao sair.</p><p class="fine">Clodagy 0.48.0 para Linux · Mobile 2.0 · 14 de dezembro de 2026. As telas usam perfis temporários, dados de demonstração e respostas simuladas. Os modelos e as permissões disponíveis variam conforme a CLI.</p>
+<footer class="bottom"><a href="#inicio">↑ Índice</a><a href="#inicio">Voltar ao início ↑</a></footer>
+</article>
+</main>
+<dialog id="gallery" aria-label="Captura ampliada"><header><button type="button" id="full">Tamanho real</button><button type="button" id="close" autofocus>Fechar</button></header><div id="photo" tabindex="0" aria-label="Imagem em tamanho real"></div></dialog>
+<script>
+(() => {
+  "use strict";
+  const $ = (selector) => document.querySelector(selector);
+  const pages = [...document.querySelectorAll("article")];
+  const links = [...document.querySelectorAll(".rail nav a")];
+  const picker = $("#picker");
+  let current = "", scheduled = false;
+  function markPage() {
+    scheduled = false;
+    const visible = pages.filter(el => el.getBoundingClientRect().top <= Math.max(100,innerHeight * .22));
+    const id = (visible.at(-1) || pages[0]).id;
+    if (current === id) return;
+    current = id;
+    picker.value = id;
+    for (const link of links) {
+      if (link.hash === "#" + id) {
+        link.setAttribute("aria-current","true");
+        const rail = $(".rail"), box = link.getBoundingClientRect();
+        if (box.top < 0 || box.bottom > innerHeight) rail.scrollTop += box.top - 100;
+      } else link.removeAttribute("aria-current");
+    }
+  }
+  addEventListener("scroll", () => {
+    if (!scheduled) requestAnimationFrame(markPage);
+    scheduled = true;
+  },{passive:true});
+  picker.addEventListener("change", () => {
+    location.hash = picker.value;
+    document.getElementById(picker.value).focus({preventScroll:true});
+  });
+  markPage();
+  for (const quote of document.querySelectorAll(".prompt")) {
+    const text = quote.querySelector("blockquote");
+    const copy = document.createElement("button");
+    const help = document.createElement("small");
+    help.className = "copy-help"; help.setAttribute("role","status");
+    quote.append(help);
+    let reset;
+    copy.className = "copy"; copy.type = "button";
+    copy.textContent = "Copiar"; copy.setAttribute("aria-live","polite");
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(text.innerText.trim());
+        help.textContent = "";
+        copy.textContent = "Copiado";
+      } catch {
+        const range = document.createRange(), selection = getSelection();
+        range.selectNodeContents(text); selection.removeAllRanges(); selection.addRange(range);
+        copy.textContent = "Selecionado";
+        help.textContent = "Use Copiar no menu da seleção ou pressione Ctrl+C no computador.";
+      }
+      clearTimeout(reset);
+      reset = setTimeout(() => { copy.textContent = "Copiar"; help.textContent = ""; },help.textContent ? 9000 : 2500);
+    });
+    quote.querySelector(".quote-top").append(copy);
+  }
+  const dlg = $("#gallery"), frame = $("#photo"), full = $("#full");
+  if (dlg.showModal) {
+    for (const pic of document.querySelectorAll("figure img")) {
+      const btn = document.createElement("button");
+      btn.type="button";btn.className="zoom";
+      btn.setAttribute("aria-label","Ampliar imagem. "+pic.alt);
+      pic.replaceWith(btn);btn.append(pic);
+      btn.addEventListener("click", () => {
+        const copy = pic.cloneNode();
+        copy.removeAttribute("height"); copy.removeAttribute("width");
+        frame.replaceChildren(copy);
+        frame.classList.remove("full"); full.textContent="Tamanho real";
+        dlg.showModal();
+      });
+    }
+    full.addEventListener("click", () => {
+      full.textContent = frame.classList.toggle("full") ? "Ajustar à tela" : "Tamanho real";
+    });
+    $("#close").addEventListener("click", () => dlg.close());
+    dlg.addEventListener("click", event => {if(event.target===dlg) dlg.close()});
+    dlg.addEventListener("close",()=>frame.replaceChildren());
+  }
+})();
+
+</script>
+</body></html>

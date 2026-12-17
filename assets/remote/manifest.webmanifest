@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Clodagy Mobile",
+  "short_name": "Clodagy",
+  "lang": "pt-BR",
+  "description": "Acompanhe as tarefas e equipes do seu Clodagy.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#15171d",
+  "background_color": "#111318",
+  "icons": [
+    {"src": "/icon-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "/icon-512.png", "type": "image/png", "sizes": "512x512"}
+  ]
+}

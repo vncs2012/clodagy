@@ -1,0 +1,4882 @@
+{
+  "binary": "clodagy",
+  "window": [
+    1130,
+    740
+  ],
+  "pid_scope": "clodagy_only",
+  "requested_navigation_seconds": 300.0,
+  "requested_idle_seconds": 10.0,
+  "tick_rate_hz": 100,
+  "sample_interval_seconds": 2,
+  "input_interval_seconds": 0.65,
+  "fixture": {
+    "projects": 24,
+    "tasks": 720,
+    "messages": 17280,
+    "usage_turns": 8640
+  },
+  "phases": {
+    "initial_idle": {
+      "seconds": 10.006,
+      "cpu_pct": 0.0,
+      "resources": {
+        "pss_mib": {
+          "first": 76.055,
+          "last": 75.875,
+          "low": 75.875,
+          "high": 79.385
+        },
+        "rss_mib": {
+          "first": 151.137,
+          "last": 151.137,
+          "low": 151.137,
+          "high": 151.137
+        },
+        "fds": {
+          "first": 17,
+          "last": 17,
+          "low": 17,
+          "high": 17
+        },
+        "threads": {
+          "first": 14,
+          "last": 14,
+          "low": 14,
+          "high": 14
+        }
+      }
+    },
+    "navigation": {
+      "seconds": 300.007,
+      "cpu_pct": 26.82,
+      "resources": {
+        "pss_mib": {
+          "first": 75.875,
+          "last": 118.203,
+          "low": 75.438,
+          "high": 118.203
+        },
+        "rss_mib": {
+          "first": 151.137,
+          "last": 151.137,
+          "low": 151.137,
+          "high": 151.137
+        },
+        "fds": {
+          "first": 17,
+          "last": 17,
+          "low": 17,
+          "high": 17
+        },
+        "threads": {
+          "first": 14,
+          "last": 14,
+          "low": 14,
+          "high": 14
+        }
+      }
+    },
+    "final_idle": {
+      "seconds": 10.006,
+      "cpu_pct": 0.0,
+      "resources": {
+        "pss_mib": {
+          "first": 118.203,
+          "last": 118.203,
+          "low": 118.203,
+          "high": 118.203
+        },
+        "rss_mib": {
+          "first": 151.137,
+          "last": 151.137,
+          "low": 151.137,
+          "high": 151.137
+        },
+        "fds": {
+          "first": 17,
+          "last": 17,
+          "low": 17,
+          "high": 17
+        },
+        "threads": {
+          "first": 14,
+          "last": 14,
+          "low": 14,
+          "high": 14
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "seconds": 0.004492339001444634,
+      "phase": "initial_idle",
+      "visits": {
+        "tasks": 0,
+        "dashboard": 0,
+        "reports": 0
+      },
+      "cpu_ticks": 403,
+      "cpu_pct": null,
+      "pss_mib": 76.055,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 2.00961933099461,
+      "phase": "initial_idle",
+      "visits": {
+        "tasks": 0,
+        "dashboard": 0,
+        "reports": 0
+      },
+      "cpu_ticks": 403,
+      "cpu_pct": 0.0,
+      "pss_mib": 76.23,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 4.0153149839970865,
+      "phase": "initial_idle",
+      "visits": {
+        "tasks": 0,
+        "dashboard": 0,
+        "reports": 0
+      },
+      "cpu_ticks": 403,
+      "cpu_pct": 0.0,
+      "pss_mib": 76.734,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 6.020321620999312,
+      "phase": "initial_idle",
+      "visits": {
+        "tasks": 0,
+        "dashboard": 0,
+        "reports": 0
+      },
+      "cpu_ticks": 403,
+      "cpu_pct": 0.0,
+      "pss_mib": 76.477,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 8.025557906999893,
+      "phase": "initial_idle",
+      "visits": {
+        "tasks": 0,
+        "dashboard": 0,
+        "reports": 0
+      },
+      "cpu_ticks": 403,
+      "cpu_pct": 0.0,
+      "pss_mib": 79.385,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 10.01046658999985,
+      "phase": "initial_idle",
+      "visits": {
+        "tasks": 0,
+        "dashboard": 0,
+        "reports": 0
+      },
+      "cpu_ticks": 403,
+      "cpu_pct": 0.0,
+      "pss_mib": 75.875,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 10.014871515995765,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 0,
+        "dashboard": 0,
+        "reports": 0
+      },
+      "cpu_ticks": 403,
+      "cpu_pct": null,
+      "pss_mib": 75.875,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 12.671334815997398,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 1,
+        "dashboard": 3,
+        "reports": 1
+      },
+      "cpu_ticks": 508,
+      "cpu_pct": 39.53,
+      "pss_mib": 75.623,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 14.029128816000593,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 1,
+        "dashboard": 4,
+        "reports": 2
+      },
+      "cpu_ticks": 539,
+      "cpu_pct": 22.83,
+      "pss_mib": 75.53,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 16.629607090995705,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 2,
+        "dashboard": 6,
+        "reports": 3
+      },
+      "cpu_ticks": 591,
+      "cpu_pct": 20.0,
+      "pss_mib": 75.438,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 18.58494983700075,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 3,
+        "dashboard": 7,
+        "reports": 4
+      },
+      "cpu_ticks": 635,
+      "cpu_pct": 22.5,
+      "pss_mib": 80.233,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 20.473164808994625,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 4,
+        "dashboard": 9,
+        "reports": 4
+      },
+      "cpu_ticks": 674,
+      "cpu_pct": 20.65,
+      "pss_mib": 80.233,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 22.397625731995504,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 5,
+        "dashboard": 10,
+        "reports": 5
+      },
+      "cpu_ticks": 711,
+      "cpu_pct": 19.23,
+      "pss_mib": 80.233,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 24.44206995100103,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 5,
+        "dashboard": 12,
+        "reports": 6
+      },
+      "cpu_ticks": 768,
+      "cpu_pct": 27.88,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 26.39926149999519,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 6,
+        "dashboard": 13,
+        "reports": 7
+      },
+      "cpu_ticks": 823,
+      "cpu_pct": 28.1,
+      "pss_mib": 80.142,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 28.28395528499823,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 7,
+        "dashboard": 15,
+        "reports": 7
+      },
+      "cpu_ticks": 876,
+      "cpu_pct": 28.12,
+      "pss_mib": 80.162,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 30.210448113000893,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 8,
+        "dashboard": 16,
+        "reports": 8
+      },
+      "cpu_ticks": 928,
+      "cpu_pct": 26.99,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 32.24850761799462,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 8,
+        "dashboard": 18,
+        "reports": 9
+      },
+      "cpu_ticks": 989,
+      "cpu_pct": 29.93,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 34.19407818499894,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 9,
+        "dashboard": 19,
+        "reports": 10
+      },
+      "cpu_ticks": 1041,
+      "cpu_pct": 26.73,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 36.0868208719985,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 10,
+        "dashboard": 21,
+        "reports": 10
+      },
+      "cpu_ticks": 1090,
+      "cpu_pct": 25.89,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 38.686172001995146,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 11,
+        "dashboard": 23,
+        "reports": 11
+      },
+      "cpu_ticks": 1159,
+      "cpu_pct": 26.55,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 40.050525922000816,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 11,
+        "dashboard": 24,
+        "reports": 12
+      },
+      "cpu_ticks": 1198,
+      "cpu_pct": 28.58,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 42.65354438099894,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 12,
+        "dashboard": 26,
+        "reports": 13
+      },
+      "cpu_ticks": 1267,
+      "cpu_pct": 26.51,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 44.604657357995166,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 13,
+        "dashboard": 27,
+        "reports": 14
+      },
+      "cpu_ticks": 1321,
+      "cpu_pct": 27.68,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 46.49291987899778,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 14,
+        "dashboard": 29,
+        "reports": 14
+      },
+      "cpu_ticks": 1371,
+      "cpu_pct": 26.48,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 48.4127804499949,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 15,
+        "dashboard": 30,
+        "reports": 15
+      },
+      "cpu_ticks": 1420,
+      "cpu_pct": 25.52,
+      "pss_mib": 80.191,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 50.452856541000074,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 15,
+        "dashboard": 32,
+        "reports": 16
+      },
+      "cpu_ticks": 1483,
+      "cpu_pct": 30.88,
+      "pss_mib": 80.916,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 52.40630959899863,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 16,
+        "dashboard": 33,
+        "reports": 17
+      },
+      "cpu_ticks": 1539,
+      "cpu_pct": 28.67,
+      "pss_mib": 83.104,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 54.29219411799568,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 17,
+        "dashboard": 35,
+        "reports": 17
+      },
+      "cpu_ticks": 1588,
+      "cpu_pct": 25.98,
+      "pss_mib": 83.044,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 56.21423795699957,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 18,
+        "dashboard": 36,
+        "reports": 18
+      },
+      "cpu_ticks": 1642,
+      "cpu_pct": 28.1,
+      "pss_mib": 82.985,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 58.248561494998285,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 18,
+        "dashboard": 38,
+        "reports": 19
+      },
+      "cpu_ticks": 1692,
+      "cpu_pct": 24.58,
+      "pss_mib": 82.905,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 60.19764647499687,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 19,
+        "dashboard": 39,
+        "reports": 20
+      },
+      "cpu_ticks": 1732,
+      "cpu_pct": 20.52,
+      "pss_mib": 91.873,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 62.09602160099894,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 20,
+        "dashboard": 41,
+        "reports": 20
+      },
+      "cpu_ticks": 1778,
+      "cpu_pct": 24.23,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 64.69563271600055,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 21,
+        "dashboard": 43,
+        "reports": 21
+      },
+      "cpu_ticks": 1848,
+      "cpu_pct": 26.93,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 66.05928097899596,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 21,
+        "dashboard": 44,
+        "reports": 22
+      },
+      "cpu_ticks": 1886,
+      "cpu_pct": 27.87,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 68.65967004699633,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 22,
+        "dashboard": 46,
+        "reports": 23
+      },
+      "cpu_ticks": 1956,
+      "cpu_pct": 26.92,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 70.60901682599797,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 23,
+        "dashboard": 47,
+        "reports": 24
+      },
+      "cpu_ticks": 2007,
+      "cpu_pct": 26.16,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 72.49707131800096,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 24,
+        "dashboard": 49,
+        "reports": 24
+      },
+      "cpu_ticks": 2057,
+      "cpu_pct": 26.48,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 74.42427574499743,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 25,
+        "dashboard": 50,
+        "reports": 25
+      },
+      "cpu_ticks": 2107,
+      "cpu_pct": 25.94,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 76.46773988299537,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 25,
+        "dashboard": 52,
+        "reports": 26
+      },
+      "cpu_ticks": 2166,
+      "cpu_pct": 28.87,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 78.4159579240004,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 26,
+        "dashboard": 53,
+        "reports": 27
+      },
+      "cpu_ticks": 2218,
+      "cpu_pct": 26.69,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 80.30344903299556,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 27,
+        "dashboard": 55,
+        "reports": 27
+      },
+      "cpu_ticks": 2269,
+      "cpu_pct": 27.02,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 82.2293918840005,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 28,
+        "dashboard": 56,
+        "reports": 28
+      },
+      "cpu_ticks": 2320,
+      "cpu_pct": 26.48,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 84.26908646299853,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 28,
+        "dashboard": 58,
+        "reports": 29
+      },
+      "cpu_ticks": 2381,
+      "cpu_pct": 29.91,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 86.21810437699605,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 29,
+        "dashboard": 59,
+        "reports": 30
+      },
+      "cpu_ticks": 2434,
+      "cpu_pct": 27.19,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 88.10799990699888,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 30,
+        "dashboard": 61,
+        "reports": 30
+      },
+      "cpu_ticks": 2484,
+      "cpu_pct": 26.46,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 90.02947111699905,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 31,
+        "dashboard": 62,
+        "reports": 31
+      },
+      "cpu_ticks": 2531,
+      "cpu_pct": 24.46,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 92.07128249899688,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 31,
+        "dashboard": 64,
+        "reports": 32
+      },
+      "cpu_ticks": 2593,
+      "cpu_pct": 30.37,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 94.02028263999819,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 32,
+        "dashboard": 65,
+        "reports": 33
+      },
+      "cpu_ticks": 2644,
+      "cpu_pct": 26.17,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 96.62159914099902,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 33,
+        "dashboard": 67,
+        "reports": 34
+      },
+      "cpu_ticks": 2713,
+      "cpu_pct": 26.53,
+      "pss_mib": 81.337,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 98.50949186000071,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 34,
+        "dashboard": 69,
+        "reports": 34
+      },
+      "cpu_ticks": 2762,
+      "cpu_pct": 25.95,
+      "pss_mib": 81.331,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 100.43190586099809,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 35,
+        "dashboard": 70,
+        "reports": 35
+      },
+      "cpu_ticks": 2815,
+      "cpu_pct": 27.57,
+      "pss_mib": 80.547,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 102.46488908500032,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 35,
+        "dashboard": 72,
+        "reports": 36
+      },
+      "cpu_ticks": 2880,
+      "cpu_pct": 31.97,
+      "pss_mib": 89.745,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 104.42726156999561,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 36,
+        "dashboard": 73,
+        "reports": 37
+      },
+      "cpu_ticks": 2936,
+      "cpu_pct": 28.54,
+      "pss_mib": 89.85,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 106.31281141499494,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 37,
+        "dashboard": 75,
+        "reports": 37
+      },
+      "cpu_ticks": 2979,
+      "cpu_pct": 22.81,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 108.23822564799775,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 38,
+        "dashboard": 76,
+        "reports": 38
+      },
+      "cpu_ticks": 3027,
+      "cpu_pct": 24.93,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 110.27571411599638,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 38,
+        "dashboard": 78,
+        "reports": 39
+      },
+      "cpu_ticks": 3087,
+      "cpu_pct": 29.45,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 112.22923633299797,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 39,
+        "dashboard": 79,
+        "reports": 40
+      },
+      "cpu_ticks": 3138,
+      "cpu_pct": 26.11,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 114.11333859399747,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 40,
+        "dashboard": 81,
+        "reports": 40
+      },
+      "cpu_ticks": 3187,
+      "cpu_pct": 26.01,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 116.03658332600025,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 41,
+        "dashboard": 82,
+        "reports": 41
+      },
+      "cpu_ticks": 3236,
+      "cpu_pct": 25.48,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 118.07892818399705,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 41,
+        "dashboard": 84,
+        "reports": 42
+      },
+      "cpu_ticks": 3299,
+      "cpu_pct": 30.85,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 120.03070893800032,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 42,
+        "dashboard": 85,
+        "reports": 43
+      },
+      "cpu_ticks": 3353,
+      "cpu_pct": 27.67,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 122.62896729699423,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 43,
+        "dashboard": 87,
+        "reports": 44
+      },
+      "cpu_ticks": 3425,
+      "cpu_pct": 27.71,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 124.51812051099841,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 44,
+        "dashboard": 89,
+        "reports": 44
+      },
+      "cpu_ticks": 3475,
+      "cpu_pct": 26.47,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 126.44130814600067,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 45,
+        "dashboard": 90,
+        "reports": 45
+      },
+      "cpu_ticks": 3521,
+      "cpu_pct": 23.92,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 128.48628616199858,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 45,
+        "dashboard": 92,
+        "reports": 46
+      },
+      "cpu_ticks": 3583,
+      "cpu_pct": 30.32,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 130.4333239080006,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 46,
+        "dashboard": 93,
+        "reports": 47
+      },
+      "cpu_ticks": 3635,
+      "cpu_pct": 26.71,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 132.32261072199617,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 47,
+        "dashboard": 95,
+        "reports": 47
+      },
+      "cpu_ticks": 3685,
+      "cpu_pct": 26.47,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 134.24555474099907,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 48,
+        "dashboard": 96,
+        "reports": 48
+      },
+      "cpu_ticks": 3733,
+      "cpu_pct": 24.96,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 136.28590886199527,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 48,
+        "dashboard": 98,
+        "reports": 49
+      },
+      "cpu_ticks": 3793,
+      "cpu_pct": 29.41,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 138.2381289670011,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 49,
+        "dashboard": 99,
+        "reports": 50
+      },
+      "cpu_ticks": 3846,
+      "cpu_pct": 27.15,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 140.12588616299763,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 50,
+        "dashboard": 101,
+        "reports": 50
+      },
+      "cpu_ticks": 3896,
+      "cpu_pct": 26.49,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 142.04779102299653,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 51,
+        "dashboard": 102,
+        "reports": 51
+      },
+      "cpu_ticks": 3944,
+      "cpu_pct": 24.98,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 144.09098603899474,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 51,
+        "dashboard": 104,
+        "reports": 52
+      },
+      "cpu_ticks": 4004,
+      "cpu_pct": 29.37,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 146.04188050799712,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 52,
+        "dashboard": 105,
+        "reports": 53
+      },
+      "cpu_ticks": 4056,
+      "cpu_pct": 26.65,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 148.64252966200002,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 53,
+        "dashboard": 107,
+        "reports": 54
+      },
+      "cpu_ticks": 4125,
+      "cpu_pct": 26.53,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 150.53465439499996,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 54,
+        "dashboard": 109,
+        "reports": 54
+      },
+      "cpu_ticks": 4175,
+      "cpu_pct": 26.43,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 152.4564580649967,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 55,
+        "dashboard": 110,
+        "reports": 55
+      },
+      "cpu_ticks": 4223,
+      "cpu_pct": 24.98,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 154.49473154999578,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 55,
+        "dashboard": 112,
+        "reports": 56
+      },
+      "cpu_ticks": 4282,
+      "cpu_pct": 28.95,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 156.4495878480011,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 56,
+        "dashboard": 113,
+        "reports": 57
+      },
+      "cpu_ticks": 4335,
+      "cpu_pct": 27.11,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 158.33698452200042,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 57,
+        "dashboard": 115,
+        "reports": 57
+      },
+      "cpu_ticks": 4386,
+      "cpu_pct": 27.02,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 160.26196215899836,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 58,
+        "dashboard": 116,
+        "reports": 58
+      },
+      "cpu_ticks": 4432,
+      "cpu_pct": 23.9,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 162.30292919399653,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 58,
+        "dashboard": 118,
+        "reports": 59
+      },
+      "cpu_ticks": 4495,
+      "cpu_pct": 30.87,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 164.25065043699578,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 59,
+        "dashboard": 119,
+        "reports": 60
+      },
+      "cpu_ticks": 4546,
+      "cpu_pct": 26.18,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 166.14085896199686,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 60,
+        "dashboard": 121,
+        "reports": 60
+      },
+      "cpu_ticks": 4598,
+      "cpu_pct": 27.51,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 168.06029260599462,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 61,
+        "dashboard": 122,
+        "reports": 61
+      },
+      "cpu_ticks": 4644,
+      "cpu_pct": 23.97,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 170.10584178899444,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 61,
+        "dashboard": 124,
+        "reports": 62
+      },
+      "cpu_ticks": 4705,
+      "cpu_pct": 29.82,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 172.0521411160007,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 62,
+        "dashboard": 125,
+        "reports": 63
+      },
+      "cpu_ticks": 4756,
+      "cpu_pct": 26.2,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 174.65267089699773,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 63,
+        "dashboard": 127,
+        "reports": 64
+      },
+      "cpu_ticks": 4825,
+      "cpu_pct": 26.53,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 176.5421406319947,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 64,
+        "dashboard": 129,
+        "reports": 64
+      },
+      "cpu_ticks": 4875,
+      "cpu_pct": 26.46,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 178.4665583140013,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 65,
+        "dashboard": 130,
+        "reports": 65
+      },
+      "cpu_ticks": 4923,
+      "cpu_pct": 24.94,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 180.50775171200075,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 65,
+        "dashboard": 132,
+        "reports": 66
+      },
+      "cpu_ticks": 4982,
+      "cpu_pct": 28.9,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 182.4601835020003,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 66,
+        "dashboard": 133,
+        "reports": 67
+      },
+      "cpu_ticks": 5035,
+      "cpu_pct": 27.15,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 184.3456963879944,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 67,
+        "dashboard": 135,
+        "reports": 67
+      },
+      "cpu_ticks": 5083,
+      "cpu_pct": 25.46,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 186.26928115399642,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 68,
+        "dashboard": 136,
+        "reports": 68
+      },
+      "cpu_ticks": 5130,
+      "cpu_pct": 24.43,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 188.31032276900078,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 68,
+        "dashboard": 138,
+        "reports": 69
+      },
+      "cpu_ticks": 5189,
+      "cpu_pct": 28.91,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 190.26269402599428,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 69,
+        "dashboard": 139,
+        "reports": 70
+      },
+      "cpu_ticks": 5241,
+      "cpu_pct": 26.63,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 192.14868756899523,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 70,
+        "dashboard": 141,
+        "reports": 70
+      },
+      "cpu_ticks": 5292,
+      "cpu_pct": 27.04,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 194.07600275200093,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 71,
+        "dashboard": 142,
+        "reports": 71
+      },
+      "cpu_ticks": 5340,
+      "cpu_pct": 24.91,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 196.11442625700147,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 71,
+        "dashboard": 144,
+        "reports": 72
+      },
+      "cpu_ticks": 5400,
+      "cpu_pct": 29.43,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 198.0677775840013,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 72,
+        "dashboard": 145,
+        "reports": 73
+      },
+      "cpu_ticks": 5451,
+      "cpu_pct": 26.11,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 200.66756449799868,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 73,
+        "dashboard": 147,
+        "reports": 74
+      },
+      "cpu_ticks": 5520,
+      "cpu_pct": 26.54,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 202.55667310799618,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 74,
+        "dashboard": 149,
+        "reports": 74
+      },
+      "cpu_ticks": 5569,
+      "cpu_pct": 25.94,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 204.483049759001,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 75,
+        "dashboard": 150,
+        "reports": 75
+      },
+      "cpu_ticks": 5617,
+      "cpu_pct": 24.92,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 206.52489113699994,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 75,
+        "dashboard": 152,
+        "reports": 76
+      },
+      "cpu_ticks": 5677,
+      "cpu_pct": 29.39,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 208.47397220999846,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 76,
+        "dashboard": 153,
+        "reports": 77
+      },
+      "cpu_ticks": 5729,
+      "cpu_pct": 26.68,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 210.36032482299925,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 77,
+        "dashboard": 155,
+        "reports": 77
+      },
+      "cpu_ticks": 5778,
+      "cpu_pct": 25.98,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 212.28570362999744,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 78,
+        "dashboard": 156,
+        "reports": 78
+      },
+      "cpu_ticks": 5826,
+      "cpu_pct": 24.93,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 214.32558326499566,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 78,
+        "dashboard": 158,
+        "reports": 79
+      },
+      "cpu_ticks": 5887,
+      "cpu_pct": 29.9,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 216.27568492299906,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 79,
+        "dashboard": 159,
+        "reports": 80
+      },
+      "cpu_ticks": 5939,
+      "cpu_pct": 26.67,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 218.16537647199584,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 80,
+        "dashboard": 161,
+        "reports": 80
+      },
+      "cpu_ticks": 5987,
+      "cpu_pct": 25.4,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 220.08989360000123,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 81,
+        "dashboard": 162,
+        "reports": 81
+      },
+      "cpu_ticks": 6036,
+      "cpu_pct": 25.46,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 222.1293672460015,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 81,
+        "dashboard": 164,
+        "reports": 82
+      },
+      "cpu_ticks": 6097,
+      "cpu_pct": 29.91,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 224.0801989479951,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 82,
+        "dashboard": 165,
+        "reports": 83
+      },
+      "cpu_ticks": 6147,
+      "cpu_pct": 25.63,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 226.68234219199803,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 83,
+        "dashboard": 167,
+        "reports": 84
+      },
+      "cpu_ticks": 6217,
+      "cpu_pct": 26.9,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 228.56880295799783,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 84,
+        "dashboard": 169,
+        "reports": 84
+      },
+      "cpu_ticks": 6265,
+      "cpu_pct": 25.44,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 230.4926094689945,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 85,
+        "dashboard": 170,
+        "reports": 85
+      },
+      "cpu_ticks": 6315,
+      "cpu_pct": 25.99,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 232.53511730099854,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 85,
+        "dashboard": 172,
+        "reports": 86
+      },
+      "cpu_ticks": 6375,
+      "cpu_pct": 29.38,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 234.48583353799768,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 86,
+        "dashboard": 173,
+        "reports": 87
+      },
+      "cpu_ticks": 6426,
+      "cpu_pct": 26.14,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 236.37364941399574,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 87,
+        "dashboard": 175,
+        "reports": 87
+      },
+      "cpu_ticks": 6476,
+      "cpu_pct": 26.49,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 238.2949932449992,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 88,
+        "dashboard": 176,
+        "reports": 88
+      },
+      "cpu_ticks": 6522,
+      "cpu_pct": 23.94,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 240.33893851299945,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 88,
+        "dashboard": 178,
+        "reports": 89
+      },
+      "cpu_ticks": 6584,
+      "cpu_pct": 30.33,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 242.29017254599603,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 89,
+        "dashboard": 179,
+        "reports": 90
+      },
+      "cpu_ticks": 6636,
+      "cpu_pct": 26.65,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 244.1755759669977,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 90,
+        "dashboard": 181,
+        "reports": 90
+      },
+      "cpu_ticks": 6686,
+      "cpu_pct": 26.52,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 246.09966431399516,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 91,
+        "dashboard": 182,
+        "reports": 91
+      },
+      "cpu_ticks": 6732,
+      "cpu_pct": 23.91,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 248.14038468799845,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 91,
+        "dashboard": 184,
+        "reports": 92
+      },
+      "cpu_ticks": 6793,
+      "cpu_pct": 29.89,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 250.09213032700063,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 92,
+        "dashboard": 185,
+        "reports": 93
+      },
+      "cpu_ticks": 6845,
+      "cpu_pct": 26.64,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 252.69353229699482,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 93,
+        "dashboard": 187,
+        "reports": 94
+      },
+      "cpu_ticks": 6914,
+      "cpu_pct": 26.52,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 254.58050378599728,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 94,
+        "dashboard": 189,
+        "reports": 94
+      },
+      "cpu_ticks": 6962,
+      "cpu_pct": 25.44,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 256.5051469389946,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 95,
+        "dashboard": 190,
+        "reports": 95
+      },
+      "cpu_ticks": 7011,
+      "cpu_pct": 25.46,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 258.54650187800144,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 95,
+        "dashboard": 192,
+        "reports": 96
+      },
+      "cpu_ticks": 7070,
+      "cpu_pct": 28.9,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 260.4979008099981,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 96,
+        "dashboard": 193,
+        "reports": 97
+      },
+      "cpu_ticks": 7122,
+      "cpu_pct": 26.65,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 262.3840875639944,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 97,
+        "dashboard": 195,
+        "reports": 97
+      },
+      "cpu_ticks": 7171,
+      "cpu_pct": 25.98,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 264.30725543199515,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 98,
+        "dashboard": 196,
+        "reports": 98
+      },
+      "cpu_ticks": 7219,
+      "cpu_pct": 24.96,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 266.3481828929944,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 98,
+        "dashboard": 198,
+        "reports": 99
+      },
+      "cpu_ticks": 7279,
+      "cpu_pct": 29.4,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 268.3013264420006,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 99,
+        "dashboard": 199,
+        "reports": 100
+      },
+      "cpu_ticks": 7332,
+      "cpu_pct": 27.14,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 270.18737220299954,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 100,
+        "dashboard": 201,
+        "reports": 100
+      },
+      "cpu_ticks": 7381,
+      "cpu_pct": 25.98,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 272.1124920669972,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 101,
+        "dashboard": 202,
+        "reports": 101
+      },
+      "cpu_ticks": 7431,
+      "cpu_pct": 25.97,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 274.1534051810013,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 101,
+        "dashboard": 204,
+        "reports": 102
+      },
+      "cpu_ticks": 7490,
+      "cpu_pct": 28.91,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 276.1053180519957,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 102,
+        "dashboard": 205,
+        "reports": 103
+      },
+      "cpu_ticks": 7542,
+      "cpu_pct": 26.64,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 278.7055576809944,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 103,
+        "dashboard": 207,
+        "reports": 104
+      },
+      "cpu_ticks": 7613,
+      "cpu_pct": 27.31,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 280.5951532409963,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 104,
+        "dashboard": 209,
+        "reports": 104
+      },
+      "cpu_ticks": 7663,
+      "cpu_pct": 26.46,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 282.51793918600015,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 105,
+        "dashboard": 210,
+        "reports": 105
+      },
+      "cpu_ticks": 7711,
+      "cpu_pct": 24.96,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 284.55918869799643,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 105,
+        "dashboard": 212,
+        "reports": 106
+      },
+      "cpu_ticks": 7771,
+      "cpu_pct": 29.39,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 286.51009494900063,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 106,
+        "dashboard": 213,
+        "reports": 107
+      },
+      "cpu_ticks": 7822,
+      "cpu_pct": 26.14,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 288.39523196299706,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 107,
+        "dashboard": 215,
+        "reports": 107
+      },
+      "cpu_ticks": 7872,
+      "cpu_pct": 26.52,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 290.3221894379967,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 108,
+        "dashboard": 216,
+        "reports": 108
+      },
+      "cpu_ticks": 7920,
+      "cpu_pct": 24.91,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 292.3654911029953,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 108,
+        "dashboard": 218,
+        "reports": 109
+      },
+      "cpu_ticks": 7980,
+      "cpu_pct": 29.36,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 294.3146684460007,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 109,
+        "dashboard": 219,
+        "reports": 110
+      },
+      "cpu_ticks": 8032,
+      "cpu_pct": 26.68,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 296.2027224259946,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 110,
+        "dashboard": 221,
+        "reports": 110
+      },
+      "cpu_ticks": 8081,
+      "cpu_pct": 25.95,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 298.1266353460014,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 111,
+        "dashboard": 222,
+        "reports": 111
+      },
+      "cpu_ticks": 8129,
+      "cpu_pct": 24.95,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 300.16681197499565,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 111,
+        "dashboard": 224,
+        "reports": 112
+      },
+      "cpu_ticks": 8190,
+      "cpu_pct": 29.9,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 302.1193918220015,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 112,
+        "dashboard": 225,
+        "reports": 113
+      },
+      "cpu_ticks": 8241,
+      "cpu_pct": 26.12,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 304.7222582760005,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 113,
+        "dashboard": 227,
+        "reports": 114
+      },
+      "cpu_ticks": 8310,
+      "cpu_pct": 26.51,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 306.60782041399943,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 114,
+        "dashboard": 229,
+        "reports": 114
+      },
+      "cpu_ticks": 8360,
+      "cpu_pct": 26.52,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 308.53364959199826,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 115,
+        "dashboard": 230,
+        "reports": 115
+      },
+      "cpu_ticks": 8409,
+      "cpu_pct": 25.44,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 310.02195005899557,
+      "phase": "navigation",
+      "visits": {
+        "tasks": 115,
+        "dashboard": 231,
+        "reports": 116
+      },
+      "cpu_ticks": 8450,
+      "cpu_pct": 27.55,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 310.6827456739993,
+      "phase": "final_idle",
+      "visits": {
+        "tasks": 115,
+        "dashboard": 231,
+        "reports": 116
+      },
+      "cpu_ticks": 8489,
+      "cpu_pct": null,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 312.68937412899686,
+      "phase": "final_idle",
+      "visits": {
+        "tasks": 115,
+        "dashboard": 231,
+        "reports": 116
+      },
+      "cpu_ticks": 8489,
+      "cpu_pct": 0.0,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 314.6953150919944,
+      "phase": "final_idle",
+      "visits": {
+        "tasks": 115,
+        "dashboard": 231,
+        "reports": 116
+      },
+      "cpu_ticks": 8489,
+      "cpu_pct": 0.0,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 316.7025514209963,
+      "phase": "final_idle",
+      "visits": {
+        "tasks": 115,
+        "dashboard": 231,
+        "reports": 116
+      },
+      "cpu_ticks": 8489,
+      "cpu_pct": 0.0,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 318.7091714319977,
+      "phase": "final_idle",
+      "visits": {
+        "tasks": 115,
+        "dashboard": 231,
+        "reports": 116
+      },
+      "cpu_ticks": 8489,
+      "cpu_pct": 0.0,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    },
+    {
+      "seconds": 320.6885779899967,
+      "phase": "final_idle",
+      "visits": {
+        "tasks": 115,
+        "dashboard": 231,
+        "reports": 116
+      },
+      "cpu_ticks": 8489,
+      "cpu_pct": 0.0,
+      "pss_mib": 118.203,
+      "rss_mib": 151.137,
+      "fds": 17,
+      "threads": 14
+    }
+  ],
+  "transitions": [
+    {
+      "seconds": 10.014939624001272,
+      "page": "dashboard",
+      "latency_ms": 55.38
+    },
+    {
+      "seconds": 10.665320476997294,
+      "page": "reports",
+      "latency_ms": 118.28
+    },
+    {
+      "seconds": 11.315710759998183,
+      "page": "dashboard",
+      "latency_ms": 111.92
+    },
+    {
+      "seconds": 11.965785091000726,
+      "page": "tasks",
+      "latency_ms": 27.0
+    },
+    {
+      "seconds": 12.615886342995509,
+      "page": "dashboard",
+      "latency_ms": 50.94
+    },
+    {
+      "seconds": 13.266251217995887,
+      "page": "reports",
+      "latency_ms": 111.61
+    },
+    {
+      "seconds": 13.916311923996545,
+      "page": "dashboard",
+      "latency_ms": 108.68
+    },
+    {
+      "seconds": 14.566706803998386,
+      "page": "tasks",
+      "latency_ms": 26.04
+    },
+    {
+      "seconds": 15.216774052998517,
+      "page": "dashboard",
+      "latency_ms": 51.94
+    },
+    {
+      "seconds": 15.866846560995327,
+      "page": "reports",
+      "latency_ms": 110.83
+    },
+    {
+      "seconds": 16.516951559999143,
+      "page": "dashboard",
+      "latency_ms": 108.8
+    },
+    {
+      "seconds": 17.167033084995637,
+      "page": "tasks",
+      "latency_ms": 26.18
+    },
+    {
+      "seconds": 17.817100833999575,
+      "page": "dashboard",
+      "latency_ms": 53.19
+    },
+    {
+      "seconds": 18.46719744800066,
+      "page": "reports",
+      "latency_ms": 113.24
+    },
+    {
+      "seconds": 19.117265307999332,
+      "page": "dashboard",
+      "latency_ms": 110.46
+    },
+    {
+      "seconds": 19.767331533999823,
+      "page": "tasks",
+      "latency_ms": 26.24
+    },
+    {
+      "seconds": 20.417528915997536,
+      "page": "dashboard",
+      "latency_ms": 51.19
+    },
+    {
+      "seconds": 21.06760120299441,
+      "page": "reports",
+      "latency_ms": 114.67
+    },
+    {
+      "seconds": 21.71766640799615,
+      "page": "dashboard",
+      "latency_ms": 110.34
+    },
+    {
+      "seconds": 22.36773570999503,
+      "page": "tasks",
+      "latency_ms": 25.76
+    },
+    {
+      "seconds": 23.017808719996538,
+      "page": "dashboard",
+      "latency_ms": 54.55
+    },
+    {
+      "seconds": 23.667885916998785,
+      "page": "reports",
+      "latency_ms": 112.04
+    },
+    {
+      "seconds": 24.318001615996764,
+      "page": "dashboard",
+      "latency_ms": 119.09
+    },
+    {
+      "seconds": 24.968116452997492,
+      "page": "tasks",
+      "latency_ms": 29.69
+    },
+    {
+      "seconds": 25.61849935099599,
+      "page": "dashboard",
+      "latency_ms": 57.08
+    },
+    {
+      "seconds": 26.26887490399531,
+      "page": "reports",
+      "latency_ms": 124.62
+    },
+    {
+      "seconds": 26.919246491001104,
+      "page": "dashboard",
+      "latency_ms": 119.01
+    },
+    {
+      "seconds": 27.569833351000852,
+      "page": "tasks",
+      "latency_ms": 31.81
+    },
+    {
+      "seconds": 28.219907553000667,
+      "page": "dashboard",
+      "latency_ms": 57.93
+    },
+    {
+      "seconds": 28.870300960996246,
+      "page": "reports",
+      "latency_ms": 121.42
+    },
+    {
+      "seconds": 29.520369049998408,
+      "page": "dashboard",
+      "latency_ms": 118.41
+    },
+    {
+      "seconds": 30.170754323000438,
+      "page": "tasks",
+      "latency_ms": 33.04
+    },
+    {
+      "seconds": 30.82115207699826,
+      "page": "dashboard",
+      "latency_ms": 57.36
+    },
+    {
+      "seconds": 31.47153709000122,
+      "page": "reports",
+      "latency_ms": 123.32
+    },
+    {
+      "seconds": 32.12188243700075,
+      "page": "dashboard",
+      "latency_ms": 121.78
+    },
+    {
+      "seconds": 32.772192649994395,
+      "page": "tasks",
+      "latency_ms": 29.5
+    },
+    {
+      "seconds": 33.42259586699947,
+      "page": "dashboard",
+      "latency_ms": 58.55
+    },
+    {
+      "seconds": 34.07266595999681,
+      "page": "reports",
+      "latency_ms": 116.59
+    },
+    {
+      "seconds": 34.72289977999753,
+      "page": "dashboard",
+      "latency_ms": 120.96
+    },
+    {
+      "seconds": 35.3732784889944,
+      "page": "tasks",
+      "latency_ms": 30.37
+    },
+    {
+      "seconds": 36.02366113799508,
+      "page": "dashboard",
+      "latency_ms": 58.34
+    },
+    {
+      "seconds": 36.674057519994676,
+      "page": "reports",
+      "latency_ms": 121.66
+    },
+    {
+      "seconds": 37.32445062799525,
+      "page": "dashboard",
+      "latency_ms": 119.65
+    },
+    {
+      "seconds": 37.97485024699563,
+      "page": "tasks",
+      "latency_ms": 30.31
+    },
+    {
+      "seconds": 38.62499570199725,
+      "page": "dashboard",
+      "latency_ms": 56.24
+    },
+    {
+      "seconds": 39.275315771999885,
+      "page": "reports",
+      "latency_ms": 120.96
+    },
+    {
+      "seconds": 39.92547003299842,
+      "page": "dashboard",
+      "latency_ms": 120.16
+    },
+    {
+      "seconds": 40.57560929600004,
+      "page": "tasks",
+      "latency_ms": 32.52
+    },
+    {
+      "seconds": 41.225754800994764,
+      "page": "dashboard",
+      "latency_ms": 58.36
+    },
+    {
+      "seconds": 41.8761401429947,
+      "page": "reports",
+      "latency_ms": 120.28
+    },
+    {
+      "seconds": 42.5262220769946,
+      "page": "dashboard",
+      "latency_ms": 122.51
+    },
+    {
+      "seconds": 43.176615015996504,
+      "page": "tasks",
+      "latency_ms": 30.92
+    },
+    {
+      "seconds": 43.82674115400005,
+      "page": "dashboard",
+      "latency_ms": 56.64
+    },
+    {
+      "seconds": 44.476920351000444,
+      "page": "reports",
+      "latency_ms": 122.89
+    },
+    {
+      "seconds": 45.127019380001,
+      "page": "dashboard",
+      "latency_ms": 120.22
+    },
+    {
+      "seconds": 45.777462920996186,
+      "page": "tasks",
+      "latency_ms": 30.45
+    },
+    {
+      "seconds": 46.42785277299845,
+      "page": "dashboard",
+      "latency_ms": 58.8
+    },
+    {
+      "seconds": 47.07870326299599,
+      "page": "reports",
+      "latency_ms": 119.85
+    },
+    {
+      "seconds": 47.72903982499702,
+      "page": "dashboard",
+      "latency_ms": 120.76
+    },
+    {
+      "seconds": 48.37912036800117,
+      "page": "tasks",
+      "latency_ms": 28.9
+    },
+    {
+      "seconds": 49.02926099400065,
+      "page": "dashboard",
+      "latency_ms": 56.33
+    },
+    {
+      "seconds": 49.67933428299875,
+      "page": "reports",
+      "latency_ms": 120.27
+    },
+    {
+      "seconds": 50.32944674600003,
+      "page": "dashboard",
+      "latency_ms": 118.25
+    },
+    {
+      "seconds": 50.97955696500139,
+      "page": "tasks",
+      "latency_ms": 31.18
+    },
+    {
+      "seconds": 51.629628671995306,
+      "page": "dashboard",
+      "latency_ms": 55.77
+    },
+    {
+      "seconds": 52.28000339499704,
+      "page": "reports",
+      "latency_ms": 121.51
+    },
+    {
+      "seconds": 52.93010623900045,
+      "page": "dashboard",
+      "latency_ms": 119.32
+    },
+    {
+      "seconds": 53.580255752000085,
+      "page": "tasks",
+      "latency_ms": 29.99
+    },
+    {
+      "seconds": 54.230386429000646,
+      "page": "dashboard",
+      "latency_ms": 56.98
+    },
+    {
+      "seconds": 54.880506044995855,
+      "page": "reports",
+      "latency_ms": 120.91
+    },
+    {
+      "seconds": 55.53069393899932,
+      "page": "dashboard",
+      "latency_ms": 121.98
+    },
+    {
+      "seconds": 56.18076029599615,
+      "page": "tasks",
+      "latency_ms": 28.63
+    },
+    {
+      "seconds": 56.830856988999585,
+      "page": "dashboard",
+      "latency_ms": 52.54
+    },
+    {
+      "seconds": 57.48091670299618,
+      "page": "reports",
+      "latency_ms": 111.74
+    },
+    {
+      "seconds": 58.13097646799724,
+      "page": "dashboard",
+      "latency_ms": 113.5
+    },
+    {
+      "seconds": 58.78133785499813,
+      "page": "tasks",
+      "latency_ms": 27.11
+    },
+    {
+      "seconds": 59.43150250599865,
+      "page": "dashboard",
+      "latency_ms": 51.68
+    },
+    {
+      "seconds": 60.08160113399936,
+      "page": "reports",
+      "latency_ms": 112.05
+    },
+    {
+      "seconds": 60.73170163399482,
+      "page": "dashboard",
+      "latency_ms": 111.6
+    },
+    {
+      "seconds": 61.38208809799835,
+      "page": "tasks",
+      "latency_ms": 29.38
+    },
+    {
+      "seconds": 62.03243252499669,
+      "page": "dashboard",
+      "latency_ms": 57.59
+    },
+    {
+      "seconds": 62.68282769600046,
+      "page": "reports",
+      "latency_ms": 122.98
+    },
+    {
+      "seconds": 63.333196235995274,
+      "page": "dashboard",
+      "latency_ms": 121.81
+    },
+    {
+      "seconds": 63.983533480000915,
+      "page": "tasks",
+      "latency_ms": 30.66
+    },
+    {
+      "seconds": 64.63366485799634,
+      "page": "dashboard",
+      "latency_ms": 57.0
+    },
+    {
+      "seconds": 65.28404102299828,
+      "page": "reports",
+      "latency_ms": 121.2
+    },
+    {
+      "seconds": 65.9344022899968,
+      "page": "dashboard",
+      "latency_ms": 120.01
+    },
+    {
+      "seconds": 66.5847853890009,
+      "page": "tasks",
+      "latency_ms": 35.3
+    },
+    {
+      "seconds": 67.23517646199616,
+      "page": "dashboard",
+      "latency_ms": 57.14
+    },
+    {
+      "seconds": 67.88533801699668,
+      "page": "reports",
+      "latency_ms": 121.38
+    },
+    {
+      "seconds": 68.53537310599495,
+      "page": "dashboard",
+      "latency_ms": 119.49
+    },
+    {
+      "seconds": 69.18563700199593,
+      "page": "tasks",
+      "latency_ms": 29.85
+    },
+    {
+      "seconds": 69.8359453699959,
+      "page": "dashboard",
+      "latency_ms": 56.91
+    },
+    {
+      "seconds": 70.48602212599508,
+      "page": "reports",
+      "latency_ms": 118.16
+    },
+    {
+      "seconds": 71.1364990899965,
+      "page": "dashboard",
+      "latency_ms": 121.68
+    },
+    {
+      "seconds": 71.78658954099956,
+      "page": "tasks",
+      "latency_ms": 30.71
+    },
+    {
+      "seconds": 72.43699688500055,
+      "page": "dashboard",
+      "latency_ms": 55.11
+    },
+    {
+      "seconds": 73.08743171999959,
+      "page": "reports",
+      "latency_ms": 121.62
+    },
+    {
+      "seconds": 73.73779987099988,
+      "page": "dashboard",
+      "latency_ms": 119.73
+    },
+    {
+      "seconds": 74.38793958399765,
+      "page": "tasks",
+      "latency_ms": 31.57
+    },
+    {
+      "seconds": 75.03826842000126,
+      "page": "dashboard",
+      "latency_ms": 59.45
+    },
+    {
+      "seconds": 75.68864975500037,
+      "page": "reports",
+      "latency_ms": 121.19
+    },
+    {
+      "seconds": 76.33905137999682,
+      "page": "dashboard",
+      "latency_ms": 123.49
+    },
+    {
+      "seconds": 76.98940571399726,
+      "page": "tasks",
+      "latency_ms": 30.55
+    },
+    {
+      "seconds": 77.63963502499973,
+      "page": "dashboard",
+      "latency_ms": 58.79
+    },
+    {
+      "seconds": 78.29002236000088,
+      "page": "reports",
+      "latency_ms": 121.07
+    },
+    {
+      "seconds": 78.94015393999871,
+      "page": "dashboard",
+      "latency_ms": 123.07
+    },
+    {
+      "seconds": 79.59029740199912,
+      "page": "tasks",
+      "latency_ms": 30.68
+    },
+    {
+      "seconds": 80.24059762399702,
+      "page": "dashboard",
+      "latency_ms": 58.04
+    },
+    {
+      "seconds": 80.89095444399572,
+      "page": "reports",
+      "latency_ms": 121.23
+    },
+    {
+      "seconds": 81.54134689000057,
+      "page": "dashboard",
+      "latency_ms": 122.59
+    },
+    {
+      "seconds": 82.19141612199746,
+      "page": "tasks",
+      "latency_ms": 31.56
+    },
+    {
+      "seconds": 82.84169236999878,
+      "page": "dashboard",
+      "latency_ms": 57.48
+    },
+    {
+      "seconds": 83.49207143199601,
+      "page": "reports",
+      "latency_ms": 121.27
+    },
+    {
+      "seconds": 84.14246906699555,
+      "page": "dashboard",
+      "latency_ms": 121.74
+    },
+    {
+      "seconds": 84.79286883700115,
+      "page": "tasks",
+      "latency_ms": 31.29
+    },
+    {
+      "seconds": 85.44301436199748,
+      "page": "dashboard",
+      "latency_ms": 59.92
+    },
+    {
+      "seconds": 86.0931507599962,
+      "page": "reports",
+      "latency_ms": 120.13
+    },
+    {
+      "seconds": 86.74331287499808,
+      "page": "dashboard",
+      "latency_ms": 122.23
+    },
+    {
+      "seconds": 87.39337833899481,
+      "page": "tasks",
+      "latency_ms": 30.06
+    },
+    {
+      "seconds": 88.0435558839963,
+      "page": "dashboard",
+      "latency_ms": 58.54
+    },
+    {
+      "seconds": 88.69365928099432,
+      "page": "reports",
+      "latency_ms": 118.81
+    },
+    {
+      "seconds": 89.34395924399723,
+      "page": "dashboard",
+      "latency_ms": 123.43
+    },
+    {
+      "seconds": 89.99430512099934,
+      "page": "tasks",
+      "latency_ms": 30.31
+    },
+    {
+      "seconds": 90.6443694549962,
+      "page": "dashboard",
+      "latency_ms": 54.22
+    },
+    {
+      "seconds": 91.29464603499946,
+      "page": "reports",
+      "latency_ms": 122.69
+    },
+    {
+      "seconds": 91.94479232099548,
+      "page": "dashboard",
+      "latency_ms": 121.51
+    },
+    {
+      "seconds": 92.59488896499533,
+      "page": "tasks",
+      "latency_ms": 30.99
+    },
+    {
+      "seconds": 93.24503122299939,
+      "page": "dashboard",
+      "latency_ms": 59.67
+    },
+    {
+      "seconds": 93.89515116999974,
+      "page": "reports",
+      "latency_ms": 120.02
+    },
+    {
+      "seconds": 94.54555250099656,
+      "page": "dashboard",
+      "latency_ms": 122.55
+    },
+    {
+      "seconds": 95.19562792599754,
+      "page": "tasks",
+      "latency_ms": 27.97
+    },
+    {
+      "seconds": 95.84598671899585,
+      "page": "dashboard",
+      "latency_ms": 52.19
+    },
+    {
+      "seconds": 96.4964038199978,
+      "page": "reports",
+      "latency_ms": 120.37
+    },
+    {
+      "seconds": 97.14681788699818,
+      "page": "dashboard",
+      "latency_ms": 119.85
+    },
+    {
+      "seconds": 97.7969019269949,
+      "page": "tasks",
+      "latency_ms": 29.62
+    },
+    {
+      "seconds": 98.44728593599575,
+      "page": "dashboard",
+      "latency_ms": 57.35
+    },
+    {
+      "seconds": 99.09736564899504,
+      "page": "reports",
+      "latency_ms": 118.97
+    },
+    {
+      "seconds": 99.74744020099752,
+      "page": "dashboard",
+      "latency_ms": 120.03
+    },
+    {
+      "seconds": 100.39756793199922,
+      "page": "tasks",
+      "latency_ms": 29.63
+    },
+    {
+      "seconds": 101.04768201799743,
+      "page": "dashboard",
+      "latency_ms": 54.83
+    },
+    {
+      "seconds": 101.69776691999868,
+      "page": "reports",
+      "latency_ms": 116.02
+    },
+    {
+      "seconds": 102.34784447799757,
+      "page": "dashboard",
+      "latency_ms": 112.98
+    },
+    {
+      "seconds": 102.9979572709999,
+      "page": "tasks",
+      "latency_ms": 31.23
+    },
+    {
+      "seconds": 103.64803298499464,
+      "page": "dashboard",
+      "latency_ms": 56.49
+    },
+    {
+      "seconds": 104.29811519199575,
+      "page": "reports",
+      "latency_ms": 122.74
+    },
+    {
+      "seconds": 104.94819091599493,
+      "page": "dashboard",
+      "latency_ms": 112.29
+    },
+    {
+      "seconds": 105.59854233499937,
+      "page": "tasks",
+      "latency_ms": 31.3
+    },
+    {
+      "seconds": 106.24881722099963,
+      "page": "dashboard",
+      "latency_ms": 58.21
+    },
+    {
+      "seconds": 106.89890031999676,
+      "page": "reports",
+      "latency_ms": 123.07
+    },
+    {
+      "seconds": 107.5489989169946,
+      "page": "dashboard",
+      "latency_ms": 121.2
+    },
+    {
+      "seconds": 108.19914072399843,
+      "page": "tasks",
+      "latency_ms": 34.34
+    },
+    {
+      "seconds": 108.84921392399701,
+      "page": "dashboard",
+      "latency_ms": 56.89
+    },
+    {
+      "seconds": 109.49957624400122,
+      "page": "reports",
+      "latency_ms": 124.15
+    },
+    {
+      "seconds": 110.1499625879951,
+      "page": "dashboard",
+      "latency_ms": 120.94
+    },
+    {
+      "seconds": 110.80033229100081,
+      "page": "tasks",
+      "latency_ms": 30.59
+    },
+    {
+      "seconds": 111.45061536299909,
+      "page": "dashboard",
+      "latency_ms": 56.13
+    },
+    {
+      "seconds": 112.10101252800087,
+      "page": "reports",
+      "latency_ms": 123.27
+    },
+    {
+      "seconds": 112.75143021999975,
+      "page": "dashboard",
+      "latency_ms": 121.08
+    },
+    {
+      "seconds": 113.40168806499423,
+      "page": "tasks",
+      "latency_ms": 31.53
+    },
+    {
+      "seconds": 114.05206936999457,
+      "page": "dashboard",
+      "latency_ms": 56.3
+    },
+    {
+      "seconds": 114.702481403001,
+      "page": "reports",
+      "latency_ms": 121.88
+    },
+    {
+      "seconds": 115.35261651800101,
+      "page": "dashboard",
+      "latency_ms": 120.56
+    },
+    {
+      "seconds": 116.00269688099797,
+      "page": "tasks",
+      "latency_ms": 28.99
+    },
+    {
+      "seconds": 116.6528524940004,
+      "page": "dashboard",
+      "latency_ms": 56.21
+    },
+    {
+      "seconds": 117.30321929099591,
+      "page": "reports",
+      "latency_ms": 122.14
+    },
+    {
+      "seconds": 117.95339339099883,
+      "page": "dashboard",
+      "latency_ms": 120.59
+    },
+    {
+      "seconds": 118.60378853099974,
+      "page": "tasks",
+      "latency_ms": 34.1
+    },
+    {
+      "seconds": 119.25399484900117,
+      "page": "dashboard",
+      "latency_ms": 56.42
+    },
+    {
+      "seconds": 119.90441204999661,
+      "page": "reports",
+      "latency_ms": 121.37
+    },
+    {
+      "seconds": 120.55480053999781,
+      "page": "dashboard",
+      "latency_ms": 120.95
+    },
+    {
+      "seconds": 121.20520039899566,
+      "page": "tasks",
+      "latency_ms": 29.82
+    },
+    {
+      "seconds": 121.85546840299503,
+      "page": "dashboard",
+      "latency_ms": 57.86
+    },
+    {
+      "seconds": 122.50555146099941,
+      "page": "reports",
+      "latency_ms": 118.51
+    },
+    {
+      "seconds": 123.15565850399435,
+      "page": "dashboard",
+      "latency_ms": 120.72
+    },
+    {
+      "seconds": 123.80604204299743,
+      "page": "tasks",
+      "latency_ms": 31.03
+    },
+    {
+      "seconds": 124.4561888399985,
+      "page": "dashboard",
+      "latency_ms": 57.01
+    },
+    {
+      "seconds": 125.1065902219998,
+      "page": "reports",
+      "latency_ms": 119.87
+    },
+    {
+      "seconds": 125.75698097499844,
+      "page": "dashboard",
+      "latency_ms": 122.66
+    },
+    {
+      "seconds": 126.40740673199616,
+      "page": "tasks",
+      "latency_ms": 28.99
+    },
+    {
+      "seconds": 127.05780761299684,
+      "page": "dashboard",
+      "latency_ms": 56.62
+    },
+    {
+      "seconds": 127.70788477199676,
+      "page": "reports",
+      "latency_ms": 120.34
+    },
+    {
+      "seconds": 128.35800765399472,
+      "page": "dashboard",
+      "latency_ms": 123.48
+    },
+    {
+      "seconds": 129.00811614000122,
+      "page": "tasks",
+      "latency_ms": 28.95
+    },
+    {
+      "seconds": 129.65851647999807,
+      "page": "dashboard",
+      "latency_ms": 56.9
+    },
+    {
+      "seconds": 130.30890999699477,
+      "page": "reports",
+      "latency_ms": 119.6
+    },
+    {
+      "seconds": 130.95932626799913,
+      "page": "dashboard",
+      "latency_ms": 121.22
+    },
+    {
+      "seconds": 131.60975332700036,
+      "page": "tasks",
+      "latency_ms": 33.91
+    },
+    {
+      "seconds": 132.26015805699717,
+      "page": "dashboard",
+      "latency_ms": 57.52
+    },
+    {
+      "seconds": 132.91031375199964,
+      "page": "reports",
+      "latency_ms": 120.67
+    },
+    {
+      "seconds": 133.56045610999718,
+      "page": "dashboard",
+      "latency_ms": 121.21
+    },
+    {
+      "seconds": 134.21064945399849,
+      "page": "tasks",
+      "latency_ms": 30.09
+    },
+    {
+      "seconds": 134.86078494899994,
+      "page": "dashboard",
+      "latency_ms": 57.94
+    },
+    {
+      "seconds": 135.51120221200108,
+      "page": "reports",
+      "latency_ms": 121.57
+    },
+    {
+      "seconds": 136.16159937699558,
+      "page": "dashboard",
+      "latency_ms": 119.56
+    },
+    {
+      "seconds": 136.8116490609973,
+      "page": "tasks",
+      "latency_ms": 30.58
+    },
+    {
+      "seconds": 137.46201357599784,
+      "page": "dashboard",
+      "latency_ms": 58.51
+    },
+    {
+      "seconds": 138.1124083859977,
+      "page": "reports",
+      "latency_ms": 120.87
+    },
+    {
+      "seconds": 138.76271292800084,
+      "page": "dashboard",
+      "latency_ms": 119.38
+    },
+    {
+      "seconds": 139.4128595939983,
+      "page": "tasks",
+      "latency_ms": 31.22
+    },
+    {
+      "seconds": 140.06321812699753,
+      "page": "dashboard",
+      "latency_ms": 57.79
+    },
+    {
+      "seconds": 140.71329585499916,
+      "page": "reports",
+      "latency_ms": 117.32
+    },
+    {
+      "seconds": 141.36338145799527,
+      "page": "dashboard",
+      "latency_ms": 119.26
+    },
+    {
+      "seconds": 142.01352798399603,
+      "page": "tasks",
+      "latency_ms": 29.55
+    },
+    {
+      "seconds": 142.66360456999973,
+      "page": "dashboard",
+      "latency_ms": 56.19
+    },
+    {
+      "seconds": 143.31420216900005,
+      "page": "reports",
+      "latency_ms": 121.43
+    },
+    {
+      "seconds": 143.9645888649975,
+      "page": "dashboard",
+      "latency_ms": 120.69
+    },
+    {
+      "seconds": 144.61498805299925,
+      "page": "tasks",
+      "latency_ms": 31.25
+    },
+    {
+      "seconds": 145.26540682799532,
+      "page": "dashboard",
+      "latency_ms": 58.2
+    },
+    {
+      "seconds": 145.91566760699789,
+      "page": "reports",
+      "latency_ms": 121.37
+    },
+    {
+      "seconds": 146.56605651699647,
+      "page": "dashboard",
+      "latency_ms": 120.58
+    },
+    {
+      "seconds": 147.21642762199917,
+      "page": "tasks",
+      "latency_ms": 30.77
+    },
+    {
+      "seconds": 147.86650437899516,
+      "page": "dashboard",
+      "latency_ms": 53.71
+    },
+    {
+      "seconds": 148.51746994399582,
+      "page": "reports",
+      "latency_ms": 120.25
+    },
+    {
+      "seconds": 149.16759537300095,
+      "page": "dashboard",
+      "latency_ms": 123.7
+    },
+    {
+      "seconds": 149.81798921099835,
+      "page": "tasks",
+      "latency_ms": 31.44
+    },
+    {
+      "seconds": 150.46834611999657,
+      "page": "dashboard",
+      "latency_ms": 60.29
+    },
+    {
+      "seconds": 151.11870635499508,
+      "page": "reports",
+      "latency_ms": 120.23
+    },
+    {
+      "seconds": 151.76909652799804,
+      "page": "dashboard",
+      "latency_ms": 122.19
+    },
+    {
+      "seconds": 152.41940624799463,
+      "page": "tasks",
+      "latency_ms": 32.2
+    },
+    {
+      "seconds": 153.0699143699967,
+      "page": "dashboard",
+      "latency_ms": 58.31
+    },
+    {
+      "seconds": 153.7203469419983,
+      "page": "reports",
+      "latency_ms": 122.63
+    },
+    {
+      "seconds": 154.37077075599518,
+      "page": "dashboard",
+      "latency_ms": 119.2
+    },
+    {
+      "seconds": 155.02105633199972,
+      "page": "tasks",
+      "latency_ms": 33.76
+    },
+    {
+      "seconds": 155.6714576739978,
+      "page": "dashboard",
+      "latency_ms": 56.95
+    },
+    {
+      "seconds": 156.32185054,
+      "page": "reports",
+      "latency_ms": 122.46
+    },
+    {
+      "seconds": 156.97198014600144,
+      "page": "dashboard",
+      "latency_ms": 121.1
+    },
+    {
+      "seconds": 157.6223840629973,
+      "page": "tasks",
+      "latency_ms": 32.75
+    },
+    {
+      "seconds": 158.27276091899694,
+      "page": "dashboard",
+      "latency_ms": 59.41
+    },
+    {
+      "seconds": 158.9228458419966,
+      "page": "reports",
+      "latency_ms": 120.97
+    },
+    {
+      "seconds": 159.57323149500007,
+      "page": "dashboard",
+      "latency_ms": 119.45
+    },
+    {
+      "seconds": 160.2236145220013,
+      "page": "tasks",
+      "latency_ms": 32.67
+    },
+    {
+      "seconds": 160.8737501689975,
+      "page": "dashboard",
+      "latency_ms": 56.85
+    },
+    {
+      "seconds": 161.52416041799734,
+      "page": "reports",
+      "latency_ms": 120.39
+    },
+    {
+      "seconds": 162.1744314269963,
+      "page": "dashboard",
+      "latency_ms": 123.67
+    },
+    {
+      "seconds": 162.82455091399606,
+      "page": "tasks",
+      "latency_ms": 30.3
+    },
+    {
+      "seconds": 163.4748866039954,
+      "page": "dashboard",
+      "latency_ms": 56.33
+    },
+    {
+      "seconds": 164.12496077499964,
+      "page": "reports",
+      "latency_ms": 120.86
+    },
+    {
+      "seconds": 164.77542618699954,
+      "page": "dashboard",
+      "latency_ms": 122.85
+    },
+    {
+      "seconds": 165.42581691899977,
+      "page": "tasks",
+      "latency_ms": 31.17
+    },
+    {
+      "seconds": 166.07620084899827,
+      "page": "dashboard",
+      "latency_ms": 58.3
+    },
+    {
+      "seconds": 166.7263824909969,
+      "page": "reports",
+      "latency_ms": 122.54
+    },
+    {
+      "seconds": 167.3764938319946,
+      "page": "dashboard",
+      "latency_ms": 119.41
+    },
+    {
+      "seconds": 168.02658069699828,
+      "page": "tasks",
+      "latency_ms": 28.88
+    },
+    {
+      "seconds": 168.67700120399968,
+      "page": "dashboard",
+      "latency_ms": 59.77
+    },
+    {
+      "seconds": 169.32739693799522,
+      "page": "reports",
+      "latency_ms": 125.29
+    },
+    {
+      "seconds": 169.97756160800054,
+      "page": "dashboard",
+      "latency_ms": 123.13
+    },
+    {
+      "seconds": 170.6277146969951,
+      "page": "tasks",
+      "latency_ms": 31.53
+    },
+    {
+      "seconds": 171.277819515999,
+      "page": "dashboard",
+      "latency_ms": 57.73
+    },
+    {
+      "seconds": 171.92792150899913,
+      "page": "reports",
+      "latency_ms": 119.37
+    },
+    {
+      "seconds": 172.57814617999975,
+      "page": "dashboard",
+      "latency_ms": 124.34
+    },
+    {
+      "seconds": 173.22823251599766,
+      "page": "tasks",
+      "latency_ms": 31.34
+    },
+    {
+      "seconds": 173.8791978109948,
+      "page": "dashboard",
+      "latency_ms": 57.06
+    },
+    {
+      "seconds": 174.5295906379979,
+      "page": "reports",
+      "latency_ms": 118.24
+    },
+    {
+      "seconds": 175.17998212100065,
+      "page": "dashboard",
+      "latency_ms": 120.94
+    },
+    {
+      "seconds": 175.83012567200058,
+      "page": "tasks",
+      "latency_ms": 31.39
+    },
+    {
+      "seconds": 176.48022802599735,
+      "page": "dashboard",
+      "latency_ms": 57.03
+    },
+    {
+      "seconds": 177.13034533899918,
+      "page": "reports",
+      "latency_ms": 120.69
+    },
+    {
+      "seconds": 177.7806974989944,
+      "page": "dashboard",
+      "latency_ms": 119.26
+    },
+    {
+      "seconds": 178.43082613199658,
+      "page": "tasks",
+      "latency_ms": 30.92
+    },
+    {
+      "seconds": 179.08096483400004,
+      "page": "dashboard",
+      "latency_ms": 59.93
+    },
+    {
+      "seconds": 179.73126253399823,
+      "page": "reports",
+      "latency_ms": 120.03
+    },
+    {
+      "seconds": 180.38165836499684,
+      "page": "dashboard",
+      "latency_ms": 120.73
+    },
+    {
+      "seconds": 181.03179049499886,
+      "page": "tasks",
+      "latency_ms": 31.07
+    },
+    {
+      "seconds": 181.68216923499858,
+      "page": "dashboard",
+      "latency_ms": 58.01
+    },
+    {
+      "seconds": 182.3325707269978,
+      "page": "reports",
+      "latency_ms": 122.8
+    },
+    {
+      "seconds": 182.9826918969993,
+      "page": "dashboard",
+      "latency_ms": 119.15
+    },
+    {
+      "seconds": 183.63281286599522,
+      "page": "tasks",
+      "latency_ms": 29.73
+    },
+    {
+      "seconds": 184.28319326999917,
+      "page": "dashboard",
+      "latency_ms": 57.15
+    },
+    {
+      "seconds": 184.93358934099524,
+      "page": "reports",
+      "latency_ms": 120.86
+    },
+    {
+      "seconds": 185.58395574899623,
+      "page": "dashboard",
+      "latency_ms": 121.01
+    },
+    {
+      "seconds": 186.23432749600033,
+      "page": "tasks",
+      "latency_ms": 30.19
+    },
+    {
+      "seconds": 186.88494028399873,
+      "page": "dashboard",
+      "latency_ms": 56.88
+    },
+    {
+      "seconds": 187.5353264459991,
+      "page": "reports",
+      "latency_ms": 120.59
+    },
+    {
+      "seconds": 188.18568025100103,
+      "page": "dashboard",
+      "latency_ms": 119.47
+    },
+    {
+      "seconds": 188.83622162499523,
+      "page": "tasks",
+      "latency_ms": 32.91
+    },
+    {
+      "seconds": 189.4865961780015,
+      "page": "dashboard",
+      "latency_ms": 57.49
+    },
+    {
+      "seconds": 190.1366950149968,
+      "page": "reports",
+      "latency_ms": 121.19
+    },
+    {
+      "seconds": 190.78706749399862,
+      "page": "dashboard",
+      "latency_ms": 119.34
+    },
+    {
+      "seconds": 191.43733190000057,
+      "page": "tasks",
+      "latency_ms": 30.47
+    },
+    {
+      "seconds": 192.0873969050008,
+      "page": "dashboard",
+      "latency_ms": 56.47
+    },
+    {
+      "seconds": 192.7375960999998,
+      "page": "reports",
+      "latency_ms": 119.3
+    },
+    {
+      "seconds": 193.38798270499683,
+      "page": "dashboard",
+      "latency_ms": 121.37
+    },
+    {
+      "seconds": 194.0383885150004,
+      "page": "tasks",
+      "latency_ms": 32.09
+    },
+    {
+      "seconds": 194.68846430000121,
+      "page": "dashboard",
+      "latency_ms": 54.01
+    },
+    {
+      "seconds": 195.33882878199802,
+      "page": "reports",
+      "latency_ms": 121.02
+    },
+    {
+      "seconds": 195.98918969999795,
+      "page": "dashboard",
+      "latency_ms": 120.39
+    },
+    {
+      "seconds": 196.6395859330005,
+      "page": "tasks",
+      "latency_ms": 30.94
+    },
+    {
+      "seconds": 197.29052342700015,
+      "page": "dashboard",
+      "latency_ms": 56.36
+    },
+    {
+      "seconds": 197.94091238599503,
+      "page": "reports",
+      "latency_ms": 122.03
+    },
+    {
+      "seconds": 198.5910537029995,
+      "page": "dashboard",
+      "latency_ms": 121.17
+    },
+    {
+      "seconds": 199.2414324019992,
+      "page": "tasks",
+      "latency_ms": 32.72
+    },
+    {
+      "seconds": 199.8918097719943,
+      "page": "dashboard",
+      "latency_ms": 55.96
+    },
+    {
+      "seconds": 200.54219889899832,
+      "page": "reports",
+      "latency_ms": 120.53
+    },
+    {
+      "seconds": 201.19257157899847,
+      "page": "dashboard",
+      "latency_ms": 122.66
+    },
+    {
+      "seconds": 201.84339475999877,
+      "page": "tasks",
+      "latency_ms": 29.62
+    },
+    {
+      "seconds": 202.49376229799964,
+      "page": "dashboard",
+      "latency_ms": 58.04
+    },
+    {
+      "seconds": 203.1438746519998,
+      "page": "reports",
+      "latency_ms": 118.1
+    },
+    {
+      "seconds": 203.79410606499732,
+      "page": "dashboard",
+      "latency_ms": 121.14
+    },
+    {
+      "seconds": 204.44423048099998,
+      "page": "tasks",
+      "latency_ms": 33.8
+    },
+    {
+      "seconds": 205.09462298899598,
+      "page": "dashboard",
+      "latency_ms": 55.92
+    },
+    {
+      "seconds": 205.74484367299738,
+      "page": "reports",
+      "latency_ms": 122.84
+    },
+    {
+      "seconds": 206.39498308699694,
+      "page": "dashboard",
+      "latency_ms": 125.12
+    },
+    {
+      "seconds": 207.04513134599983,
+      "page": "tasks",
+      "latency_ms": 29.95
+    },
+    {
+      "seconds": 207.69545346099767,
+      "page": "dashboard",
+      "latency_ms": 58.65
+    },
+    {
+      "seconds": 208.34574084999622,
+      "page": "reports",
+      "latency_ms": 123.38
+    },
+    {
+      "seconds": 208.99611286800064,
+      "page": "dashboard",
+      "latency_ms": 121.25
+    },
+    {
+      "seconds": 209.64644559299632,
+      "page": "tasks",
+      "latency_ms": 30.51
+    },
+    {
+      "seconds": 210.29657866399793,
+      "page": "dashboard",
+      "latency_ms": 58.84
+    },
+    {
+      "seconds": 210.94697248099692,
+      "page": "reports",
+      "latency_ms": 119.6
+    },
+    {
+      "seconds": 211.59739475300012,
+      "page": "dashboard",
+      "latency_ms": 121.76
+    },
+    {
+      "seconds": 212.24773976099823,
+      "page": "tasks",
+      "latency_ms": 32.25
+    },
+    {
+      "seconds": 212.89796057399508,
+      "page": "dashboard",
+      "latency_ms": 57.78
+    },
+    {
+      "seconds": 213.5484931539977,
+      "page": "reports",
+      "latency_ms": 122.4
+    },
+    {
+      "seconds": 214.19869336999545,
+      "page": "dashboard",
+      "latency_ms": 122.07
+    },
+    {
+      "seconds": 214.84877505599434,
+      "page": "tasks",
+      "latency_ms": 28.42
+    },
+    {
+      "seconds": 215.49923527799547,
+      "page": "dashboard",
+      "latency_ms": 60.9
+    },
+    {
+      "seconds": 216.1496507069969,
+      "page": "reports",
+      "latency_ms": 121.19
+    },
+    {
+      "seconds": 216.80006743799458,
+      "page": "dashboard",
+      "latency_ms": 121.86
+    },
+    {
+      "seconds": 217.45048700500047,
+      "page": "tasks",
+      "latency_ms": 31.29
+    },
+    {
+      "seconds": 218.10089949800022,
+      "page": "dashboard",
+      "latency_ms": 59.57
+    },
+    {
+      "seconds": 218.7513197359949,
+      "page": "reports",
+      "latency_ms": 121.48
+    },
+    {
+      "seconds": 219.40143560299475,
+      "page": "dashboard",
+      "latency_ms": 122.42
+    },
+    {
+      "seconds": 220.0518220199956,
+      "page": "tasks",
+      "latency_ms": 32.46
+    },
+    {
+      "seconds": 220.7021989959976,
+      "page": "dashboard",
+      "latency_ms": 56.46
+    },
+    {
+      "seconds": 221.35257518199796,
+      "page": "reports",
+      "latency_ms": 120.67
+    },
+    {
+      "seconds": 222.00295377099974,
+      "page": "dashboard",
+      "latency_ms": 121.48
+    },
+    {
+      "seconds": 222.65334622699447,
+      "page": "tasks",
+      "latency_ms": 30.92
+    },
+    {
+      "seconds": 223.30337991299893,
+      "page": "dashboard",
+      "latency_ms": 54.82
+    },
+    {
+      "seconds": 223.9537681609945,
+      "page": "reports",
+      "latency_ms": 121.56
+    },
+    {
+      "seconds": 224.60416315099428,
+      "page": "dashboard",
+      "latency_ms": 121.34
+    },
+    {
+      "seconds": 225.25452895800117,
+      "page": "tasks",
+      "latency_ms": 31.03
+    },
+    {
+      "seconds": 225.90463919600006,
+      "page": "dashboard",
+      "latency_ms": 59.34
+    },
+    {
+      "seconds": 226.5549977099945,
+      "page": "reports",
+      "latency_ms": 122.49
+    },
+    {
+      "seconds": 227.2054272940004,
+      "page": "dashboard",
+      "latency_ms": 120.47
+    },
+    {
+      "seconds": 227.85555960399506,
+      "page": "tasks",
+      "latency_ms": 29.36
+    },
+    {
+      "seconds": 228.5057917909944,
+      "page": "dashboard",
+      "latency_ms": 58.15
+    },
+    {
+      "seconds": 229.15597333299957,
+      "page": "reports",
+      "latency_ms": 123.43
+    },
+    {
+      "seconds": 229.8063442779967,
+      "page": "dashboard",
+      "latency_ms": 121.26
+    },
+    {
+      "seconds": 230.4567769389978,
+      "page": "tasks",
+      "latency_ms": 31.1
+    },
+    {
+      "seconds": 231.106890725001,
+      "page": "dashboard",
+      "latency_ms": 56.04
+    },
+    {
+      "seconds": 231.75727842099877,
+      "page": "reports",
+      "latency_ms": 121.39
+    },
+    {
+      "seconds": 232.40769517199806,
+      "page": "dashboard",
+      "latency_ms": 122.6
+    },
+    {
+      "seconds": 233.05811320700013,
+      "page": "tasks",
+      "latency_ms": 31.35
+    },
+    {
+      "seconds": 233.70823469600145,
+      "page": "dashboard",
+      "latency_ms": 55.99
+    },
+    {
+      "seconds": 234.35856858199986,
+      "page": "reports",
+      "latency_ms": 122.44
+    },
+    {
+      "seconds": 235.0086582829972,
+      "page": "dashboard",
+      "latency_ms": 119.41
+    },
+    {
+      "seconds": 235.6587830579956,
+      "page": "tasks",
+      "latency_ms": 32.83
+    },
+    {
+      "seconds": 236.3089195069988,
+      "page": "dashboard",
+      "latency_ms": 59.19
+    },
+    {
+      "seconds": 236.95941690999462,
+      "page": "reports",
+      "latency_ms": 119.76
+    },
+    {
+      "seconds": 237.60983215699525,
+      "page": "dashboard",
+      "latency_ms": 119.45
+    },
+    {
+      "seconds": 238.26025374700112,
+      "page": "tasks",
+      "latency_ms": 29.94
+    },
+    {
+      "seconds": 238.91067228199972,
+      "page": "dashboard",
+      "latency_ms": 59.44
+    },
+    {
+      "seconds": 239.56077076899965,
+      "page": "reports",
+      "latency_ms": 122.14
+    },
+    {
+      "seconds": 240.2111709689998,
+      "page": "dashboard",
+      "latency_ms": 122.93
+    },
+    {
+      "seconds": 240.86155724399578,
+      "page": "tasks",
+      "latency_ms": 30.73
+    },
+    {
+      "seconds": 241.51190729899827,
+      "page": "dashboard",
+      "latency_ms": 57.59
+    },
+    {
+      "seconds": 242.16212817599444,
+      "page": "reports",
+      "latency_ms": 123.18
+    },
+    {
+      "seconds": 242.81227227699856,
+      "page": "dashboard",
+      "latency_ms": 122.11
+    },
+    {
+      "seconds": 243.46240299399506,
+      "page": "tasks",
+      "latency_ms": 28.86
+    },
+    {
+      "seconds": 244.11250659999496,
+      "page": "dashboard",
+      "latency_ms": 58.32
+    },
+    {
+      "seconds": 244.76295278799807,
+      "page": "reports",
+      "latency_ms": 121.41
+    },
+    {
+      "seconds": 245.41330759199627,
+      "page": "dashboard",
+      "latency_ms": 124.6
+    },
+    {
+      "seconds": 246.06367563199456,
+      "page": "tasks",
+      "latency_ms": 31.07
+    },
+    {
+      "seconds": 246.71409185199445,
+      "page": "dashboard",
+      "latency_ms": 58.79
+    },
+    {
+      "seconds": 247.36422171799495,
+      "page": "reports",
+      "latency_ms": 122.5
+    },
+    {
+      "seconds": 248.0146184719997,
+      "page": "dashboard",
+      "latency_ms": 120.97
+    },
+    {
+      "seconds": 248.66496625499713,
+      "page": "tasks",
+      "latency_ms": 31.96
+    },
+    {
+      "seconds": 249.31539280399738,
+      "page": "dashboard",
+      "latency_ms": 58.12
+    },
+    {
+      "seconds": 249.96575858000142,
+      "page": "reports",
+      "latency_ms": 121.53
+    },
+    {
+      "seconds": 250.61588079099602,
+      "page": "dashboard",
+      "latency_ms": 120.1
+    },
+    {
+      "seconds": 251.26669883199793,
+      "page": "tasks",
+      "latency_ms": 29.57
+    },
+    {
+      "seconds": 251.9170580459977,
+      "page": "dashboard",
+      "latency_ms": 59.26
+    },
+    {
+      "seconds": 252.56743372899655,
+      "page": "reports",
+      "latency_ms": 121.29
+    },
+    {
+      "seconds": 253.2183827560002,
+      "page": "dashboard",
+      "latency_ms": 120.02
+    },
+    {
+      "seconds": 253.86875410199718,
+      "page": "tasks",
+      "latency_ms": 33.21
+    },
+    {
+      "seconds": 254.51915103599458,
+      "page": "dashboard",
+      "latency_ms": 56.41
+    },
+    {
+      "seconds": 255.16930329399474,
+      "page": "reports",
+      "latency_ms": 123.02
+    },
+    {
+      "seconds": 255.81968048099952,
+      "page": "dashboard",
+      "latency_ms": 119.82
+    },
+    {
+      "seconds": 256.4700745999944,
+      "page": "tasks",
+      "latency_ms": 30.33
+    },
+    {
+      "seconds": 257.12042865400144,
+      "page": "dashboard",
+      "latency_ms": 56.64
+    },
+    {
+      "seconds": 257.7705009019992,
+      "page": "reports",
+      "latency_ms": 120.91
+    },
+    {
+      "seconds": 258.42060903699894,
+      "page": "dashboard",
+      "latency_ms": 121.03
+    },
+    {
+      "seconds": 259.0710335420008,
+      "page": "tasks",
+      "latency_ms": 30.74
+    },
+    {
+      "seconds": 259.7212990810003,
+      "page": "dashboard",
+      "latency_ms": 58.64
+    },
+    {
+      "seconds": 260.37142199299706,
+      "page": "reports",
+      "latency_ms": 121.61
+    },
+    {
+      "seconds": 261.0215479510007,
+      "page": "dashboard",
+      "latency_ms": 122.24
+    },
+    {
+      "seconds": 261.6716510670012,
+      "page": "tasks",
+      "latency_ms": 30.36
+    },
+    {
+      "seconds": 262.3217538519966,
+      "page": "dashboard",
+      "latency_ms": 57.47
+    },
+    {
+      "seconds": 262.9718729570013,
+      "page": "reports",
+      "latency_ms": 116.25
+    },
+    {
+      "seconds": 263.6219552229959,
+      "page": "dashboard",
+      "latency_ms": 116.04
+    },
+    {
+      "seconds": 264.27267688499705,
+      "page": "tasks",
+      "latency_ms": 29.78
+    },
+    {
+      "seconds": 264.923067675998,
+      "page": "dashboard",
+      "latency_ms": 61.24
+    },
+    {
+      "seconds": 265.5734385120013,
+      "page": "reports",
+      "latency_ms": 121.69
+    },
+    {
+      "seconds": 266.2235701009995,
+      "page": "dashboard",
+      "latency_ms": 119.75
+    },
+    {
+      "seconds": 266.87399414600077,
+      "page": "tasks",
+      "latency_ms": 30.44
+    },
+    {
+      "seconds": 267.52441278100014,
+      "page": "dashboard",
+      "latency_ms": 56.84
+    },
+    {
+      "seconds": 268.174811537996,
+      "page": "reports",
+      "latency_ms": 121.74
+    },
+    {
+      "seconds": 268.82518322599935,
+      "page": "dashboard",
+      "latency_ms": 121.17
+    },
+    {
+      "seconds": 269.47552734099736,
+      "page": "tasks",
+      "latency_ms": 30.3
+    },
+    {
+      "seconds": 270.1259507949944,
+      "page": "dashboard",
+      "latency_ms": 56.57
+    },
+    {
+      "seconds": 270.7760616739979,
+      "page": "reports",
+      "latency_ms": 119.74
+    },
+    {
+      "seconds": 271.42644483299955,
+      "page": "dashboard",
+      "latency_ms": 121.19
+    },
+    {
+      "seconds": 272.0769265560011,
+      "page": "tasks",
+      "latency_ms": 30.72
+    },
+    {
+      "seconds": 272.7273350719988,
+      "page": "dashboard",
+      "latency_ms": 56.21
+    },
+    {
+      "seconds": 273.37772429199686,
+      "page": "reports",
+      "latency_ms": 122.31
+    },
+    {
+      "seconds": 274.0280929829969,
+      "page": "dashboard",
+      "latency_ms": 120.41
+    },
+    {
+      "seconds": 274.67846389799524,
+      "page": "tasks",
+      "latency_ms": 30.66
+    },
+    {
+      "seconds": 275.3286781019997,
+      "page": "dashboard",
+      "latency_ms": 55.39
+    },
+    {
+      "seconds": 275.97900162699807,
+      "page": "reports",
+      "latency_ms": 121.5
+    },
+    {
+      "seconds": 276.629408089997,
+      "page": "dashboard",
+      "latency_ms": 121.77
+    },
+    {
+      "seconds": 277.27956358400115,
+      "page": "tasks",
+      "latency_ms": 32.62
+    },
+    {
+      "seconds": 277.9297021739985,
+      "page": "dashboard",
+      "latency_ms": 57.35
+    },
+    {
+      "seconds": 278.57985104699765,
+      "page": "reports",
+      "latency_ms": 120.87
+    },
+    {
+      "seconds": 279.23026191700046,
+      "page": "dashboard",
+      "latency_ms": 122.88
+    },
+    {
+      "seconds": 279.88057683900115,
+      "page": "tasks",
+      "latency_ms": 30.56
+    },
+    {
+      "seconds": 280.53092045299854,
+      "page": "dashboard",
+      "latency_ms": 58.43
+    },
+    {
+      "seconds": 281.1813210839973,
+      "page": "reports",
+      "latency_ms": 120.73
+    },
+    {
+      "seconds": 281.8317089810007,
+      "page": "dashboard",
+      "latency_ms": 123.05
+    },
+    {
+      "seconds": 282.48207549799554,
+      "page": "tasks",
+      "latency_ms": 31.11
+    },
+    {
+      "seconds": 283.13240077899536,
+      "page": "dashboard",
+      "latency_ms": 56.01
+    },
+    {
+      "seconds": 283.782476512999,
+      "page": "reports",
+      "latency_ms": 116.42
+    },
+    {
+      "seconds": 284.4328760520002,
+      "page": "dashboard",
+      "latency_ms": 121.48
+    },
+    {
+      "seconds": 285.08315555499576,
+      "page": "tasks",
+      "latency_ms": 31.33
+    },
+    {
+      "seconds": 285.73403547299677,
+      "page": "dashboard",
+      "latency_ms": 57.66
+    },
+    {
+      "seconds": 286.38443279799685,
+      "page": "reports",
+      "latency_ms": 120.84
+    },
+    {
+      "seconds": 287.03477003100124,
+      "page": "dashboard",
+      "latency_ms": 120.37
+    },
+    {
+      "seconds": 287.6851561039948,
+      "page": "tasks",
+      "latency_ms": 31.36
+    },
+    {
+      "seconds": 288.3352664339982,
+      "page": "dashboard",
+      "latency_ms": 55.09
+    },
+    {
+      "seconds": 288.9856840969951,
+      "page": "reports",
+      "latency_ms": 121.22
+    },
+    {
+      "seconds": 289.6360635070014,
+      "page": "dashboard",
+      "latency_ms": 121.81
+    },
+    {
+      "seconds": 290.2869623899969,
+      "page": "tasks",
+      "latency_ms": 30.47
+    },
+    {
+      "seconds": 290.9371179429945,
+      "page": "dashboard",
+      "latency_ms": 58.87
+    },
+    {
+      "seconds": 291.5874924739983,
+      "page": "reports",
+      "latency_ms": 119.95
+    },
+    {
+      "seconds": 292.23788906799746,
+      "page": "dashboard",
+      "latency_ms": 122.7
+    },
+    {
+      "seconds": 292.8882294569994,
+      "page": "tasks",
+      "latency_ms": 31.05
+    },
+    {
+      "seconds": 293.53863006900065,
+      "page": "dashboard",
+      "latency_ms": 56.81
+    },
+    {
+      "seconds": 294.18899771699944,
+      "page": "reports",
+      "latency_ms": 120.83
+    },
+    {
+      "seconds": 294.83939914000075,
+      "page": "dashboard",
+      "latency_ms": 121.89
+    },
+    {
+      "seconds": 295.4898113429954,
+      "page": "tasks",
+      "latency_ms": 31.69
+    },
+    {
+      "seconds": 296.1402287759993,
+      "page": "dashboard",
+      "latency_ms": 57.64
+    },
+    {
+      "seconds": 296.79040727199754,
+      "page": "reports",
+      "latency_ms": 119.78
+    },
+    {
+      "seconds": 297.44079308399523,
+      "page": "dashboard",
+      "latency_ms": 121.12
+    },
+    {
+      "seconds": 298.09119415700115,
+      "page": "tasks",
+      "latency_ms": 30.22
+    },
+    {
+      "seconds": 298.741589887999,
+      "page": "dashboard",
+      "latency_ms": 57.44
+    },
+    {
+      "seconds": 299.39170019800076,
+      "page": "reports",
+      "latency_ms": 124.13
+    },
+    {
+      "seconds": 300.0421179010009,
+      "page": "dashboard",
+      "latency_ms": 119.95
+    },
+    {
+      "seconds": 300.69251897299546,
+      "page": "tasks",
+      "latency_ms": 31.64
+    },
+    {
+      "seconds": 301.3427028299993,
+      "page": "dashboard",
+      "latency_ms": 56.48
+    },
+    {
+      "seconds": 301.99278427499667,
+      "page": "reports",
+      "latency_ms": 121.79
+    },
+    {
+      "seconds": 302.64320829799544,
+      "page": "dashboard",
+      "latency_ms": 120.78
+    },
+    {
+      "seconds": 303.29362020199915,
+      "page": "tasks",
+      "latency_ms": 30.05
+    },
+    {
+      "seconds": 303.94370582400006,
+      "page": "dashboard",
+      "latency_ms": 54.34
+    },
+    {
+      "seconds": 304.59400846199424,
+      "page": "reports",
+      "latency_ms": 123.43
+    },
+    {
+      "seconds": 305.24412797900004,
+      "page": "dashboard",
+      "latency_ms": 118.83
+    },
+    {
+      "seconds": 305.8945239109962,
+      "page": "tasks",
+      "latency_ms": 31.16
+    },
+    {
+      "seconds": 306.5448946059987,
+      "page": "dashboard",
+      "latency_ms": 58.03
+    },
+    {
+      "seconds": 307.1952940449992,
+      "page": "reports",
+      "latency_ms": 121.03
+    },
+    {
+      "seconds": 307.8456672839966,
+      "page": "dashboard",
+      "latency_ms": 124.16
+    },
+    {
+      "seconds": 308.4959423019973,
+      "page": "tasks",
+      "latency_ms": 32.9
+    },
+    {
+      "seconds": 309.1463361089991,
+      "page": "dashboard",
+      "latency_ms": 57.78
+    },
+    {
+      "seconds": 309.7966024799971,
+      "page": "reports",
+      "latency_ms": 120.33
+    }
+  ],
+  "software_gl_threads": "4",
+  "visits": {
+    "tasks": 115,
+    "dashboard": 231,
+    "reports": 116
+  },
+  "navigation_latency_ms": {
+    "p50": 84.96000000000001,
+    "p95": 123.02,
+    "max": 125.29
+  },
+  "sha256_executavel": "13ec16b9abcf98d53479b3a4705ef960191488e935bd7e7d7b67fa11c0568bf7"
+}

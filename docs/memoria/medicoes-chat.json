@@ -1,0 +1,46 @@
+{
+  "kernel": "7.0.0-44-generic",
+  "arch": "x86_64",
+  "sha256": "a8401f056f19bc61f18522c442d353ffac034d6e9edeb0d0c34cfedf05ee4808",
+  "scenarios": [
+    {
+      "scenario": "Janela aberta antes do envio",
+      "sessions": 0,
+      "seconds": 2.05,
+      "app_pss_mib": 57.0,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 0,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 57.0,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Dois chats Claude após a resposta",
+      "sessions": 2,
+      "seconds": 2.03,
+      "app_pss_mib": 50.86,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 1041.49,
+      "cli_cpu_pct": 7.4,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 1092.34,
+      "total_cpu_pct": 7.4
+    },
+    {
+      "scenario": "Dois chats Codex após a troca",
+      "sessions": 2,
+      "seconds": 2.07,
+      "app_pss_mib": 52.16,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 1659.54,
+      "cli_cpu_pct": 1.45,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 1711.69,
+      "total_cpu_pct": 1.45
+    }
+  ]
+}

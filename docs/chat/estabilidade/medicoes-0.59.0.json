@@ -1,0 +1,617 @@
+{
+  "0.58.0": {
+    "sha256": "79dcabc3838df144ff031ffd6906268016322577f96f352aa7a064628e188fe7",
+    "saves": {
+      "clicks": 12,
+      "replacements_observed": 12,
+      "workspace_bytes": 11193743,
+      "process_wchar_delta": 134336884,
+      "process_cpu_ms": 1470,
+      "tab_restored": true,
+      "draft_restored": true
+    },
+    "mobile": [
+      {
+        "samples": 100,
+        "tasks": 720,
+        "rooms": 128,
+        "summaries": 64,
+        "messages": 60,
+        "message_bytes": 16000,
+        "p50_ms": 10.19,
+        "p95_ms": 11.56,
+        "process_cpu_ms": 560
+      },
+      {
+        "samples": 100,
+        "tasks": 720,
+        "rooms": 128,
+        "summaries": 64,
+        "messages": 60,
+        "message_bytes": 16000,
+        "p50_ms": 9.36,
+        "p95_ms": 10.81,
+        "process_cpu_ms": 500
+      }
+    ],
+    "navigation": {
+      "fixture": {
+        "projects": 24,
+        "tasks": 720,
+        "messages": 17280,
+        "usage_turns": 8640
+      },
+      "requested_navigation_seconds": 60.0,
+      "requested_idle_seconds": 5.0,
+      "phases": {
+        "initial_idle": {
+          "seconds": 5.004,
+          "cpu_pct": 0.0,
+          "resources": {
+            "pss_mib": {
+              "first": 104.161,
+              "last": 104.168,
+              "low": 104.16,
+              "high": 104.168
+            },
+            "rss_mib": {
+              "first": 156.547,
+              "last": 156.547,
+              "low": 156.547,
+              "high": 156.547
+            },
+            "fds": {
+              "first": 17,
+              "last": 17,
+              "low": 17,
+              "high": 17
+            },
+            "threads": {
+              "first": 10,
+              "last": 10,
+              "low": 10,
+              "high": 10
+            }
+          }
+        },
+        "navigation": {
+          "seconds": 60.005,
+          "cpu_pct": 19.0,
+          "resources": {
+            "pss_mib": {
+              "first": 104.168,
+              "last": 104.168,
+              "low": 104.157,
+              "high": 104.171
+            },
+            "rss_mib": {
+              "first": 156.547,
+              "last": 156.547,
+              "low": 156.547,
+              "high": 156.547
+            },
+            "fds": {
+              "first": 17,
+              "last": 17,
+              "low": 17,
+              "high": 17
+            },
+            "threads": {
+              "first": 10,
+              "last": 10,
+              "low": 10,
+              "high": 10
+            }
+          }
+        },
+        "final_idle": {
+          "seconds": 5.005,
+          "cpu_pct": 0.0,
+          "resources": {
+            "pss_mib": {
+              "first": 104.168,
+              "last": 104.161,
+              "low": 104.161,
+              "high": 104.168
+            },
+            "rss_mib": {
+              "first": 156.547,
+              "last": 156.547,
+              "low": 156.547,
+              "high": 156.547
+            },
+            "fds": {
+              "first": 17,
+              "last": 17,
+              "low": 17,
+              "high": 17
+            },
+            "threads": {
+              "first": 10,
+              "last": 10,
+              "low": 10,
+              "high": 10
+            }
+          }
+        }
+      },
+      "visits": {
+        "tasks": 23,
+        "dashboard": 47,
+        "reports": 23
+      },
+      "navigation_latency_ms": {
+        "p50": 75.98,
+        "p95": 114.22,
+        "max": 119.08
+      }
+    },
+    "saves_with_split": {
+      "clicks": 12,
+      "replacements_observed": 12,
+      "workspace_bytes": 11193743,
+      "process_wchar_delta": 134337640,
+      "process_cpu_ms": 1550,
+      "tab_restored": true,
+      "draft_restored": true,
+      "divider_restored": true,
+      "focus_restored": true
+    }
+  },
+  "0.59.0": {
+    "sha256": "08eb1dd420635150979a830b2eb9236c084caea46a510e783bdbaf3442840b04",
+    "saves": {
+      "clicks": 12,
+      "replacements_observed": 0,
+      "workspace_bytes": 11193743,
+      "process_wchar_delta": 12724,
+      "process_cpu_ms": 1220,
+      "tab_restored": true,
+      "draft_restored": true
+    },
+    "mobile": [
+      {
+        "samples": 100,
+        "tasks": 720,
+        "rooms": 128,
+        "summaries": 64,
+        "messages": 60,
+        "message_bytes": 16000,
+        "p50_ms": 7.87,
+        "p95_ms": 9.36,
+        "process_cpu_ms": 330
+      },
+      {
+        "samples": 100,
+        "tasks": 720,
+        "rooms": 128,
+        "summaries": 64,
+        "messages": 60,
+        "message_bytes": 16000,
+        "p50_ms": 7.98,
+        "p95_ms": 9.21,
+        "process_cpu_ms": 360
+      }
+    ],
+    "navigation": {
+      "fixture": {
+        "projects": 24,
+        "tasks": 720,
+        "messages": 17280,
+        "usage_turns": 8640
+      },
+      "requested_navigation_seconds": 60.0,
+      "requested_idle_seconds": 5.0,
+      "phases": {
+        "initial_idle": {
+          "seconds": 5.005,
+          "cpu_pct": 0.0,
+          "resources": {
+            "pss_mib": {
+              "first": 104.539,
+              "last": 104.48,
+              "low": 104.48,
+              "high": 104.539
+            },
+            "rss_mib": {
+              "first": 156.871,
+              "last": 156.871,
+              "low": 156.871,
+              "high": 156.871
+            },
+            "fds": {
+              "first": 17,
+              "last": 17,
+              "low": 17,
+              "high": 17
+            },
+            "threads": {
+              "first": 10,
+              "last": 10,
+              "low": 10,
+              "high": 10
+            }
+          }
+        },
+        "navigation": {
+          "seconds": 60.005,
+          "cpu_pct": 20.17,
+          "resources": {
+            "pss_mib": {
+              "first": 104.48,
+              "last": 104.524,
+              "low": 104.477,
+              "high": 104.536
+            },
+            "rss_mib": {
+              "first": 156.871,
+              "last": 156.871,
+              "low": 156.871,
+              "high": 156.871
+            },
+            "fds": {
+              "first": 17,
+              "last": 17,
+              "low": 17,
+              "high": 17
+            },
+            "threads": {
+              "first": 10,
+              "last": 10,
+              "low": 10,
+              "high": 10
+            }
+          }
+        },
+        "final_idle": {
+          "seconds": 5.005,
+          "cpu_pct": 0.0,
+          "resources": {
+            "pss_mib": {
+              "first": 104.535,
+              "last": 104.535,
+              "low": 104.535,
+              "high": 104.535
+            },
+            "rss_mib": {
+              "first": 156.871,
+              "last": 156.871,
+              "low": 156.871,
+              "high": 156.871
+            },
+            "fds": {
+              "first": 17,
+              "last": 17,
+              "low": 17,
+              "high": 17
+            },
+            "threads": {
+              "first": 10,
+              "last": 10,
+              "low": 10,
+              "high": 10
+            }
+          }
+        }
+      },
+      "visits": {
+        "tasks": 23,
+        "dashboard": 47,
+        "reports": 23
+      },
+      "navigation_latency_ms": {
+        "p50": 79.02,
+        "p95": 117.95,
+        "max": 119.69
+      }
+    },
+    "saves_with_split": {
+      "clicks": 12,
+      "replacements_observed": 0,
+      "workspace_bytes": 11193743,
+      "process_wchar_delta": 13228,
+      "process_cpu_ms": 1300,
+      "tab_restored": true,
+      "draft_restored": true,
+      "divider_restored": true,
+      "focus_restored": true
+    },
+    "concurrency": {
+      "exit": 0,
+      "closed_tabs": 4,
+      "descendants_exited_at_shutdown": 8,
+      "phases": {
+        "idle_initial": {
+          "seconds": 5.025,
+          "cli_processes": 0,
+          "cpu_pct": 0.0,
+          "pss_mib": {
+            "min": 49.524,
+            "median": 50.26,
+            "max": 52.27,
+            "end": 49.524
+          },
+          "rss_mib": {
+            "min": 134.719,
+            "median": 134.719,
+            "max": 134.719,
+            "end": 134.719
+          },
+          "fds": {
+            "min": 17,
+            "median": 17.0,
+            "max": 17,
+            "end": 17
+          },
+          "threads": {
+            "min": 10,
+            "median": 10.0,
+            "max": 10,
+            "end": 10
+          }
+        },
+        "active_1": {
+          "seconds": 15.161,
+          "cli_processes": 4,
+          "cpu_pct": 53.758,
+          "pss_mib": {
+            "min": 49.783,
+            "median": 55.329,
+            "max": 67.73,
+            "end": 51.676
+          },
+          "rss_mib": {
+            "min": 135.82,
+            "median": 136.012,
+            "max": 137.383,
+            "end": 137.383
+          },
+          "fds": {
+            "min": 33,
+            "median": 33.0,
+            "max": 33,
+            "end": 33
+          },
+          "threads": {
+            "min": 14,
+            "median": 14.0,
+            "max": 14,
+            "end": 14
+          }
+        },
+        "idle_after_1": {
+          "seconds": 5.348,
+          "cli_processes": 4,
+          "cpu_pct": 0.0,
+          "pss_mib": {
+            "min": 52.681,
+            "median": 53.168,
+            "max": 54.289,
+            "end": 54.289
+          },
+          "rss_mib": {
+            "min": 138.832,
+            "median": 138.832,
+            "max": 138.832,
+            "end": 138.832
+          },
+          "fds": {
+            "min": 36,
+            "median": 36.0,
+            "max": 36,
+            "end": 36
+          },
+          "threads": {
+            "min": 16,
+            "median": 16.0,
+            "max": 16,
+            "end": 16
+          }
+        },
+        "active_2": {
+          "seconds": 15.744,
+          "cli_processes": 8,
+          "cpu_pct": 52.21,
+          "pss_mib": {
+            "min": 53.714,
+            "median": 58.945,
+            "max": 70.837,
+            "end": 53.714
+          },
+          "rss_mib": {
+            "min": 139.086,
+            "median": 139.109,
+            "max": 139.137,
+            "end": 139.137
+          },
+          "fds": {
+            "min": 52,
+            "median": 52.0,
+            "max": 52,
+            "end": 52
+          },
+          "threads": {
+            "min": 20,
+            "median": 20.0,
+            "max": 20,
+            "end": 20
+          }
+        },
+        "idle_after_2": {
+          "seconds": 5.102,
+          "cli_processes": 8,
+          "cpu_pct": 0.0,
+          "pss_mib": {
+            "min": 53.871,
+            "median": 53.893,
+            "max": 53.927,
+            "end": 53.871
+          },
+          "rss_mib": {
+            "min": 139.398,
+            "median": 139.398,
+            "max": 139.398,
+            "end": 139.398
+          },
+          "fds": {
+            "min": 52,
+            "median": 52.0,
+            "max": 52,
+            "end": 52
+          },
+          "threads": {
+            "min": 20,
+            "median": 20.0,
+            "max": 20,
+            "end": 20
+          }
+        },
+        "idle_after_closing_four_tabs": {
+          "seconds": 5.052,
+          "cli_processes": 4,
+          "cpu_pct": 0.792,
+          "pss_mib": {
+            "min": 59.277,
+            "median": 61.408,
+            "max": 61.702,
+            "end": 61.702
+          },
+          "rss_mib": {
+            "min": 139.449,
+            "median": 139.449,
+            "max": 139.449,
+            "end": 139.449
+          },
+          "fds": {
+            "min": 36,
+            "median": 36.0,
+            "max": 36,
+            "end": 36
+          },
+          "threads": {
+            "min": 16,
+            "median": 16.0,
+            "max": 16,
+            "end": 16
+          }
+        }
+      }
+    },
+    "cli_versions": {
+      "codex": "0.177.1",
+      "claude": "2.1.339"
+    },
+    "stress_navigation": {
+      "fixture": {
+        "projects": 24,
+        "tasks": 720,
+        "messages": 17280,
+        "usage_turns": 8640
+      },
+      "requested_navigation_seconds": 300.0,
+      "requested_idle_seconds": 10.0,
+      "phases": {
+        "initial_idle": {
+          "seconds": 10.005,
+          "cpu_pct": 0.0,
+          "resources": {
+            "pss_mib": {
+              "first": 73.902,
+              "last": 77.394,
+              "low": 73.68,
+              "high": 77.394
+            },
+            "rss_mib": {
+              "first": 156.602,
+              "last": 156.602,
+              "low": 156.602,
+              "high": 156.602
+            },
+            "fds": {
+              "first": 17,
+              "last": 17,
+              "low": 17,
+              "high": 17
+            },
+            "threads": {
+              "first": 10,
+              "last": 10,
+              "low": 10,
+              "high": 10
+            }
+          }
+        },
+        "navigation": {
+          "seconds": 300.005,
+          "cpu_pct": 19.33,
+          "resources": {
+            "pss_mib": {
+              "first": 77.285,
+              "last": 83.668,
+              "low": 71.69,
+              "high": 104.283
+            },
+            "rss_mib": {
+              "first": 156.602,
+              "last": 156.602,
+              "low": 156.602,
+              "high": 156.602
+            },
+            "fds": {
+              "first": 17,
+              "last": 17,
+              "low": 17,
+              "high": 17
+            },
+            "threads": {
+              "first": 10,
+              "last": 10,
+              "low": 10,
+              "high": 10
+            }
+          }
+        },
+        "final_idle": {
+          "seconds": 10.006,
+          "cpu_pct": 0.0,
+          "resources": {
+            "pss_mib": {
+              "first": 91.106,
+              "last": 104.276,
+              "low": 84.157,
+              "high": 104.276
+            },
+            "rss_mib": {
+              "first": 156.602,
+              "last": 156.602,
+              "low": 156.602,
+              "high": 156.602
+            },
+            "fds": {
+              "first": 17,
+              "last": 17,
+              "low": 17,
+              "high": 17
+            },
+            "threads": {
+              "first": 10,
+              "last": 10,
+              "low": 10,
+              "high": 10
+            }
+          }
+        }
+      },
+      "visits": {
+        "tasks": 115,
+        "dashboard": 231,
+        "reports": 116
+      },
+      "navigation_latency_ms": {
+        "p50": 104.81,
+        "p95": 115.3,
+        "max": 128.01
+      }
+    }
+  }
+}

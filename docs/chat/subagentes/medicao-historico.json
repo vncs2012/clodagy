@@ -1,0 +1,28 @@
+[
+  {
+    "scenario": "Histórico de 144 mensagens com paginação, outra tarefa aberta em CLI de teste",
+    "sessions": 1,
+    "seconds": 2.09,
+    "app_pss_mib": 57.46,
+    "app_cpu_pct": 0.0,
+    "cli_pss_mib": 8.28,
+    "cli_cpu_pct": 0.0,
+    "ai_memory_pss_mib": 0,
+    "ai_memory_cpu_pct": 0.0,
+    "total_pss_mib": 65.74,
+    "total_cpu_pct": 0.0
+  },
+  {
+    "scenario": "Mesmo histórico depois da navegação, sem interação",
+    "sessions": 1,
+    "seconds": 2.06,
+    "app_pss_mib": 57.49,
+    "app_cpu_pct": 0.0,
+    "cli_pss_mib": 8.34,
+    "cli_cpu_pct": 0.0,
+    "ai_memory_pss_mib": 0,
+    "ai_memory_cpu_pct": 0.0,
+    "total_pss_mib": 65.83,
+    "total_cpu_pct": 0.0
+  }
+]

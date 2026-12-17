@@ -1,0 +1,45 @@
+{
+  "fixture": {
+    "projects": 3,
+    "tasks": 6,
+    "agent_turns": 0
+  },
+  "graphics": "Xvfb 1280x1024, LIBGL_ALWAYS_SOFTWARE=1",
+  "idle_two": {
+    "duration_s": 4.071,
+    "app_cpu_pct": 0.0,
+    "app_cpu_ticks": 0,
+    "peak_app_pss_mib": 51.86,
+    "samples": 17
+  },
+  "idle_four": {
+    "duration_s": 4.068,
+    "app_cpu_pct": 0.0,
+    "app_cpu_ticks": 0,
+    "peak_app_pss_mib": 66.22,
+    "samples": 17
+  },
+  "layout_latency": {
+    "samples": [
+      21.38,
+      24.64,
+      25.46,
+      21.7,
+      23.28,
+      24.53,
+      38.56,
+      26.99,
+      26.66,
+      26.32,
+      27.4,
+      26.33,
+      24.26,
+      27.56
+    ],
+    "p50_ms": 25.89,
+    "p95_ms": 38.56,
+    "max_ms": 38.56,
+    "method": "Clique X11 até a primeira captura cujo layout tem o número esperado de linhas"
+  },
+  "binary_sha256": "416de050f55b98a2aa484722377430917a9c73a4d0dd620270524d5191e85323"
+}

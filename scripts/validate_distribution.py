@@ -1,0 +1,130 @@
+#!/usr/bin/python3
+"""Check the local Clodagy .deb using an isolated dpkg database and installation root."""
+
+import argparse
+import filecmp
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def check(*args, **kwargs):
+    return subprocess.check_output(args, text=True, **kwargs).strip()
+
+
+def validate(base, deb, archive):
+    control = base / "control"
+    check("dpkg-deb", "-e", deb, control)
+    # This verifier is for our locally built, script-free release only.
+    assert {p.name for p in control.iterdir()} <= {"control", "md5sums"}
+    assert check("dpkg-deb", "-f", deb, "Package") == "clodagy"
+    assert check("dpkg-deb", "-f", deb, "Architecture") == "amd64"
+    version = check("dpkg-deb", "-f", deb, "Version")
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    depends = check("dpkg-deb", "-f", deb, "Depends")
+    packaged = base / "reference"
+    bundle = base / "bundled-ai-memory"
+    with tarfile.open(archive) as tar:
+        package = f"clodagy-{version}-linux-x86_64"
+        for relative, local in (
+            ("clodagy", packaged),
+            ("lib/clodagy/ai-memory", bundle),
+            ("lib/clodagy/ai-memory.LICENSE", base / "ai-memory.LICENSE"),
+        ):
+            member = tar.getmember(f"{package}/{relative}")
+            assert member.isfile()
+            with tar.extractfile(member) as src, local.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+            local.chmod(member.mode & 0o777)
+    root = base / "root"
+    admin = root / "var/lib/dpkg"
+    for sub in ("updates", "info", "triggers", "parts"):
+        (admin / sub).mkdir(parents=True, exist_ok=True)
+    # Mirror installed dependency versions locally. Neither actions nor locks
+    # below ever target the host package database or its filesystem paths.
+    deps = [entry.strip().split()[0] for entry in depends.split(",")]
+    assert all(re.fullmatch(r"lib[a-z0-9.+-]+|zlib1g", name) for name in deps)
+    assert "zlib1g" in deps
+    paragraphs = []
+    for name in deps:
+        package = f"{name}:amd64"
+        paragraphs.append(check("dpkg-query", "--status", package))
+        listing = Path("/var/lib/dpkg/info") / f"{package}.list"
+        if not listing.exists():
+            listing = listing.with_name(f"{name}.list")
+        shutil.copyfile(listing, admin / "info" / listing.name)
+    (admin / "status").write_text("\n\n".join(paragraphs) + "\n")
+    home = root / "home/test"
+    config = home / ".config/clodagy/workspace.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"version":3,"projects":[]}')
+    env = dict(HOME=str(home), PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C.UTF-8")
+    cmd = [
+        "fakeroot",
+        "--",
+        "dpkg",
+        f"--root={root}",
+        f"--admindir={admin}",
+        f"--log={base / 'dpkg.log'}",
+        "--no-triggers",
+    ]
+    binary = root / "usr/bin/clodagy"
+    memory = root / "usr/lib/clodagy/ai-memory"
+    desktop = root / "usr/share/applications/clodagy.desktop"
+    icon = root / "usr/share/pixmaps/clodagy.png"
+    docs = root / "usr/share/doc/clodagy"
+    for _ in range(2):
+        check(*cmd, "--install", deb, env=env)
+        assert (
+            check(
+                "dpkg-query",
+                f"--admindir={admin}",
+                "-W",
+                "-f=${Status}",
+                "clodagy",
+                env=env,
+            )
+            == "install ok installed"
+        )
+        assert filecmp.cmp(binary, packaged, shallow=False)
+        assert check(binary, "--help", env=env).splitlines()[0] == f"Clodagy {version}"
+        assert filecmp.cmp(memory, bundle, shallow=False)
+        assert re.fullmatch(r"ai-memory \d+\.\d+\.\d+", check(memory, "--version", env=env))
+        assert filecmp.cmp(docs / "ai-memory.LICENSE", base / "ai-memory.LICENSE", shallow=False)
+        versions = re.findall(
+            r"GLIBC_(\d+\.\d+(?:\.\d+)?)",
+            check("readelf", "--version-info", binary, memory),
+        )
+        required = max(versions, key=lambda v: tuple(map(int, v.split("."))))
+        assert f"libc6 (>= {required})" in depends
+        check("desktop-file-validate", desktop)
+        assert "Exec=clodagy" in desktop.read_text().splitlines()
+        assert filecmp.cmp(icon, ROOT / "assets/clodagy.png", shallow=False)
+        assert (docs / "README.md").is_file()
+        assert (docs / "docs" / f"VALIDACAO-{version}.md").is_file()
+    sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+    check(*cmd, "--purge", "clodagy", env=env)
+    assert not any(p.exists() for p in [binary, memory, desktop, icon, docs])
+    assert config.read_text() == '{"version":3,"projects":[]}'
+    print(f"OK. Clodagy {version}, glibc {required}, SHA256 do executável {sha}.")
+    print("Instalação, reinstalação, ai-memory, menu, ícone, guia, remoção e perfil preservado.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("deb", type=Path)
+    parser.add_argument("archive", type=Path)
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("Execute sem sudo e com os artefatos gerados por este projeto.")
+    with tempfile.TemporaryDirectory(prefix="clodagy-dpkg-") as tmp:
+        validate(
+            Path(tmp), args.deb.resolve(strict=True), args.archive.resolve(strict=True)
+        )

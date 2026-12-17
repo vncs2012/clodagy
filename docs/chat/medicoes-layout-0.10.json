@@ -1,0 +1,167 @@
+{
+  "kernel": "7.0.0-44-generic",
+  "arch": "x86_64",
+  "profile": "release",
+  "dimensions": [
+    1130,
+    740
+  ],
+  "scenarios": [
+    {
+      "scenario": "Sem sessões",
+      "sessions": 0,
+      "seconds": 2.05,
+      "app_pss_mib": 47.56,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 0,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 47.56,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Uma CLI de teste em repouso",
+      "sessions": 1,
+      "seconds": 2.06,
+      "app_pss_mib": 53.71,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 6.16,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 59.87,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Quatro CLIs em repouso",
+      "sessions": 4,
+      "seconds": 2.09,
+      "app_pss_mib": 59.73,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 24.29,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 84.02,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Rajada de saída",
+      "sessions": 4,
+      "seconds": 2.49,
+      "app_pss_mib": 62.02,
+      "app_cpu_pct": 111.27,
+      "cli_pss_mib": 24.35,
+      "cli_cpu_pct": 9.24,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 86.38,
+      "total_cpu_pct": 120.51
+    },
+    {
+      "scenario": "Após oito ciclos de abertura e fechamento",
+      "sessions": 4,
+      "seconds": 2.08,
+      "app_pss_mib": 62.11,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 24.35,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 86.46,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Repouso após uso",
+      "sessions": 4,
+      "seconds": 4.18,
+      "app_pss_mib": 62.11,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 27.92,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 90.03,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Reaberto com layout salvo",
+      "sessions": 0,
+      "seconds": 2.05,
+      "app_pss_mib": 43.56,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 0,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 43.56,
+      "total_cpu_pct": 0.0
+    }
+  ],
+  "binary_sha256": "4afebf5cd0ad79e9f442c5ccba055d0e8382e4bc1a96c828376dc1c127c7bd94",
+  "distribution": "Ubuntu 26.04.1 LTS",
+  "libc": [
+    "glibc",
+    "2.43"
+  ],
+  "software_gl": "1",
+  "mesa_threads": "2",
+  "output_bytes": 14942208,
+  "chat_com_cli_de_teste": [
+    {
+      "scenario": "Histórico de 144 mensagens com paginação, outra tarefa aberta em CLI de teste",
+      "sessions": 1,
+      "seconds": 2.05,
+      "app_pss_mib": 46.77,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 8.12,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 54.89,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Mesmo histórico depois da navegação, sem interação",
+      "sessions": 1,
+      "seconds": 2.06,
+      "app_pss_mib": 51.7,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 8.2,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 59.89,
+      "total_cpu_pct": 0.0
+    }
+  ],
+  "menus_de_clis_instaladas": [
+    {
+      "scenario": "Codex no menu inicial",
+      "sessions": 1,
+      "seconds": 2.17,
+      "app_pss_mib": 45.99,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 216.24,
+      "cli_cpu_pct": 1.85,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 262.22,
+      "total_cpu_pct": 1.85
+    },
+    {
+      "scenario": "Codex e Claude Code nos menus iniciais",
+      "sessions": 2,
+      "seconds": 2.04,
+      "app_pss_mib": 50.17,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 395.73,
+      "cli_cpu_pct": 3.44,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 445.9,
+      "total_cpu_pct": 3.44
+    }
+  ]
+}

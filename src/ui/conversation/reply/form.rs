@@ -1,0 +1,214 @@
+//! Text-only fields use the same selection, context menu and clipboard
+//! fallback as the room composer. A delayed read belongs to one field.
+use super::{Destination, Input, composer, selected_text};
+use crate::ui::clipboard::Clipboard;
+use eframe::egui::{self, Id, Response, TextEdit, Ui};
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+#[derive(Default)]
+struct Field {
+    input: Input,
+    visible: bool,
+    paste: bool,
+}
+
+pub(in crate::ui) struct FormFields {
+    instance: u64,
+    fields: HashMap<Id, Field>,
+}
+
+impl Default for FormFields {
+    fn default() -> Self {
+        // A replacement template must not inherit the old selection or undo stack.
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Self {
+            instance: NEXT.fetch_add(1, Ordering::Relaxed),
+            fields: HashMap::new(),
+        }
+    }
+}
+
+impl FormFields {
+    pub fn pending(&self) -> bool {
+        self.fields
+            .values()
+            .any(|field| field.paste || field.input.importing())
+    }
+
+    pub fn finish_frame(
+        &mut self,
+        ctx: &egui::Context,
+        clipboard: &mut Clipboard,
+        storage: &Path,
+        task: u64,
+    ) {
+        self.fields.retain(|_, field| {
+            if !std::mem::take(&mut field.visible) {
+                return false;
+            }
+            if std::mem::take(&mut field.paste) {
+                field.input.paste_room_text(task, clipboard, storage, ctx);
+            }
+            true
+        });
+    }
+
+    pub fn edit(
+        &mut self,
+        ui: &mut Ui,
+        label: impl Into<egui::WidgetText>,
+        text: &mut String,
+        hint: &str,
+        rows: usize,
+        limit: usize,
+    ) -> Response {
+        let id = ui.make_persistent_id(("team-form", self.instance, hint));
+        let field = self.fields.entry(id).or_default();
+        field.visible = true;
+        let input = &mut field.input;
+        let pasted = input.attachments.poll();
+        if let Some(value) = &pasted {
+            composer::insert_paste(ui.ctx(), id, text, value, limit);
+        }
+        let undone = ui.is_enabled()
+            && ui.memory(|memory| memory.has_focus(id))
+            && ui.input_mut(take_undo)
+            && undo_text(ui.ctx(), id, text);
+        let mut copied = false;
+        let label = label.into();
+        if !label.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(label);
+                if ui
+                    .add_enabled(!text.is_empty(), egui::Button::new("Copiar").small())
+                    .on_hover_text("Copiar seleção ou todo o texto · Ctrl+C")
+                    .clicked()
+                {
+                    let state = TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+                    ui.ctx()
+                        .copy_text(selected_text(&state, text).unwrap_or(text).to_owned());
+                    copied = true;
+                }
+                field.paste = ui
+                    .add_enabled(!input.importing(), egui::Button::new("Colar").small())
+                    .on_hover_text("Colar texto ou link · Ctrl+V")
+                    .clicked();
+            });
+        }
+        let mut response = input.edit_with(
+            ui,
+            id,
+            text,
+            Destination::Room,
+            &mut field.paste,
+            |ui, text| {
+                if rows == 1 {
+                    TextEdit::singleline(text)
+                        .id(id)
+                        .desired_width(f32::INFINITY)
+                        .hint_text(hint)
+                        .char_limit(limit)
+                        .show(ui)
+                } else {
+                    egui::ScrollArea::vertical()
+                        .id_salt(("form-scroll", id))
+                        .max_height(157.)
+                        .min_scrolled_height(0.)
+                        .show(ui, |ui| {
+                            TextEdit::multiline(text)
+                                .id(id)
+                                .desired_width(f32::INFINITY)
+                                .hint_text(hint)
+                                .desired_rows(rows)
+                                .char_limit(limit)
+                                .show(ui)
+                        })
+                        .inner
+                }
+            },
+        );
+        if field.paste || copied {
+            response.request_focus();
+        }
+        if pasted.is_some() || undone {
+            response.mark_changed();
+        }
+        if response.changed() {
+            input.attachments.error = None;
+        }
+        if let Some(error) = &input.attachments.error {
+            ui.colored_label(ui.visuals().error_fg_color, error);
+        }
+        response
+    }
+}
+
+fn take_undo(input: &mut egui::InputState) -> bool {
+    // Leave Ctrl+Shift+Z for the widget's native redo handler.
+    let Some(index) = input.events.iter().position(|event| {
+        matches!(event, egui::Event::Key {
+            key: egui::Key::Z, pressed: true, modifiers, ..
+        } if modifiers.matches_exact(egui::Modifiers::COMMAND))
+    }) else {
+        return false;
+    };
+    input.events.remove(index);
+    true
+}
+
+// egui saves the selection along with the text. Moving the cursor after
+// pasting should not require an extra Ctrl+Z to undo the paste.
+fn undo_text(ctx: &egui::Context, id: Id, text: &mut String) -> bool {
+    let Some(mut state) = TextEdit::load_state(ctx, id) else {
+        return false;
+    };
+    let Some(range) = state.cursor.char_range() else {
+        return false;
+    };
+    let mut undo = state.undoer();
+    let mut current = (range, text.clone());
+    while let Some((cursor, previous)) = undo.undo(&current) {
+        if previous != text {
+            text.clone_from(previous);
+            state.cursor.set_char_range(Some(*cursor));
+            state.set_undoer(undo);
+            state.store(ctx, id);
+            return true;
+        }
+        current.0 = *cursor;
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::text::{CCursor, CCursorRange};
+
+    #[test]
+    fn undo_paste_after_moving_cursor_restores_unicode_selection_and_allows_redo() {
+        let ctx = egui::Context::default();
+        let id = Id::new("goal");
+        let mut text = String::from("Olá, João!");
+        let mut state = egui::text_edit::TextEditState::default();
+        let range = CCursorRange::two(CCursor::new(9), CCursor::new(5));
+        state.cursor.set_char_range(Some(range));
+        assert_eq!(selected_text(&state, &text), Some("João"));
+        state.store(&ctx, id);
+        composer::insert_paste(&ctx, id, &mut text, "José", 100);
+        let mut state = TextEdit::load_state(&ctx, id).unwrap();
+        state
+            .cursor
+            .set_char_range(Some(CCursorRange::one(CCursor::new(0))));
+        state.store(&ctx, id);
+        assert!(undo_text(&ctx, id, &mut text));
+        assert_eq!(text, "Olá, João!");
+        let state = TextEdit::load_state(&ctx, id).unwrap();
+        assert_eq!(state.cursor.char_range(), Some(range));
+        assert_eq!(state.undoer().redo(&(range, text)).unwrap().1, "Olá, José!");
+    }
+}

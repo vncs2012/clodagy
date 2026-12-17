@@ -1,0 +1,113 @@
+{
+  "kernel": "7.0.0-48-generic",
+  "arch": "x86_64",
+  "profile": "release",
+  "theme": "dark",
+  "display": ":103",
+  "dimensions": [
+    1130,
+    740
+  ],
+  "scenarios": [
+    {
+      "scenario": "Sem sessões",
+      "sessions": 0,
+      "seconds": 2.06,
+      "app_pss_mib": 98.95,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 0,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 98.95,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Uma CLI de teste em repouso",
+      "sessions": 1,
+      "seconds": 2.07,
+      "app_pss_mib": 102.94,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 7.54,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 110.47,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Quatro CLIs em repouso",
+      "sessions": 4,
+      "seconds": 2.1,
+      "app_pss_mib": 109.75,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 26.1,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 135.85,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Rajada de saída",
+      "sessions": 4,
+      "seconds": 2.51,
+      "app_pss_mib": 111.94,
+      "app_cpu_pct": 133.25,
+      "cli_pss_mib": 26.17,
+      "cli_cpu_pct": 9.58,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 138.11,
+      "total_cpu_pct": 142.83
+    },
+    {
+      "scenario": "Após oito ciclos de abertura e fechamento",
+      "sessions": 4,
+      "seconds": 2.1,
+      "app_pss_mib": 112.12,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 26.17,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 138.29,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Repouso após uso",
+      "sessions": 4,
+      "seconds": 4.2,
+      "app_pss_mib": 112.12,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 29.76,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 141.89,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Reaberto com layout salvo",
+      "sessions": 0,
+      "seconds": 2.06,
+      "app_pss_mib": 91.11,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 0,
+      "cli_cpu_pct": 0.0,
+      "ai_memory_pss_mib": 0,
+      "ai_memory_cpu_pct": 0.0,
+      "total_pss_mib": 91.11,
+      "total_cpu_pct": 0.0
+    }
+  ],
+  "binary_sha256": "069c33b244e29426af1565461d8c0f14d526496c4201dff5ee61165b93221b71",
+  "distribution": "Ubuntu 26.04.1 LTS",
+  "libc": [
+    "glibc",
+    "2.43"
+  ],
+  "software_gl": "1",
+  "mesa_threads": "4",
+  "output_bytes": 14942208
+}

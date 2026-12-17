@@ -1,0 +1,41 @@
+[
+  {
+    "scenario": "Visível",
+    "sessions": 0,
+    "seconds": 2.71,
+    "app_pss_mib": 100.41,
+    "app_cpu_pct": 120.76,
+    "cli_pss_mib": 410.05,
+    "cli_cpu_pct": 18.1,
+    "ai_memory_pss_mib": 0,
+    "ai_memory_cpu_pct": 0.0,
+    "total_pss_mib": 510.46,
+    "total_cpu_pct": 138.86
+  },
+  {
+    "scenario": "Oculto",
+    "sessions": 0,
+    "seconds": 3.07,
+    "app_pss_mib": 100.42,
+    "app_cpu_pct": 0.0,
+    "cli_pss_mib": 400.52,
+    "cli_cpu_pct": 5.55,
+    "ai_memory_pss_mib": 0,
+    "ai_memory_cpu_pct": 0.0,
+    "total_pss_mib": 500.93,
+    "total_cpu_pct": 5.55
+  },
+  {
+    "scenario": "Visível novamente",
+    "sessions": 0,
+    "seconds": 2.72,
+    "app_pss_mib": 102.91,
+    "app_cpu_pct": 121.36,
+    "cli_pss_mib": 406.85,
+    "cli_cpu_pct": 17.28,
+    "ai_memory_pss_mib": 0,
+    "ai_memory_cpu_pct": 0.0,
+    "total_pss_mib": 509.76,
+    "total_cpu_pct": 138.64
+  }
+]

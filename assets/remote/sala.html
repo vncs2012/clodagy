@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sala compartilhada · Clodagy</title>
+  <link rel="icon" href="/clodagy.png">
+  <link rel="stylesheet" href="/sala.css">
+  <script src="/sala.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap">
+    <img src="/clodagy.png" width="28" height="28" alt="">
+    <strong>Clodagy</strong><span class="divider"></span>Sala compartilhada
+    <span id="live" hidden>Online</span>
+  </div></header>
+  <main class="wrap">
+    <p id="notice" role="status">Abrindo a sala…</p>
+    <div id="room" hidden>
+      <div class="heading">
+        <h1 id="title"></h1>
+        <span id="status" class="tag"></span>
+      </div>
+      <div class="grid">
+        <aside>
+          <section class="identity">
+            <div class="row"><span id="avatar" class="avatar"></span><div>
+              <strong id="name"></strong>
+              <div id="permission"></div>
+            </div></div>
+            <div id="expiry"></div>
+          </section>
+          <section id="progress">
+            <h2>Etapas</h2>
+            <ol id="steps"></ol>
+          </section>
+        </aside>
+        <section class="conversation">
+          <h2>Comentários <span id="count"></span></h2>
+          <p class="hint">Só entre pessoas. Os agentes não recebem estas mensagens.</p>
+          <div id="messages" role="log" tabindex="0" aria-label="Comentários da sala"></div>
+          <form id="composer" hidden>
+            <textarea id="text" rows="3" required aria-label="Comentário" placeholder="Escreva um comentário para a sala…"></textarea>
+            <div class="actions">
+              <span id="length"></span>
+              <button id="send" type="submit" disabled>Comentar</button>
+            </div>
+          </form>
+          <p id="error" role="alert"></p>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

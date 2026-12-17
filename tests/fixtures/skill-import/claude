@@ -1,0 +1,35 @@
+#!/bin/sh
+# Local fixture for team::assisted, invoked only in a disposable config directory.
+set -eu
+test -n "${CLAUDE_CONFIG_DIR:-}"
+if [ ! -f "$CLAUDE_CONFIG_DIR/perfil" ]; then
+    if [ "$#" -eq 1 ] && [ "$1" = --help ]; then
+        echo '--print --tools'
+        exit 0
+    fi
+    touch "$CLAUDE_CONFIG_DIR/chamado"
+    exit 1
+fi
+if [ "$#" -eq 1 ] && [ "$1" = --help ]; then
+    echo '--print --safe-mode --restricted --tools --strict-mcp-config --mcp-config --disable-slash-commands --no-chrome --no-session-persistence --settings --input-format --output-format --system-prompt'
+    exit 0
+fi
+case "$PWD" in /tmp/clodagy-skill-*) ;; *) exit 1 ;; esac
+test "$TMPDIR" = "$PWD"
+test "$(stat -c %a .)" = 700
+test -f "$CLAUDE_CONFIG_DIR/perfil"
+test "$#" = 19
+test "$1 $2 $3 $4" = '--print --safe-mode --restricted --tools'
+test -z "$5"
+test "$6" = '--strict-mcp-config'
+test "$7" = '--mcp-config'
+test "$8" = '{"mcpServers":{}}'
+test "$9" = '--disable-slash-commands'
+test "${10}" = '--no-chrome'
+test "${11}" = '--no-session-persistence'
+test "${12}" = '--settings'
+test "${13}" = '{"disableAllHooks":true}'
+test "${14} ${15} ${16} ${17}" = '--input-format text --output-format text'
+test "${18}" = '--system-prompt'
+test "$(cat)" = '/mcp dados de teste'
+echo '{"name":"Publicação","steps":[{"role":"Redação","instruction":"Escreva.","after":[]}]}'

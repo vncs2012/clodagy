@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#15171d" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <title>Clodagy · Acesso remoto</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="128x128" href="/clodagy.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/painel.css">
+  <script defer src="/painel.js"></script>
+  <script defer src="/mobile.js"></script>
+</head>
+<body data-section="tasks">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-task" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M2 6l1 1 2-2M2 12l1 1 2-2M2 18l1 1 2-2"/></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 12 0v1M16 5a3.5 3.5 0 0 1 0 7m1 2a6 6 0 0 1 5 6"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13l3-9h12l3 9v7H3zM3 13h5l2 3h4l2-3h5"/></symbol>
+    <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="10" rx="2"/><rect x="14" y="3" width="7" height="6" rx="2"/><rect x="3" y="17" width="7" height="4" rx="1.5"/><rect x="14" y="13" width="7" height="8" rx="2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20a2.5 2.5 0 0 0 4 0"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 3c-4 4-10 0-14 5-5 6 2 15 9 11 5-3 5-10 5-16zM3 21l11-11"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M3 14l1 2a8.5 8.5 0 0 0 16-1"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="brand"><img class="brand-mark" src="/clodagy.png" width="32" height="32" alt="">Clodagy</div>
+    <nav id="mainNav" aria-label="Navegação principal">
+      <button type="button" data-page="tasks" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-task"/></svg>Tarefas</button>
+      <button type="button" data-page="teams"><svg class="icon" aria-hidden="true"><use href="#i-team"/></svg>Equipes</button>
+      <button type="button" data-page="pending"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>Pendências<span id="pendingCount" hidden></span></button>
+      <button type="button" data-page="dashboard"><svg class="icon" aria-hidden="true"><use href="#i-dash"/></svg>Painel</button>
+    </nav>
+    <button type="button" class="task-navigation" id="back">‹ Tarefas</button>
+    <button type="button" id="refresh" aria-label="Atualizar agora"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+    <p id="connection" role="status">Conectando…</p>
+    <button type="button" class="task-navigation" id="minimize"><span aria-hidden="true">− </span>Minimizar</button>
+  </header>
+  <main class="layout">
+    <aside class="tasks" id="tasks">
+      <div class="tasks-header">
+        <h1>Tarefas</h1>
+        <button type="button" class="primary" id="newConversation" disabled><span aria-hidden="true">+</span> Nova conversa</button>
+      </div>
+      <label class="search-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="filter" type="search" placeholder="Buscar tarefa ou projeto" aria-label="Buscar tarefa ou projeto" autocomplete="off">
+      </label>
+      <p id="listFeedback" role="status"></p>
+      <div id="taskList"></div>
+    </aside>
+    <section class="pane" id="pane" aria-label="Conversa">
+      <p class="empty" id="empty">Selecione uma tarefa para acompanhar a conversa.</p>
+      <div class="conversation" id="conversation" hidden>
+        <header class="task-header">
+          <div class="task-heading">
+            <p id="taskMeta" class="muted"></p>
+            <h2 id="taskName"></h2>
+            <button type="button" id="finishTask" hidden>Finalizar tarefa</button>
+            <p id="taskFeedback" role="status"></p>
+          </div>
+          <span id="taskStatus" class="status"></span>
+        </header>
+        <nav class="mobile-tabs" aria-label="Áreas da tarefa">
+          <button type="button" id="chatTab" aria-pressed="true">Conversa</button>
+          <button type="button" id="teamTab" aria-pressed="false">Subagentes</button>
+        </nav>
+        <div class="workspace" id="workspace">
+          <section class="chat" aria-label="Mensagens">
+            <div id="approval"></div>
+            <div id="messageArea" class="messages" tabindex="0" aria-label="Mensagens recentes">
+              <div id="messages"></div>
+              <div id="stream"></div>
+            </div>
+            <form id="composer">
+              <label for="message">Mensagem para o agente da tarefa</label>
+              <textarea id="message" name="message" rows="2" maxlength="64000" placeholder="Escreva uma mensagem"></textarea>
+              <div class="actions">
+                <p id="actionFeedback" role="status"></p>
+                <button type="submit" class="primary" id="send">Enviar</button>
+              </div>
+            </form>
+          </section>
+          <aside class="subagents">
+            <h3>Subagentes</h3>
+            <div id="children"></div>
+            <div id="child"></div>
+            <details id="activity" hidden>
+              <summary>Atividade recente da tarefa</summary>
+              <div id="activities"></div>
+            </details>
+          </aside>
+        </div>
+      </div>
+    </section>
+    <section id="teams" class="page" aria-label="Equipes" hidden>
+      <div id="teamIndex">
+        <div class="tasks-header">
+          <h1>Equipes</h1>
+          <button type="button" id="newRoom" class="primary" disabled><span aria-hidden="true">+</span> Nova sala</button>
+        </div>
+        <div id="teamList"></div>
+      </div>
+      <div id="teamView" hidden>
+        <button type="button" class="link-back" id="teamsBack"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg> Equipes</button>
+        <div id="teamHead"></div>
+        <nav class="switcher" aria-label="Áreas da equipe">
+          <button type="button" id="teamChat" aria-pressed="true" aria-controls="teamThread">Conversa</button>
+          <button type="button" id="teamFlow" aria-pressed="false" aria-controls="flow">Fluxo</button>
+          <button type="button" id="teamBoard" aria-pressed="false" aria-controls="teamBoardPane" hidden>Quadro</button>
+        </nav>
+        <button type="button" id="teamControlJump" class="inline-link" hidden></button>
+        <p id="teamDecisionStatus" role="status"></p>
+        <div id="teamThread">
+          <div id="teamMessages" tabindex="0" aria-label="Mensagens da equipe"></div>
+          <form id="teamComposer">
+            <label for="teamMessage">Mensagem para a equipe</label>
+            <textarea id="teamMessage" maxlength="4000" placeholder="Descreva o próximo pedido" rows="2"></textarea>
+            <div class="actions"><p id="teamFeedback" class="meta" role="status"></p>
+              <button class="primary" id="teamSend" type="submit">Enviar</button></div>
+          </form>
+        </div>
+        <div id="flow" hidden>
+          <section id="teamDecisions" aria-label="Decisões da equipe" hidden></section>
+          <section id="teamBatch" aria-labelledby="teamBatchTitle" hidden>
+            <h2 id="teamBatchTitle">Lote de cartões</h2>
+            <div class="surface batch-card">
+              <div id="teamBatchDetail"></div>
+              <div id="teamBatchAction" hidden></div>
+            </div>
+          </section>
+          <div class="tools">
+            <span class="meta">Arraste para navegar</span>
+            <button type="button" id="zoomOut" aria-label="Diminuir zoom">−</button>
+            <button type="button" id="zoomFit" aria-label="Ajustar fluxo">Ajustar</button>
+            <button type="button" id="zoomIn" aria-label="Aumentar zoom">+</button>
+          </div>
+          <div id="graph" role="region" tabindex="0" aria-label="Fluxo de dependências"></div>
+          <h2>Etapas</h2>
+          <div id="steps"></div>
+        </div>
+        <section id="teamBoardPane" aria-label="Quadro da sala" hidden>
+          <ul id="teamBoardList" class="surface" role="list"></ul>
+        </section>
+      </div>
+    </section>
+    <section id="pending" class="page" aria-label="Pendências" hidden>
+      <h1>Pendências</h1>
+      <div id="pendingList"></div>
+    </section>
+    <section id="dashboard" class="page" aria-label="Painel" hidden>
+      <h1>Painel</h1>
+      <div class="totals">
+        <button type="button" id="runningLink"><span>Em execução</span><b id="runningTotal">—</b></button>
+        <button type="button" id="pendingLink"><span>Pendências</span><b id="attentionTotal">—</b></button>
+      </div>
+      <h2>Computador</h2>
+      <div class="surface" id="computer"></div>
+      <h2>Preferências deste dispositivo</h2>
+      <div class="surface prefs">
+        <button type="button" id="alerts" role="switch" aria-checked="false"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Notificações<small id="alertHint">Conclusões, falhas e aprovações enquanto o painel estiver aberto.</small></span></button>
+        <button type="button" id="eco" role="switch" aria-checked="false"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>Modo econômico<small id="ecoHint">Atualizar com menos frequência.</small></span></button>
+        <button type="button" id="install"><svg class="icon" aria-hidden="true"><use href="#i-install"/></svg><span>Instalar Clodagy<small>Adicionar à tela inicial</small></span><span class="task-chevron"></span></button>
+      </div>
+      <p id="installHint" role="status" hidden></p>
+    </section>
+    <nav id="minimizedTray" class="minimized-tray" aria-label="Conversas minimizadas" hidden>
+      <p aria-hidden="true">Minimizadas</p>
+      <ul id="minimizedTasks"></ul>
+    </nav>
+  </main>
+  <form id="pair" hidden>
+    <h1>Conectar ao Clodagy</h1>
+    <p class="muted" id="pairHint">No computador, copie o link privado em Preferências → Acesso remoto. Cole-o aqui para conectar esta sessão.</p>
+    <label for="link">Link privado</label>
+    <input type="password" id="link" required autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="actions"><p id="pairFeedback" role="alert"></p><button id="connect" class="primary" type="submit">Conectar</button></div>
+  </form>
+  <dialog id="roomDialog" aria-labelledby="roomTitle">
+    <form id="roomForm">
+      <h2 id="roomTitle">Nova sala de equipe</h2>
+      <div class="new-fields">
+        <div><label for="template">Equipe salva</label><select id="template" required></select></div>
+        <p id="roles" class="meta"></p>
+        <div><label for="roomProject">Projeto</label><select id="roomProject"></select></div>
+        <div><label for="coordinator">Coordenador</label><select id="coordinator" required></select></div>
+        <div><label for="roomName">Nome <span class="muted">(opcional)</span></label>
+          <input type="text" id="roomName" maxlength="96" autocomplete="off"></div>
+        <p class="meta">A sala começa vazia. O coordenador recebe seu pedido quando você enviar a primeira mensagem.</p>
+      </div>
+      <p id="roomError" role="status"></p>
+      <div class="actions new-actions"><button id="closeRoom" type="button">Cancelar</button>
+        <button id="createRoom" type="submit" class="primary">Criar sala</button></div>
+    </form>
+  </dialog>
+  <dialog id="newDialog" aria-labelledby="newTitle">
+    <form id="newForm">
+      <h2 id="newTitle">Nova conversa</h2>
+      <div class="new-fields">
+        <div>
+          <label for="newProject">Projeto</label>
+          <select id="newProject"></select>
+        </div>
+        <div>
+          <label for="newAgent">Agente</label>
+          <select id="newAgent" required></select>
+        </div>
+        <div>
+          <label for="newName">Nome <span class="muted">(opcional)</span></label>
+          <input type="text" id="newName" maxlength="120" autocomplete="off">
+        </div>
+      </div>
+      <p id="createFeedback" role="status"></p>
+      <div class="actions new-actions">
+        <button type="button" id="cancelCreate">Cancelar</button>
+        <button type="submit" id="create" class="primary">Criar conversa</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="teamDecisionDialog" aria-labelledby="teamDecisionTitle">
+    <form id="teamDecisionForm">
+      <h2 id="teamDecisionTitle" tabindex="-1"></h2>
+      <div class="review-body" id="teamReviewBody" role="region" aria-label="Dados da decisão" tabindex="0">
+        <div id="teamDecisionContent"></div>
+        <div id="teamEvidenceField" hidden>
+          <label for="teamEvidence">Evidência (obrigatória)</label>
+          <textarea id="teamEvidence" rows="3" required aria-describedby="teamEvidenceHint teamEvidenceCount"></textarea>
+          <p id="teamEvidenceHint" class="meta">Explique seu parecer em 1 a 4.000 caracteres.</p>
+          <p id="teamEvidenceCount" class="meta"></p>
+        </div>
+      </div>
+      <footer class="review-footer">
+        <p id="teamDecisionError" role="alert"></p>
+        <div class="review-actions">
+          <div id="teamDecisionChoices"></div>
+          <button type="button" id="closeTeamDecision">Voltar</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

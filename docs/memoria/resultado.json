@@ -1,0 +1,14 @@
+[
+  {
+    "task": 1,
+    "claude": "Velmarzo-48271",
+    "codex": "Vou conferir a pasta atual com `pwd`.\n\nVelmarzo-48271",
+    "source": "Contexto recuperado do ai-memory desta tarefa"
+  },
+  {
+    "task": 2,
+    "claude": "Velunthra-48271",
+    "codex": "Vou conferir a pasta atual com `pwd`.\n\nVelunthra-48271",
+    "source": "Contexto recuperado do ai-memory desta tarefa"
+  }
+]

@@ -1,0 +1,349 @@
+use super::{Action, RichText, Ui, egui, style};
+use crate::{
+    chat::models::effort_label,
+    team::autonomy::{Item, MAX_CARDS, eligible},
+    ui::{
+        claude_trust,
+        teams::autonomy::{Preview, Status},
+    },
+};
+use std::sync::Arc;
+
+#[derive(Clone)]
+pub(super) struct Dialog {
+    pub(super) preview: Arc<Preview>,
+    choices: Vec<Choice>,
+    tokens: String,
+}
+
+#[derive(Clone)]
+struct Choice {
+    selected: bool,
+    member: usize,
+}
+
+pub(super) enum DialogAction {
+    Start(Vec<Item>, u64),
+    Close,
+}
+
+impl Dialog {
+    pub(super) fn new(preview: Preview) -> Self {
+        let initial = preview.max_cards.min(MAX_CARDS).min(3);
+        let choices = preview
+            .items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| Choice {
+                selected: index < initial,
+                member: item.member,
+            })
+            .collect();
+        Self {
+            preview: Arc::new(preview),
+            choices,
+            tokens: "0".into(),
+        }
+    }
+
+    pub(super) fn show(
+        &mut self,
+        ctx: &egui::Context,
+        room_id: u64,
+        blocked: Option<&str>,
+        error: Option<&str>,
+    ) -> Option<DialogAction> {
+        let mut action = None;
+        let modal = style::modal(ctx, ("room-board-autonomy", room_id)).show(ctx, |ui| {
+            style::dialog_width(ui, 620.);
+            ui.label(RichText::new("Autonomia supervisionada").font(style::title_font(22.)));
+            ui.separator();
+            let footer_space = if error.is_some() || blocked.is_some() {
+                240.
+            } else {
+                190.
+            };
+            let height = (ui.ctx().screen_rect().height() - footer_space).clamp(70., 550.);
+            ui.scope(|ui| {
+                ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, true])
+                    .max_height(height)
+                    .show(ui, |ui| self.review(ui));
+            });
+
+            let items = self.selected_items();
+            let tokens = self.token_limit();
+            let needs_trust = self.preview.needs_trust(&items);
+            if needs_trust {
+                ui.colored_label(ui.visuals().warn_fg_color, claude_trust::DESCRIPTION);
+            }
+            if let Some(reason) = blocked {
+                ui.colored_label(ui.visuals().warn_fg_color, reason);
+            }
+            if let Some(error) = error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
+
+            ui.separator();
+            let max_cards = self.preview.max_cards.min(MAX_CARDS);
+            ui.horizontal_wrapped(|ui| {
+                let selected = items.len();
+                let available = self.choices.len();
+                let selected_suffix = if selected == 1 { "" } else { "s" };
+                let available_suffix = if available == 1 { "" } else { "s" };
+                ui.strong(format!(
+                    "{selected} selecionado{selected_suffix} de {available} apto{available_suffix} · limite {max_cards}",
+                ));
+                if !items.is_empty() {
+                    let ids: Vec<_> = items
+                        .iter()
+                        .map(|item| format!("#{}", item.card.id))
+                        .collect();
+                    ui.weak(ids.join(", "));
+                }
+            });
+            ui.allocate_ui_with_layout(
+                egui::vec2(ui.available_width(), 34.),
+                egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true),
+                |ui| {
+                    let start_label = if needs_trust {
+                        "Confirmar pasta e iniciar lote"
+                    } else {
+                        "Iniciar lote"
+                    };
+                    let enabled = blocked.is_none() && !items.is_empty() && tokens.is_some();
+                    let start = style::primary(ui, start_label, enabled).clicked();
+                    let cancel = ui.add(style::secondary("Cancelar")).clicked();
+                    if start && let Some(tokens) = tokens {
+                        action = Some(DialogAction::Start(items, tokens));
+                    } else if cancel {
+                        action = Some(DialogAction::Close);
+                    }
+                },
+            );
+        });
+        if modal.should_close() {
+            return Some(DialogAction::Close);
+        }
+        action
+    }
+
+    fn review(&mut self, ui: &mut Ui) {
+        let max_cards = self.preview.max_cards.min(MAX_CARDS);
+        ui.label("O lote executa os cartões marcados na ordem abaixo, um por vez. Cada cartão inicia uma conversa nova, sem apoio, síntese, compartilhamento ou continuidade.");
+        ui.label("O lote para após um erro e não recomeça ao reabrir o Clodagy. Com teto ativo, o lote verifica o consumo entre turnos e para se atingir o teto ou se faltar a medição.");
+        review_field(ui, "Pasta de trabalho", &self.preview.folder);
+        egui::CollapsingHeader::new("Revisar configuração da equipe").show(ui, |ui| {
+            review_field(ui, "Regras da equipe", &self.preview.team.constraints);
+            review_field(ui, "Critérios de aceite", &self.preview.team.criteria);
+        });
+
+        ui.add_space(3.);
+        ui.horizontal_wrapped(|ui| {
+            let caption = ui.label("Teto de tokens do lote");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.tokens)
+                    .desired_width(124.)
+                    .char_limit(25),
+            )
+            .labelled_by(caption.id);
+        });
+        if self.preview.token_limit == 0 {
+            ui.weak("Use 0 para respeitar a configuração global, que está sem teto.");
+        } else {
+            ui.weak(format!(
+                "Use 0 para aplicar o teto global de {} tokens.",
+                self.preview.token_limit
+            ));
+        }
+        if self.token_limit().is_none() {
+            ui.colored_label(
+                ui.visuals().error_fg_color,
+                "Informe um número inteiro a partir de 0, dentro do teto global.",
+            );
+        }
+
+        ui.separator();
+        ui.strong("Cartões a fazer");
+        if self.choices.is_empty() {
+            ui.weak("Nenhum cartão apto para este lote.");
+        }
+        let mut selected = self.choices.iter().filter(|choice| choice.selected).count();
+        for (choice, item) in self.choices.iter_mut().zip(&self.preview.items) {
+            ui.push_id(item.card.id, |ui| {
+                if card_choice(ui, &self.preview, item, choice, selected < max_cards) {
+                    if choice.selected {
+                        selected += 1;
+                    } else {
+                        selected -= 1;
+                    }
+                }
+            });
+            ui.separator();
+        }
+    }
+
+    fn selected_items(&self) -> Vec<Item> {
+        self.choices
+            .iter()
+            .zip(&self.preview.items)
+            .filter(|(choice, _)| choice.selected)
+            .map(|(choice, item)| Item {
+                card: item.card.clone(),
+                member: choice.member,
+            })
+            .collect()
+    }
+
+    fn token_limit(&self) -> Option<u64> {
+        let tokens = self.tokens.trim().parse().ok()?;
+        (self.preview.token_limit == 0 || tokens <= self.preview.token_limit).then_some(tokens)
+    }
+}
+
+fn card_choice(
+    ui: &mut Ui,
+    preview: &Preview,
+    item: &Item,
+    choice: &mut Choice,
+    can_select: bool,
+) -> bool {
+    let changed = ui
+        .add_enabled(
+            choice.selected || can_select,
+            egui::Checkbox::new(
+                &mut choice.selected,
+                RichText::new(format!("#{} · {}", item.card.id, item.card.title)).strong(),
+            ),
+        )
+        .on_disabled_hover_text("Desmarque um cartão para liberar uma vaga.")
+        .changed();
+    ui.indent("card-review", |ui| {
+        let role_text =
+            |index: usize| format!("{} · {}", index + 1, preview.team.steps[index].role);
+        if item.card.member.is_none() {
+            ui.horizontal_wrapped(|ui| {
+                let caption = ui.label("Papel sugerido");
+                egui::ComboBox::from_id_salt("suggested-role")
+                    .width(ui.available_width().min(300.))
+                    .truncate()
+                    .selected_text(role_text(choice.member))
+                    .show_ui(ui, |ui| {
+                        for (index, profile) in preview.profiles.iter().enumerate() {
+                            if !profile.is_empty() && eligible(&preview.team, index) {
+                                ui.selectable_value(&mut choice.member, index, role_text(index));
+                            }
+                        }
+                    })
+                    .response
+                    .labelled_by(caption.id);
+            });
+        } else {
+            ui.label(format!("Responsável · {}", role_text(choice.member)));
+        }
+        let step = &preview.team.steps[choice.member];
+        ui.weak(&preview.profiles[choice.member]);
+        egui::CollapsingHeader::new("Revisar cartão").show(ui, |ui| {
+            review_field(ui, "Detalhes", &item.card.details);
+            review_field(ui, "Instruções", &step.instruction);
+            let model = step.model.as_ref().map_or_else(
+                || "Padrão do perfil".into(),
+                |model| {
+                    if model.id == model.name {
+                        model.name.clone()
+                    } else {
+                        format!("{} · {}", model.name, model.id)
+                    }
+                },
+            );
+            review_field(ui, "Modelo", &model);
+            if let Some(effort) = step.effort.as_deref() {
+                review_field(ui, "Esforço", effort_label(effort));
+            }
+        });
+    });
+    changed
+}
+
+fn review_field(ui: &mut Ui, label: &str, value: &str) {
+    ui.strong(label);
+    ui.add(
+        egui::Label::new(if value.trim().is_empty() {
+            "Não definido"
+        } else {
+            value
+        })
+        .wrap(),
+    );
+}
+
+pub(super) fn show_status(ui: &mut Ui, status: &Status) -> Option<Action> {
+    style::settings_card(ui)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                let heading = if status.result.is_some() {
+                    "Resultado do lote"
+                } else {
+                    "Lote em andamento"
+                };
+                ui.label(RichText::new(heading).font(style::title_font(17.)));
+                ui.weak(format!(
+                    "{} de {} concluídos",
+                    status.completed, status.total
+                ));
+            });
+            let usage = if status.limit == 0 {
+                format!("{} tokens medidos", status.tokens)
+            } else {
+                format!(
+                    "{} tokens medidos de {} permitidos",
+                    status.tokens, status.limit
+                )
+            };
+            if status.partial {
+                ui.label(format!("{usage} · Medição incompleta"));
+            } else {
+                ui.label(usage);
+            }
+            if let Some(result) = &status.result {
+                ui.label(result);
+                return ui
+                    .add(style::secondary("Fechar resultado"))
+                    .clicked()
+                    .then_some(Action::DismissAutonomy);
+            }
+            let progress = status.completed as f32 / status.total.max(1) as f32;
+            ui.add(
+                egui::ProgressBar::new(progress)
+                    .desired_height(6.)
+                    .fill(style::accent(!ui.visuals().dark_mode)),
+            );
+            if let Some(current) = &status.current {
+                let phase = if status.waiting {
+                    "Aguardando início"
+                } else {
+                    "Em execução"
+                };
+                ui.label(format!("{phase} · {current}"));
+            }
+            if status.stopping {
+                ui.weak("O lote será encerrado assim que o cartão atual terminar.");
+            } else if !status.next.is_empty() {
+                ui.label(format!("Próximos · {}", status.next.join(" · ")));
+            }
+            if status.next.is_empty() && !status.stopping && !status.waiting {
+                return None;
+            }
+            let stop = if status.waiting {
+                "Cancelar lote"
+            } else {
+                "Parar após este cartão"
+            };
+            ui.add_enabled(!status.stopping, style::secondary(stop))
+                .clicked()
+                .then_some(Action::StopAutonomy)
+        })
+        .inner
+}

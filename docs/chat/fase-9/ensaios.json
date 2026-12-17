@@ -1,0 +1,226 @@
+{
+  "versao": "0.35.0",
+  "sha256_executavel": "13ec16b9abcf98d53479b3a4705ef960191488e935bd7e7d7b67fa11c0568bf7",
+  "testes_rust": 220,
+  "ambiente": "X11 virtual com renderização por software",
+  "cenarios": [
+    {
+      "ensaio": "fase8",
+      "script": "scripts/validate_phase8.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "fase8-claro",
+      "script": "scripts/validate_phase8.py",
+      "opcoes": [
+        "--light"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "instaladas",
+      "script": "scripts/validate_installed_clis.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "jammy",
+      "script": "scripts/validate_linux_compat.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "equipe",
+      "script": "scripts/validate_teams.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "equipe-claro",
+      "script": "scripts/validate_teams.py",
+      "opcoes": [
+        "--light",
+        "--case",
+        "failure"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "cancel",
+      "script": "scripts/validate_teams.py",
+      "opcoes": [
+        "--case",
+        "cancel"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "restart",
+      "script": "scripts/validate_teams.py",
+      "opcoes": [
+        "--case",
+        "restart"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "pipeline",
+      "script": "scripts/validate_teams.py",
+      "opcoes": [
+        "--case",
+        "pipeline"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "pipeline-restart",
+      "script": "scripts/validate_teams.py",
+      "opcoes": [
+        "--case",
+        "pipeline-restart"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "pipeline-cancel",
+      "script": "scripts/validate_teams.py",
+      "opcoes": [
+        "--case",
+        "pipeline-cancel"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "ab",
+      "script": "scripts/validate_comparison.py",
+      "opcoes": [
+        "--evidence"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "crash",
+      "script": "scripts/validate_crash.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "retomada",
+      "script": "scripts/validate_recovery.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "modelo",
+      "script": "scripts/validate_chat.py",
+      "opcoes": [
+        "--delegation-models"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "delegar",
+      "script": "scripts/validate_chat.py",
+      "opcoes": [
+        "--delegation"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "navegacao-fotos",
+      "script": "scripts/validate_navigation.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "terminal",
+      "script": "scripts/validate_terminal.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "tmux",
+      "script": "scripts/validate_persistence.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "fila",
+      "script": "scripts/validate_queue.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "preview",
+      "script": "scripts/validate_preview.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "opencode",
+      "script": "scripts/validate_opencode.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "comentario",
+      "script": "scripts/validate_review.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "sobreposicao",
+      "script": "scripts/validate_review.py",
+      "opcoes": [
+        "--overlap"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "concorrencia",
+      "script": "scripts/validate_concurrency.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "layout",
+      "script": "scripts/validate_linux.py",
+      "opcoes": [
+        "--layout-only"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "perfis",
+      "script": "scripts/validate_linux.py",
+      "opcoes": [
+        "--profiles-only"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "linux",
+      "script": "scripts/validate_linux.py",
+      "opcoes": [],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "linux-claro",
+      "script": "scripts/validate_linux.py",
+      "opcoes": [
+        "--light"
+      ],
+      "codigo_saida": 0
+    },
+    {
+      "ensaio": "interromper",
+      "script": "scripts/validate_concurrency.py",
+      "opcoes": [
+        "--case",
+        "interrupt"
+      ],
+      "codigo_saida": 0
+    }
+  ]
+}

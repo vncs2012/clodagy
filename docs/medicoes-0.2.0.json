@@ -1,0 +1,120 @@
+{
+  "kernel": "7.0.0-44-generic",
+  "arch": "x86_64",
+  "profile": "release",
+  "display": ":99",
+  "dimensions": [
+    1130,
+    740
+  ],
+  "scenarios": [
+    {
+      "scenario": "Sem sessões",
+      "sessions": 0,
+      "seconds": 2.05,
+      "app_pss_mib": 60.77,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 0,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 60.77,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Uma CLI de teste em repouso",
+      "sessions": 1,
+      "seconds": 2.06,
+      "app_pss_mib": 63.85,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 6.63,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 70.48,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Quatro CLIs em repouso",
+      "sessions": 4,
+      "seconds": 2.07,
+      "app_pss_mib": 69.18,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 25.12,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 94.29,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Rajada de saída",
+      "sessions": 4,
+      "seconds": 2.49,
+      "app_pss_mib": 71.56,
+      "app_cpu_pct": 114.66,
+      "cli_pss_mib": 25.18,
+      "cli_cpu_pct": 8.45,
+      "total_pss_mib": 96.74,
+      "total_cpu_pct": 123.11
+    },
+    {
+      "scenario": "Após oito ciclos de abertura e fechamento",
+      "sessions": 4,
+      "seconds": 2.08,
+      "app_pss_mib": 71.69,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 25.18,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 96.88,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Repouso após uso",
+      "sessions": 4,
+      "seconds": 4.2,
+      "app_pss_mib": 71.05,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 28.8,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 99.84,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Reaberto com layout salvo",
+      "sessions": 0,
+      "seconds": 2.05,
+      "app_pss_mib": 53.04,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 0,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 53.04,
+      "total_cpu_pct": 0.0
+    },
+    {
+      "scenario": "Codex no menu inicial",
+      "sessions": 1,
+      "seconds": 2.15,
+      "app_pss_mib": 56.08,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 235.42,
+      "cli_cpu_pct": 26.99,
+      "total_pss_mib": 291.5,
+      "total_cpu_pct": 26.99
+    },
+    {
+      "scenario": "Codex e Claude Code nos menus iniciais",
+      "sessions": 2,
+      "seconds": 2.21,
+      "app_pss_mib": 59.49,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 383.28,
+      "cli_cpu_pct": 2.26,
+      "total_pss_mib": 442.76,
+      "total_cpu_pct": 2.26
+    }
+  ],
+  "binary_sha256": "24fb9a497347c678c7c6284567c131beb645812a567a0490e1d66b64a95a92b9",
+  "distribution": "Ubuntu 26.04.1 LTS",
+  "libc": [
+    "glibc",
+    "2.43"
+  ],
+  "software_gl": "1",
+  "mesa_threads": "2",
+  "output_bytes": 14942208
+}

@@ -1,0 +1,22 @@
+{
+  "profile": "release",
+  "version": "0.5.0",
+  "arch": "x86_64",
+  "kernel": "7.0.0-44-generic",
+  "display": "Xvfb 1500x950, janela 1130x740, Mesa por software, LP_NUM_THREADS=2",
+  "method": "PSS pelo smaps_rollup e CPU pela diferença de ticks no procfs. Uma amostra a cada 200 ms. O aplicativo inclui o supervisor. O processo da CLI é uma fixture local, sem inferência.",
+  "binary_sha256": "e38526654c4486099779e4b65e0d0245a967708e3096073368755cbe1dbfee6f",
+  "scenarios": [
+    {
+      "scenario": "Chat em repouso com CLI de teste no protocolo Claude Code",
+      "seconds": 2.46,
+      "sessions": 1,
+      "app_pss_mib": 62.24,
+      "app_cpu_pct": 0.0,
+      "cli_pss_mib": 9.62,
+      "cli_cpu_pct": 0.0,
+      "total_pss_mib": 71.85,
+      "total_cpu_pct": 0.0
+    }
+  ]
+}

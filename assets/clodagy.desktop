@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Clodagy
+Comment=Área de trabalho para agentes de terminal
+Exec=clodagy
+Icon=clodagy
+StartupWMClass=clodagy
+Terminal=false
+Categories=Development;
