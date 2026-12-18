@@ -8,6 +8,7 @@ mod checkpoint;
 mod comparison;
 mod git;
 mod integration;
+mod issues;
 mod machine;
 mod markdown;
 mod overlap;

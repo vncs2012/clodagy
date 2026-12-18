@@ -427,6 +427,27 @@ impl App {
         id: u64,
         live: Launch,
     ) {
+        let validation = match self.teams.autonomy.get(&id) {
+            Some(super::autonomy::Batch::Active(queue)) if queue.is_full_flow() => {
+                queue.flow_validation().cloned()
+            }
+            _ => None,
+        };
+        let full_flow = matches!(
+            self.teams.autonomy.get(&id),
+            Some(super::autonomy::Batch::Active(queue)) if queue.is_full_flow()
+        );
+        let review = full_flow.then(|| {
+            let run = self
+                .room_data(index, id)
+                .and_then(|room| room.run.as_ref())
+                .ok_or("Rodada do cartão indisponível.")?;
+            let validation = validation
+                .as_ref()
+                .ok_or("Receita revisada indisponível.")?;
+            full_flow_review(&live, run, validation)
+        });
+        let review_missing = review.as_ref().is_some_and(Result::is_err);
         let held = live
             .summarize
             .as_ref()
@@ -453,13 +474,36 @@ impl App {
             })
             .collect::<Vec<_>>();
         if live.continuity.card.is_some() {
-            room.board
-                .finish(done == total, run.steps.last().and_then(|s| s.owner_task()));
+            let task = run.steps.last().and_then(|s| s.owner_task());
+            let step_failure = errors.first().map(String::as_str).or_else(|| {
+                run.steps.iter().find_map(|step| {
+                    step.verdict
+                        .as_ref()
+                        .filter(|verdict| !verdict.approved)
+                        .map(|verdict| verdict.evidence.as_str())
+                })
+            });
+            match review {
+                Some(Ok(review)) => room.board.finish_flow(
+                    task,
+                    Some(review),
+                    (done != total)
+                        .then(|| step_failure.unwrap_or("Uma etapa do lote não concluiu.")),
+                ),
+                Some(Err(reason)) => {
+                    room.board
+                        .finish_flow(task, None, Some(step_failure.unwrap_or(&reason)));
+                    room.add(Speaker::Notice, &format!("Cartão bloqueado. {reason}"));
+                }
+                None => room.board.finish(done == total, task),
+            }
         }
         for error in errors {
             room.add(Speaker::Notice, &error);
         }
-        if total != done {
+        if review_missing {
+            room.add(Speaker::Notice, "A entrega não foi liberada para revisão.");
+        } else if total != done {
             room.add(Speaker::Notice,&format!("Rodada encerrada com {done} de {total} etapas concluídas. Confira o fluxo antes de repetir o pedido."));
         } else if let Some(reason) = held {
             room.add(Speaker::Notice, &reason);
@@ -496,4 +540,72 @@ impl App {
         self.dirty = true;
         ctx.request_repaint();
     }
+}
+
+fn full_flow_review(
+    live: &Launch,
+    run: &Run,
+    validation: &super::autonomy::FlowValidation,
+) -> Result<crate::team::board::Review, String> {
+    use crate::team::{
+        board::{Review, ReviewStep},
+        candidate,
+    };
+    let tree = live.parallel.tree(0).ok_or("Worktree indisponível.")?;
+    let folder = live.step_folder(0)?;
+    if Folder::resolve(folder.path()).as_ref().ok() != Some(folder) {
+        return Err("A pasta da worktree mudou.".into());
+    }
+    let base = tree.base_commit.as_ref().ok_or("Base indisponível.")?;
+    let mut branch = crate::git::local_command(&tree.dir);
+    branch.args(["symbolic-ref", "--quiet", "--short", "HEAD"]);
+    let (status, actual) = crate::git::capture(branch, 4096)?;
+    if !status.success() || String::from_utf8_lossy(&actual).trim() != tree.branch {
+        return Err("A branch do cartão mudou.".into());
+    }
+    let stamp = candidate::capture_flow_commit(&tree.dir, base)?;
+    let selected = run
+        .steps
+        .get(validation.step)
+        .ok_or("Etapa de validação indisponível.")?;
+    if selected.state == State::Done
+        && (selected.validation_recipe.as_ref() != Some(&validation.recipe)
+            || selected.validation.is_none())
+    {
+        return Err("A receita selecionada não foi validada.".into());
+    }
+    for step in &run.steps {
+        if step.state == State::Done && step.candidate.as_ref() != Some(&stamp) {
+            return Err("A versão validada mudou.".into());
+        }
+        if let Some(validation) = &step.validation
+            && (validation.head != stamp.head
+                || validation.fingerprint != stamp.fingerprint
+                || validation.code != Some(0)
+                || validation.error.is_some())
+        {
+            return Err("A validação não corresponde ao candidato.".into());
+        }
+    }
+    let steps = run
+        .steps
+        .iter()
+        .map(|step| ReviewStep {
+            role: step.role.clone(),
+            state: step.state.label().into(),
+            task: step.task,
+            verdict: step.verdict.as_ref().map(|v| v.evidence.clone()),
+            validation: step
+                .validation
+                .as_ref()
+                .map(|v| format!("Código {:?} · tarefa #{}", v.code, v.task)),
+        })
+        .collect();
+    Ok(Review {
+        worktree: tree.dir.display().to_string(),
+        branch: tree.branch.clone(),
+        base: tree.base_commit.clone().ok_or("Base indisponível.")?,
+        candidate: stamp,
+        steps,
+    })
 }

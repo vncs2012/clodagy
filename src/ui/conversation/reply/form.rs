@@ -80,9 +80,9 @@ impl FormFields {
             && undo_text(ui.ctx(), id, text);
         let mut copied = false;
         let label = label.into();
-        if !label.is_empty() {
+        let label_id = (!label.is_empty()).then(|| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(label);
+                let label = ui.label(label);
                 if ui
                     .add_enabled(!text.is_empty(), egui::Button::new("Copiar").small())
                     .on_hover_text("Copiar seleção ou todo o texto · Ctrl+C")
@@ -97,8 +97,10 @@ impl FormFields {
                     .add_enabled(!input.importing(), egui::Button::new("Colar").small())
                     .on_hover_text("Colar texto ou link · Ctrl+V")
                     .clicked();
-            });
-        }
+                label.id
+            })
+            .inner
+        });
         let mut response = input.edit_with(
             ui,
             id,
@@ -131,6 +133,9 @@ impl FormFields {
                 }
             },
         );
+        if let Some(label_id) = label_id {
+            response = response.labelled_by(label_id);
+        }
         if field.paste || copied {
             response.request_focus();
         }

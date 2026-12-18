@@ -19,6 +19,99 @@ pub(crate) fn eligible(team: &Template, member: usize) -> bool {
     team.steps.get(member).is_some_and(consult::eligible)
 }
 
+/// A full-flow batch runs every configured step for each selected card.
+/// The card's optional owner remains its original assignment.
+pub(crate) fn suggest_full_flow(team: &Template, board: &Board) -> Vec<Item> {
+    if !valid_ids(board) || team.steps.is_empty() || team.runs_skill() {
+        return Vec::new();
+    }
+    let fallback = team.steps.len() - 1;
+    board
+        .cards
+        .iter()
+        .filter(|card| ready(card) && board.active != Some(card.id))
+        .filter_map(|card| {
+            let member = card.member.unwrap_or(fallback);
+            (member < team.steps.len()).then(|| Item {
+                card: card.clone(),
+                member,
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn validate_full_flow(
+    team: &Template,
+    board: &Board,
+    items: &[Item],
+) -> Result<(), String> {
+    team.validate()?;
+    if team.runs_skill() {
+        return Err("O fluxo completo em lote exige uma equipe de papéis.".into());
+    }
+    if !(1..=MAX_CARDS).contains(&items.len()) {
+        return Err(format!("Selecione de 1 a {MAX_CARDS} cartões."));
+    }
+    if board.active.is_some() || !valid_ids(board) {
+        return Err("O quadro está ocupado ou contém identificadores inválidos.".into());
+    }
+    let mut selected = HashSet::new();
+    for item in items {
+        if !selected.insert(item.card.id)
+            || board.get(item.card.id) != Some(&item.card)
+            || !ready(&item.card)
+        {
+            return Err("A seleção mudou. Confira os cartões em A fazer.".into());
+        }
+        if item.member >= team.steps.len()
+            || item.card.member.is_some_and(|member| member != item.member)
+        {
+            return Err("O responsável do cartão mudou. Confira o quadro.".into());
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod full_flow_tests {
+    use super::*;
+    use crate::team::Step;
+
+    #[test]
+    fn full_flow_accepts_dependencies_without_relaxing_legacy_batches() {
+        let team = Template {
+            name: "Equipe".into(),
+            steps: vec![
+                Step {
+                    role: "Implementação".into(),
+                    agent: "codex".into(),
+                    instruction: "Implemente".into(),
+                    ..Default::default()
+                },
+                Step {
+                    role: "Revisão".into(),
+                    agent: "codex".into(),
+                    instruction: "Revise".into(),
+                    after: vec![0],
+                    requires_verdict: true,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let mut board = Board::default();
+        let first = board.create(&team, "Conferir", "", Some(1)).unwrap();
+        let second = board.create(&team, "Outro", "", None).unwrap();
+        let items = suggest_full_flow(&team, &board);
+        assert_eq!(items.len(), 2);
+        assert!(validate_full_flow(&team, &board, &items).is_ok());
+        assert!(validate(&team, &board, &items).is_err());
+        board.set_status(first, Status::Blocked).unwrap();
+        assert!(validate_full_flow(&team, &board, &items).is_err());
+        assert_eq!(suggest_full_flow(&team, &board)[0].card.id, second);
+    }
+}
+
 pub(crate) fn suggest_available(
     team: &Template,
     board: &Board,

@@ -1,6 +1,7 @@
 //! Persistent cards for a team room. An active card records progress for restoration.
 
 use super::Template;
+use crate::issues::{Issue, Source};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const MAX_CARDS: usize = 48;
@@ -15,6 +16,7 @@ pub(crate) enum Status {
     Todo,
     Doing,
     Blocked,
+    Review,
     Done,
 }
 
@@ -24,6 +26,7 @@ impl Status {
             Self::Todo => "A fazer",
             Self::Doing => "Em andamento",
             Self::Blocked => "Bloqueado",
+            Self::Review => "Para revisar",
             Self::Done => "Concluído",
         }
     }
@@ -45,6 +48,31 @@ pub(crate) struct Card {
     pub member: Option<usize>,
     pub status: Status,
     pub last_task: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<Review>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow_failure: Option<String>,
+}
+
+/// Evidence retained with the card even after older room rounds are archived.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Review {
+    pub worktree: String,
+    pub branch: String,
+    pub base: String,
+    pub candidate: crate::comparison::evidence::Stamp,
+    pub steps: Vec<ReviewStep>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ReviewStep {
+    pub role: String,
+    pub state: String,
+    pub task: Option<u64>,
+    pub verdict: Option<String>,
+    pub validation: Option<String>,
 }
 
 impl Card {
@@ -86,9 +114,41 @@ impl Board {
             member,
             status: Status::Todo,
             last_task: None,
+            source: None,
+            review: None,
+            flow_failure: None,
         });
         self.last_id = id;
         Ok(id)
+    }
+
+    pub(crate) fn contains_issue(&self, source: &Source) -> bool {
+        self.cards
+            .iter()
+            .filter_map(|card| card.source.as_ref())
+            .any(|existing| existing.matches(source))
+    }
+
+    pub(crate) fn import_issues(
+        &mut self,
+        team: &Template,
+        issues: &[Issue],
+    ) -> Result<(), String> {
+        if issues.is_empty() {
+            return Err("Selecione pelo menos uma issue.".into());
+        }
+        // Commit the entire selection only after every card has been validated.
+        let mut draft = self.clone();
+        let member = (team.runs_skill() && team.steps.len() == 1).then_some(0);
+        for issue in issues {
+            if draft.contains_issue(&issue.source) {
+                return Err("Uma das issues selecionadas já está no quadro.".into());
+            }
+            draft.create(team, &issue.title, &issue.details, member)?;
+            draft.cards.last_mut().unwrap().source = Some(issue.source.clone());
+        }
+        *self = draft;
+        Ok(())
     }
 
     pub(crate) fn update(
@@ -102,6 +162,9 @@ impl Board {
         let index = self.editable_index(id)?;
         let (title, details) = validate_fields(team, title, details, member)?;
         let card = &mut self.cards[index];
+        if card.status == Status::Review {
+            return Err("Mova o cartão para A fazer antes de editar e validar novamente.".into());
+        }
         card.title = title.to_owned();
         card.details = details.to_owned();
         card.member = member;
@@ -110,6 +173,11 @@ impl Board {
 
     pub(crate) fn set_status(&mut self, id: u64, status: Status) -> Result<(), String> {
         let index = self.editable_index(id)?;
+        if status == Status::Review && self.cards[index].status != Status::Review {
+            return Err(
+                "O cartão só vai para Para revisar após concluir a validação do lote.".into(),
+            );
+        }
         self.cards[index].status = status;
         Ok(())
     }
@@ -148,6 +216,8 @@ impl Board {
             .ok_or("Defina um responsável para executar o cartão.")?;
         card.member = Some(member);
         card.status = Status::Doing;
+        card.review = None;
+        card.flow_failure = None;
         self.active = Some(id);
         Ok(())
     }
@@ -164,6 +234,28 @@ impl Board {
             if task.is_some() {
                 card.last_task = task;
             }
+        }
+    }
+
+    pub(crate) fn finish_flow(
+        &mut self,
+        task: Option<u64>,
+        review: Option<Review>,
+        failure: Option<&str>,
+    ) {
+        if let Some(id) = self.active.take()
+            && let Some(card) = self.cards.iter_mut().find(|card| card.id == id)
+        {
+            card.status = if failure.is_none() && review.is_some() {
+                Status::Review
+            } else {
+                Status::Blocked
+            };
+            card.last_task = task.or(card.last_task);
+            card.review = review;
+            card.flow_failure = (card.status == Status::Blocked).then(|| {
+                crate::chat::excerpt(failure.unwrap_or("O cartão terminou sem evidências."), 4096)
+            });
         }
     }
 
@@ -263,6 +355,46 @@ mod tests {
             }],
             ..Template::default()
         }
+    }
+
+    #[test]
+    fn review_evidence_survives_reload_and_is_cleared_on_a_new_attempt() {
+        let team = team();
+        let mut board = Board::default();
+        let id = board.create(&team, "Corrigir", "", Some(0)).unwrap();
+        board.begin(id).unwrap();
+        let review = Review {
+            worktree: "/tmp/checkout".into(),
+            branch: "clodagy/card".into(),
+            base: "base".into(),
+            candidate: crate::comparison::evidence::Stamp {
+                head: "head".into(),
+                fingerprint: "v1:example".into(),
+            },
+            steps: vec![ReviewStep {
+                role: "Testes".into(),
+                state: "Concluída".into(),
+                task: Some(42),
+                verdict: Some("Aprovado".into()),
+                validation: Some("cargo test".into()),
+            }],
+        };
+        board.finish_flow(Some(42), Some(review.clone()), None);
+        let mut restored: Board =
+            serde_json::from_value(serde_json::to_value(&board).unwrap()).unwrap();
+        assert_eq!(restored.get(id).unwrap().status, Status::Review);
+        assert_eq!(restored.get(id).unwrap().review, Some(review.clone()));
+        restored.set_status(id, Status::Todo).unwrap();
+        restored.begin(id).unwrap();
+        assert_eq!(restored.get(id).unwrap().review, None);
+        restored.finish_flow(None, Some(review), Some("Parecer reprovado"));
+        assert_eq!(restored.get(id).unwrap().status, Status::Blocked);
+        assert!(restored.get(id).unwrap().review.is_some());
+        assert_eq!(
+            restored.get(id).unwrap().flow_failure.as_deref(),
+            Some("Parecer reprovado")
+        );
+        assert!(restored.set_status(id, Status::Review).is_err());
     }
 
     fn context_data(text: &str) -> Value {

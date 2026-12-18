@@ -118,6 +118,16 @@ impl Settings {
         }
     }
 
+    pub(super) fn isolated_full_card(mut card: Card, member: usize, steps: usize) -> Self {
+        card.member = Some(member);
+        Self {
+            card: Some(card),
+            deferred_card: true,
+            members: (0..steps).collect(),
+            ..Self::default()
+        }
+    }
+
     pub(super) fn task(&self, i: usize) -> Option<u64> {
         let slot = self.slots.get(&i)?;
         slot.previous

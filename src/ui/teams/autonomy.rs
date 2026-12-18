@@ -11,6 +11,11 @@ use crate::team::{
 
 #[derive(Clone)]
 pub(super) struct Preview {
+    pub flow: bool,
+    pub base_commit: Option<String>,
+    pub base_dirty: bool,
+    pub validation_recipes: Vec<crate::recipe::Recipe>,
+    base: Option<super::isolation::FullFlowBase>,
     pub team: Template,
     pub items: Vec<Item>,
     pub folder: String,
@@ -23,15 +28,23 @@ pub(super) struct Preview {
     trusted: bool,
 }
 
+#[derive(Clone)]
+pub(super) struct FlowValidation {
+    pub step: usize,
+    pub recipe: crate::recipe::Recipe,
+}
+
 impl Preview {
     pub fn needs_trust(&self, items: &[Item]) -> bool {
-        !self.trusted
-            && items.iter().any(|item| {
-                self.agents
-                    .get(item.member)
-                    .and_then(Option::as_ref)
-                    .is_some_and(|a| a.family == "claude")
-            })
+        // Worktrees have fresh directory identities even when the room is trusted.
+        (self.flow && self.agents.iter().flatten().any(|a| a.family == "claude"))
+            || (!self.trusted
+                && items.iter().any(|item| {
+                    self.agents
+                        .get(item.member)
+                        .and_then(Option::as_ref)
+                        .is_some_and(|a| a.family == "claude")
+                }))
     }
 
     fn authorize(&self, id: u64, items: &[Item], tokens: u64) -> Result<(), String> {
@@ -40,8 +53,9 @@ impl Preview {
         if id != self.id
             || items.is_empty()
             || items.iter().any(|item| {
-                !reviewed.any(|suggestion| suggestion.card == item.card)
-                    || !matches!(self.agents.get(item.member), Some(Some(_)))
+                !reviewed.any(|suggestion| {
+                    suggestion.card == item.card && (!self.flow || suggestion.member == item.member)
+                }) || !matches!(self.agents.get(item.member), Some(Some(_)))
             })
         {
             return Err("A seleção mudou. Confira os cartões e os perfis na prévia.".into());
@@ -82,6 +96,8 @@ pub(super) struct Queue {
     partial: bool,
     limit: u64,
     stopping: bool,
+    validation: Option<FlowValidation>,
+    preparing: Option<std::sync::mpsc::Receiver<Result<super::isolation::Plan, String>>>,
 }
 
 fn card_limit(limits: Limits) -> usize {
@@ -99,6 +115,12 @@ fn stricter(a: u64, b: u64) -> u64 {
 }
 
 impl Queue {
+    pub(super) fn is_full_flow(&self) -> bool {
+        self.plan.flow
+    }
+    pub(super) fn flow_validation(&self) -> Option<&FlowValidation> {
+        self.validation.as_ref()
+    }
     fn item(&self) -> &Item {
         &self.plan.items[self.completed]
     }
@@ -131,7 +153,11 @@ impl Queue {
         if room.team != self.plan.team
             || room.board.get(item.card.id) != Some(&item.card)
             || settings.card.as_ref().map(|card| card.id) != Some(item.card.id)
-            || settings.members != [item.member]
+            || if self.plan.flow {
+                settings.members != (0..self.plan.team.steps.len()).collect::<Vec<_>>()
+            } else {
+                settings.members != [item.member]
+            }
         {
             return Err("A sala mudou. Revise o cartão antes de continuar.".into());
         }
@@ -173,21 +199,29 @@ impl Queue {
     fn record(&mut self, run: &Run, card: Option<u64>) -> Result<(), String> {
         if card != Some(self.item().card.id)
             || run.parent != self.plan.id
-            || run.steps.len() != 1
-            || run.steps[0].room_member != Some(self.item().member)
+            || if self.plan.flow {
+                run.steps.len() != self.plan.team.steps.len()
+                    || run
+                        .steps
+                        .iter()
+                        .enumerate()
+                        .any(|(i, step)| step.room_member != Some(i))
+            } else {
+                run.steps.len() != 1 || run.steps[0].room_member != Some(self.item().member)
+            }
         {
             return Err("A rodada não corresponde ao cartão autorizado.".into());
         }
-        let step = &run.steps[0];
-        // One fresh conversation with exactly one turn per card. Total.partial
-        // can also mean an unknown price even with all tokens present.
-        let tokens = step.usage.and_then(|usage| usage.tokens);
-        self.tokens = self.tokens.saturating_add(tokens.map_or(0, |t| t.total()));
-        self.partial |= tokens.is_none() && step.started_task().is_some();
-        if step.state == State::Cancelled {
+        // A missing price is not the same as a missing token count.
+        for step in &run.steps {
+            let tokens = step.usage.and_then(|usage| usage.tokens);
+            self.tokens = self.tokens.saturating_add(tokens.map_or(0, |t| t.total()));
+            self.partial |= tokens.is_none() && step.started_task().is_some();
+        }
+        if run.steps.iter().any(|step| step.state == State::Cancelled) {
             return Err("Lote cancelado antes de iniciar o cartão.".into());
         }
-        if step.state != State::Done {
+        if run.steps.iter().any(|step| step.state != State::Done) {
             return Err(format!(
                 "O cartão #{} não foi concluído. Confira o fluxo.",
                 self.item().card.id
@@ -249,6 +283,91 @@ impl App {
             })
             .collect();
         Ok(Preview {
+            flow: false,
+            base_commit: None,
+            base_dirty: false,
+            validation_recipes: Vec::new(),
+            base: None,
+            id,
+            team: room.team.clone(),
+            items,
+            folder: location.display(),
+            trusted: self.claude_trusted.contains(&location),
+            location,
+            profiles,
+            agents,
+            max_cards: card_limit(self.state.team_limits),
+            token_limit: self.state.team_limits.tokens,
+        })
+    }
+
+    pub(super) fn autonomy_flow_preview(&self, id: u64) -> Result<Preview, String> {
+        let index = self.state.current;
+        if let Some(reason) = self.team_message_blocked(index, id) {
+            return Err(reason.into());
+        }
+        let room = self.room_data(index, id).ok_or("Sala indisponível.")?;
+        room.team.validate()?;
+        if room.team.runs_skill() || room.team.steps.iter().any(|step| step.requires_approval) {
+            return Err("O lote completo exige equipe de papéis sem liberação manual. Remova a liberação ou execute o cartão manualmente.".into());
+        }
+        if room.team.steps[0].requires_verdict {
+            return Err("A primeira etapa deve ser a implementação sem parecer. Configure o parecer em uma etapa posterior.".into());
+        }
+        if room
+            .team
+            .steps
+            .iter()
+            .skip(1)
+            .any(|step| step.after.is_empty())
+        {
+            return Err(
+                "Todas as etapas após a implementação devem depender de uma etapa anterior.".into(),
+            );
+        }
+        let location = self.coordinator_folder(index, id)?;
+        let history = self.state.projects[index].sessions[&id]
+            .chat
+            .as_ref()
+            .ok_or("Conversa principal ausente.")?;
+        let agents: Vec<_> = room
+            .team
+            .steps
+            .iter()
+            .map(|step| {
+                self.catalog
+                    .agents
+                    .iter()
+                    .find(|agent| agent.id == step.agent && delegation::can_execute(agent, history))
+                    .cloned()
+            })
+            .collect();
+        if agents.iter().any(Option::is_none) {
+            return Err("Um perfil da equipe está indisponível. Revise a equipe.".into());
+        }
+        let items = autonomy::suggest_full_flow(&room.team, &room.board);
+        if items.is_empty() {
+            return Err("Nenhum cartão apto em A fazer.".into());
+        }
+        let profiles = room
+            .team
+            .steps
+            .iter()
+            .zip(&agents)
+            .map(|(step, agent)| page::executor(step, agent.as_ref().unwrap()))
+            .collect();
+        let base = super::isolation::FullFlowBase::inspect(&location)?;
+        Ok(Preview {
+            flow: true,
+            base_commit: Some(base.commit().to_owned()),
+            base_dirty: base.dirty(),
+            validation_recipes: self.state.projects[index]
+                .recipes
+                .iter()
+                .filter(|recipe| recipe.kind == crate::recipe::Kind::Validation)
+                .cloned()
+                .collect(),
+            base: Some(base),
             id,
             team: room.team.clone(),
             items,
@@ -268,25 +387,165 @@ impl App {
         plan: &Preview,
         item: &Item,
         grant: bool,
+        parallel: Option<super::isolation::Plan>,
+        validation: Option<&FlowValidation>,
     ) -> Result<(Launch, Run), String> {
-        let assignment = routing::for_card(&plan.team, item.member)?;
-        if assignment.members != [item.member] {
+        let assignment = if plan.flow {
+            None
+        } else {
+            Some(routing::for_card(&plan.team, item.member)?)
+        };
+        if assignment
+            .as_ref()
+            .is_some_and(|assignment| assignment.members != [item.member])
+        {
             return Err("O cartão exige outras etapas. Prepare a rodada manualmente.".into());
         }
-        let mut launch =
-            self.prepare_team_in(index, plan.id, &assignment.team, &item.card.goal(), true)?;
+        let team = assignment
+            .as_ref()
+            .map_or(&plan.team, |assignment| &assignment.team);
+        let mut launch = self.prepare_team_in(index, plan.id, team, &item.card.goal(), true)?;
+        if plan.flow {
+            launch.team.steps[0].instruction.push_str("\n\nAo terminar, crie um commit local com todas as alterações do cartão. Deixe a worktree limpa para testes e revisão. Não faça push nem integre a branch.");
+            let validation = validation.ok_or("Selecione uma receita de validação.")?;
+            if validation.step == 0
+                || !launch
+                    .team
+                    .steps
+                    .get(validation.step)
+                    .is_some_and(|step| step.requires_verdict)
+                || !self.state.projects[index]
+                    .recipes
+                    .contains(&validation.recipe)
+                || !plan.validation_recipes.contains(&validation.recipe)
+            {
+                return Err("A receita ou etapa de validação mudou. Revise o lote.".into());
+            }
+            launch.recipes[validation.step] = Some(validation.recipe.clone());
+        }
         if launch.folder != plan.location
-            || plan.agents[item.member].as_ref() != launch.profiles.first()
+            || (!plan.flow && plan.agents[item.member].as_ref() != launch.profiles.first())
+            || (plan.flow
+                && plan
+                    .agents
+                    .iter()
+                    .map(Option::as_ref)
+                    .ne(launch.profiles.iter().map(Some)))
         {
             return Err("A pasta ou o perfil mudou. Confira o lote novamente.".into());
         }
+        launch.continuity = if plan.flow {
+            launch.parallel = parallel.ok_or("A worktree ainda não foi preparada.")?;
+            continuity::Settings::isolated_full_card(
+                item.card.clone(),
+                item.member,
+                plan.team.steps.len(),
+            )
+        } else {
+            continuity::Settings::isolated_card(item.card.clone(), item.member)
+        };
         if !grant && launch.needs_folder_trust(self) {
             return Err(crate::ui::claude_trust::REQUIRED.into());
         }
         self.check_profiles(&launch)?;
-        launch.continuity = continuity::Settings::isolated_card(item.card.clone(), item.member);
         let run = launch.receipt(plan.id, false)?;
         Ok((launch, run))
+    }
+
+    fn prepare_flow_async(
+        &self,
+        ctx: &eframe::egui::Context,
+        queue: &mut Queue,
+    ) -> Result<(), String> {
+        let base = queue
+            .plan
+            .base
+            .clone()
+            .ok_or("A base do lote não foi revisada.")?;
+        let folder = queue.plan.location.clone();
+        let storage = self.store.root.clone();
+        let team = queue.plan.team.clone();
+        let source = queue.item().card.source.clone();
+        queue.preparing = Some(super::isolation::background(ctx, move || {
+            if let Some(source) = source
+                && !source.belongs_to_repository(folder.path())?
+            {
+                return Err("A issue pertence a outro repositório.".into());
+            }
+            base.create(&folder, &storage, &team)
+        })?);
+        Ok(())
+    }
+
+    pub(super) fn poll_autonomy_preparation(&mut self, ctx: &eframe::egui::Context) {
+        let ids: Vec<_> = self
+            .teams
+            .autonomy
+            .iter()
+            .filter_map(|(&id, batch)| match batch {
+                Batch::Active(queue) if queue.preparing.is_some() => Some(id),
+                _ => None,
+            })
+            .collect();
+        for id in ids {
+            let Some(Batch::Active(mut queue)) = self.teams.autonomy.remove(&id) else {
+                continue;
+            };
+            let Some(result) = queue.preparing.as_ref().and_then(super::isolation::receive) else {
+                self.teams.autonomy.insert(id, Batch::Active(queue));
+                continue;
+            };
+            queue.preparing = None;
+            let outcome = (|| {
+                let parallel =
+                    result.map_err(|_| "O preparo da worktree foi interrompido.".to_owned())??;
+                if queue.stopping {
+                    return Err("Parada solicitada. A worktree preparada foi preservada.".into());
+                }
+                let index = self
+                    .state
+                    .projects
+                    .iter()
+                    .position(|p| p.sessions.contains_key(&id))
+                    .ok_or("Projeto indisponível.")?;
+                let room = self.room_data(index, id).ok_or("Sala indisponível.")?;
+                queue.check_limits(self.state.team_limits)?;
+                autonomy::validate_full_flow(
+                    &room.team,
+                    &room.board,
+                    &queue.plan.items[queue.completed..],
+                )?;
+                if room.team != queue.plan.team {
+                    return Err("A equipe mudou. Revise o lote novamente.".into());
+                }
+                let trusted = queue.plan.needs_trust(&queue.plan.items);
+                let (launch, run) = self.prepare_autonomous_card(
+                    index,
+                    &queue.plan,
+                    queue.item(),
+                    trusted,
+                    Some(parallel),
+                    queue.validation.as_ref(),
+                )?;
+                let approved_folders = trusted
+                    .then(|| launch.claude_folders().cloned().collect::<Vec<_>>())
+                    .unwrap_or_default();
+                self.install_autonomous_card(index, &queue, launch, run)?;
+                self.claude_trusted.extend(approved_folders);
+                Ok(())
+            })();
+            match outcome {
+                Ok(()) => {
+                    self.teams.autonomy.insert(id, Batch::Active(queue));
+                }
+                Err(error) => {
+                    self.teams
+                        .autonomy
+                        .insert(id, Batch::Finished(queue.status(Some(error))));
+                }
+            }
+            ctx.request_repaint();
+        }
     }
 
     fn install_autonomous_card(
@@ -313,10 +572,12 @@ impl App {
 
     pub(super) fn start_autonomy(
         &mut self,
+        ctx: &eframe::egui::Context,
         id: u64,
         preview: &Preview,
         items: Vec<Item>,
         tokens: u64,
+        validation: Option<FlowValidation>,
     ) -> Result<(), String> {
         let index = self.state.current;
         if let Some(reason) = self.team_message_blocked(index, id) {
@@ -331,23 +592,61 @@ impl App {
             return Err("A equipe ou os limites mudaram. Reabra a prévia do lote.".into());
         }
         preview.authorize(id, &items, tokens)?;
-        autonomy::validate(&room.team, &room.board, &items)?;
+        if preview.flow {
+            let choice = validation
+                .as_ref()
+                .ok_or("Escolha uma receita e uma etapa com parecer.")?;
+            if choice.step == 0
+                || !preview
+                    .team
+                    .steps
+                    .get(choice.step)
+                    .is_some_and(|step| step.requires_verdict)
+                || !preview.validation_recipes.contains(&choice.recipe)
+                || !self.state.projects[index].recipes.contains(&choice.recipe)
+            {
+                return Err("A receita ou etapa de validação mudou. Revise o lote.".into());
+            }
+            autonomy::validate_full_flow(&room.team, &room.board, &items)?;
+            for item in &items {
+                if let Some(source) = &item.card.source
+                    && !source.belongs_to_repository(preview.location.path())?
+                {
+                    return Err(
+                        "A issue pertence a outro repositório. Abra o projeto correspondente."
+                            .into(),
+                    );
+                }
+            }
+        } else {
+            if validation.is_some() {
+                return Err("A receita é exclusiva do lote de fluxo completo.".into());
+            }
+            autonomy::validate(&room.team, &room.board, &items)?;
+        }
         let grant = preview.needs_trust(&items);
         // Check every selected worker and prompt before mutating even the first card.
         let mut plan = preview.clone();
         plan.items = items;
-        let queue = Box::new(Queue {
+        let mut queue = Box::new(Queue {
             plan,
             completed: 0,
             tokens: 0,
             partial: false,
             limit: stricter(tokens, limits.tokens),
             stopping: false,
+            validation,
+            preparing: None,
         });
+        if queue.plan.flow {
+            self.prepare_flow_async(ctx, &mut queue)?;
+            self.teams.autonomy.insert(id, Batch::Active(queue));
+            return Ok(());
+        }
         let (launch, run) =
-            self.prepare_autonomous_card(index, &queue.plan, queue.item(), grant)?;
+            self.prepare_autonomous_card(index, &queue.plan, queue.item(), grant, None, None)?;
         for item in &queue.plan.items[1..] {
-            self.prepare_autonomous_card(index, &queue.plan, item, grant)?;
+            self.prepare_autonomous_card(index, &queue.plan, item, grant, None, None)?;
         }
         self.install_autonomous_card(index, &queue, launch, run)?;
         if grant {
@@ -364,6 +663,7 @@ impl App {
         index: usize,
         id: u64,
         live: &Launch,
+        run: &Run,
     ) -> Result<Option<Board>, String> {
         if !live.continuity.deferred_card {
             return Ok(None);
@@ -372,12 +672,34 @@ impl App {
             return Err("O lote perdeu a autorização. Revise o quadro.".into());
         };
         let room = self.room_data(index, id).ok_or("Sala indisponível.")?;
+        if queue.plan.flow && room.board.active == Some(queue.item().card.id) {
+            let mut tokens = queue.tokens;
+            let mut partial = queue.partial;
+            for step in &run.steps {
+                let measured = step.usage.and_then(|usage| usage.tokens);
+                tokens = tokens.saturating_add(measured.map_or(0, |usage| usage.total()));
+                partial |= measured.is_none() && step.started_task().is_some();
+            }
+            if let Some(reason) = autonomy::stop_reason(
+                tokens,
+                partial,
+                stricter(queue.limit, self.state.team_limits.tokens),
+            ) {
+                return Err(reason);
+            }
+            return Ok(None);
+        }
         queue
             .stage(room, &live.continuity, self.state.team_limits)
             .map(Some)
     }
 
-    fn next_autonomous_card(&mut self, index: usize, queue: &mut Queue) -> Result<(), String> {
+    fn next_autonomous_card(
+        &mut self,
+        ctx: &eframe::egui::Context,
+        index: usize,
+        queue: &mut Queue,
+    ) -> Result<(), String> {
         let id = queue.plan.id;
         queue.limit = stricter(queue.limit, self.state.team_limits.tokens);
         queue.check_limits(self.state.team_limits)?;
@@ -388,17 +710,31 @@ impl App {
         if room.team != queue.plan.team {
             return Err("A equipe mudou. Confira os papéis.".into());
         }
+        if queue.plan.flow {
+            autonomy::validate_full_flow(
+                &room.team,
+                &room.board,
+                &queue.plan.items[queue.completed..],
+            )?;
+            return self.prepare_flow_async(ctx, queue);
+        }
         autonomy::validate(
             &room.team,
             &room.board,
             &queue.plan.items[queue.completed..],
         )?;
         let (launch, run) =
-            self.prepare_autonomous_card(index, &queue.plan, queue.item(), false)?;
+            self.prepare_autonomous_card(index, &queue.plan, queue.item(), false, None, None)?;
         self.install_autonomous_card(index, queue, launch, run)
     }
 
-    pub(super) fn advance_autonomy(&mut self, index: usize, id: u64, card: Option<u64>) {
+    pub(super) fn advance_autonomy(
+        &mut self,
+        ctx: &eframe::egui::Context,
+        index: usize,
+        id: u64,
+        card: Option<u64>,
+    ) {
         if !matches!(self.teams.autonomy.get(&id), Some(Batch::Active(_))) {
             return;
         }
@@ -408,11 +744,19 @@ impl App {
         let Some(run) = self.room_data(index, id).and_then(|r| r.run.as_ref()) else {
             return;
         };
+        let review_valid = !queue.plan.flow || !room_card_not_reviewed(self, index, id, card);
+        let previous_completed = queue.completed;
         let outcome = queue.record(run, card);
+        let outcome = if review_valid {
+            outcome
+        } else {
+            queue.completed = previous_completed;
+            Err("O cartão não possui evidência válida para revisão. Confira o fluxo.".into())
+        };
         let result = match outcome {
             Err(reason) => reason,
             Ok(()) if queue.completed == queue.plan.items.len() => "Lote concluído.".to_owned(),
-            Ok(()) => match self.next_autonomous_card(index, &mut queue) {
+            Ok(()) => match self.next_autonomous_card(ctx, index, &mut queue) {
                 Ok(()) => {
                     self.teams.autonomy.insert(id, Batch::Active(queue));
                     return;
@@ -452,12 +796,16 @@ impl App {
                 status.limit = stricter(status.limit, self.state.team_limits.tokens);
                 if let Some(room) = self.room_data(index, id) {
                     status.waiting = room.board.active.is_none();
-                    if let Some(tokens) = room
-                        .run
-                        .as_ref()
-                        .and_then(|run| run.steps.first()?.usage?.tokens)
+                    if queue.preparing.is_none()
+                        && let Some(run) = &room.run
                     {
-                        status.tokens = status.tokens.saturating_add(tokens.total());
+                        for step in &run.steps {
+                            if let Some(tokens) = step.usage.and_then(|usage| usage.tokens) {
+                                status.tokens = status.tokens.saturating_add(tokens.total());
+                            } else if step.started_task().is_some() {
+                                status.partial = true;
+                            }
+                        }
                     }
                 }
                 Some(status)
@@ -472,7 +820,8 @@ impl App {
     pub(super) fn stop_autonomy_in(&mut self, index: usize, id: u64) {
         if let Some(Batch::Active(queue)) = self.teams.autonomy.get_mut(&id) {
             queue.stopping = true;
-            if let Some(room) = self.room_data_mut(index, id)
+            if queue.preparing.is_none()
+                && let Some(room) = self.room_data_mut(index, id)
                 && room.board.active.is_none()
                 && let Some(run) = &mut room.run
             {
@@ -487,6 +836,13 @@ impl App {
             self.teams.autonomy.remove(&id);
         }
     }
+}
+
+fn room_card_not_reviewed(app: &App, index: usize, id: u64, card: Option<u64>) -> bool {
+    card.and_then(|card| app.room_data(index, id)?.board.get(card))
+        .is_none_or(|card| {
+            card.status != crate::team::board::Status::Review || card.review.is_none()
+        })
 }
 
 #[cfg(test)]

@@ -117,14 +117,16 @@ impl Checks {
 }
 
 pub(super) fn hold_for_check(s: &mut Receipt) {
-    if s.state == State::Done && (s.requires_verdict || s.combine_source || checkout_reader(s)) {
+    if s.state == State::Done
+        && (s.requires_verdict || s.combine_source || checkout_reader(s) || flow_writer(s))
+    {
         s.state = State::AwaitingVerdict;
     }
 }
 
 pub(super) fn checking(s: &Receipt) -> bool {
     s.state == State::AwaitingVerdict
-        && ((!s.requires_verdict && (s.combine_source || checkout_reader(s)))
+        && ((!s.requires_verdict && (s.combine_source || checkout_reader(s) || flow_writer(s)))
             || s.verdict
                 .as_ref()
                 .is_some_and(|v| v.approved && (s.candidate.is_some() || v.manual)))
@@ -132,6 +134,14 @@ pub(super) fn checking(s: &Receipt) -> bool {
 
 fn checkout_reader(s: &Receipt) -> bool {
     s.checkout.is_some() && !s.checkout_writer
+}
+
+fn flow_writer(s: &Receipt) -> bool {
+    s.checkout_writer
+        && s.checkout.as_ref().is_some_and(|tree| {
+            tree.branch
+                .starts_with(crate::worktree::FLOW_CARD_BRANCH_PREFIX)
+        })
 }
 
 fn serial_busy(run: &Run, sequential: bool) -> bool {
@@ -185,8 +195,11 @@ fn reviewed_ancestors(run: &Run, i: usize) -> impl Iterator<Item = usize> {
         .take(i)
         .enumerate()
         .filter_map(|(n, is_ancestor)| {
-            (is_ancestor && (run.steps[n].requires_verdict || run.steps[n].combine_source))
-                .then_some(n)
+            (is_ancestor
+                && (run.steps[n].requires_verdict
+                    || run.steps[n].combine_source
+                    || flow_writer(&run.steps[n])))
+            .then_some(n)
         })
 }
 
@@ -210,9 +223,13 @@ struct Plan {
 
 impl Plan {
     fn new(live: &Launch, run: &Run, index: usize, action: Action) -> Result<Self, String> {
-        let checkout = Checkout::step(live, index)?;
+        let checkout = if action == Action::Dispatch && flow_writer(&run.steps[index]) {
+            Checkout::step(live, index)?
+        } else {
+            Checkout::candidate(live, index)?
+        };
         let ancestors = reviewed_ancestors(run, index)
-            .map(|n| Ok((n, Checkout::step(live, n)?)))
+            .map(|n| Ok((n, Checkout::candidate(live, n)?)))
             .collect::<Result<_, String>>()?;
         let owner = live.tree_owner(index);
         Ok(Self {
@@ -302,7 +319,7 @@ impl Plan {
             ));
         }
         let capture_source = self.work.action == Action::Accept
-            && run.steps[i].combine_source
+            && (run.steps[i].combine_source || flow_writer(&run.steps[i]))
             && !run.steps[i].requires_verdict
             && run.steps[i].candidate.is_none();
         if capture_source && stamp.is_none() {
@@ -477,7 +494,7 @@ impl App {
             };
             match plan.work.action {
                 Action::Accept => {
-                    if run.steps[i].combine_source
+                    if (run.steps[i].combine_source || flow_writer(&run.steps[i]))
                         && let Some(stamp) = stamp
                     {
                         run.steps[i].candidate = Some(stamp.clone());

@@ -349,6 +349,7 @@ fn board_cards(project: &Project, meta: &Meta, room: &Room) -> Vec<Value> {
                 CardStatus::Todo => "todo",
                 CardStatus::Doing => "doing",
                 CardStatus::Blocked => "blocked",
+                CardStatus::Review => "review",
                 CardStatus::Done => "done",
             };
             json!({

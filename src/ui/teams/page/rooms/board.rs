@@ -2,14 +2,24 @@ use super::*;
 use crate::team::board::{Card, MAX_CARDS, MAX_DETAILS, MAX_TITLE, Status};
 
 mod autonomy;
+mod import;
 
-const STATUSES: [Status; 4] = [Status::Todo, Status::Doing, Status::Blocked, Status::Done];
+const STATUSES: [Status; 5] = [
+    Status::Todo,
+    Status::Doing,
+    Status::Blocked,
+    Status::Review,
+    Status::Done,
+];
 
 #[derive(Clone, Default)]
 struct BoardUi {
     dialog: Option<CardDialog>,
     autonomy: Option<autonomy::Dialog>,
+    import: Option<import::Dialog>,
     error: Option<String>,
+    notice: Option<String>,
+    evidence: Option<u64>,
 }
 
 #[derive(Clone)]
@@ -41,12 +51,16 @@ impl CardForm {
 
 enum Action {
     New,
+    Import,
     Edit(u64),
     Delete(u64),
     Move(u64, Status),
     Prepare(u64),
     Open(u64),
+    Evidence(u64),
+    Integrate(u64),
     Autonomy,
+    FlowBatch,
     StopAutonomy,
     DismissAutonomy,
 }
@@ -87,6 +101,27 @@ impl App {
                 action = Some(Action::New);
             }
             if ui
+                .add_enabled(
+                    blocked.is_none() && room.board.cards.len() < MAX_CARDS,
+                    style::secondary("Importar issues"),
+                )
+                .on_disabled_hover_text(blocked.unwrap_or("O quadro atingiu o limite de cartões."))
+                .clicked()
+            {
+                action = Some(Action::Import);
+            }
+            if ui
+                .add_enabled(
+                    autonomy_blocked.is_none(),
+                    style::secondary("Preparar lote"),
+                )
+                .on_hover_text("Revisar lote com as etapas da equipe")
+                .on_disabled_hover_text(autonomy_blocked.unwrap_or_default())
+                .clicked()
+            {
+                action = Some(Action::FlowBatch);
+            }
+            if ui
                 .add_enabled(autonomy_blocked.is_none(), style::secondary("Autonomia"))
                 .on_hover_text("Revisar um lote de cartões a fazer")
                 .on_disabled_hover_text(autonomy_blocked.unwrap_or_default())
@@ -105,9 +140,13 @@ impl App {
         }
         if state.dialog.is_none()
             && state.autonomy.is_none()
+            && state.import.is_none()
             && let Some(error) = &state.error
         {
             ui.colored_label(ui.visuals().error_fg_color, error);
+        }
+        if let Some(notice) = &state.notice {
+            ui.label(notice);
         }
         ui.add_space(8.);
         if let Some(batch) = &batch {
@@ -124,7 +163,26 @@ impl App {
                         .get(task)
                         .is_some_and(|meta| meta.parent_task == Some(id) && meta.chat.is_some())
                 });
-                if let Some(change) = board_card(ui, room, card, blocked.is_none(), task) {
+                let integration_task = card.review.as_ref().and_then(|review| {
+                    review
+                        .steps
+                        .iter()
+                        .filter_map(|step| step.task)
+                        .find(|task| {
+                            project
+                                .sessions
+                                .get(task)
+                                .and_then(|meta| meta.worktree.as_ref())
+                                .is_some_and(|tree| {
+                                    tree.dir == std::path::Path::new(&review.worktree)
+                                        && tree.branch == review.branch
+                                        && tree.base_commit.as_deref() == Some(review.base.as_str())
+                                })
+                        })
+                });
+                if let Some(change) =
+                    board_card(ui, room, card, blocked.is_none(), task, integration_task)
+                {
                     action = Some(change);
                 }
             });
@@ -151,6 +209,7 @@ impl App {
 
         if let Some(action) = action {
             state.error = None;
+            state.notice = None;
             match action {
                 Action::New => {
                     let mut form = CardForm::new(None);
@@ -159,6 +218,7 @@ impl App {
                     }
                     state.dialog = Some(CardDialog::Edit(form));
                 }
+                Action::Import => state.import = Some(import::Dialog::default()),
                 Action::Edit(card) => {
                     state.dialog = room
                         .board
@@ -182,7 +242,13 @@ impl App {
                     Err(error) => state.error = Some(error),
                 },
                 Action::Open(task) => self.open_inbox_task(task),
+                Action::Evidence(card) => state.evidence = Some(card),
+                Action::Integrate(task) => self.open_git_history(task, true, ui.ctx()),
                 Action::Autonomy => match self.autonomy_preview(id) {
+                    Ok(preview) => state.autonomy = Some(autonomy::Dialog::new(preview)),
+                    Err(error) => state.error = Some(error),
+                },
+                Action::FlowBatch => match self.autonomy_flow_preview(id) {
                     Ok(preview) => state.autonomy = Some(autonomy::Dialog::new(preview)),
                     Err(error) => state.error = Some(error),
                 },
@@ -226,8 +292,15 @@ impl App {
         }
         if let Some(dialog) = &mut state.autonomy {
             match dialog.show(ui.ctx(), id, autonomy_blocked, state.error.as_deref()) {
-                Some(autonomy::DialogAction::Start(items, tokens)) => {
-                    match self.start_autonomy(id, &dialog.preview, items, tokens) {
+                Some(autonomy::DialogAction::Start(items, tokens, validation)) => {
+                    match self.start_autonomy(
+                        ui.ctx(),
+                        id,
+                        &dialog.preview,
+                        items,
+                        tokens,
+                        validation,
+                    ) {
                         Ok(()) => state = BoardUi::default(),
                         Err(error) => state.error = Some(error),
                     }
@@ -236,8 +309,60 @@ impl App {
                 None => {}
             }
         }
+        if let Some(dialog) = &mut state.import {
+            let room = self.room_data(index, id).unwrap();
+            match dialog.show(
+                ui.ctx(),
+                id,
+                &room.board,
+                &mut e.fields,
+                blocked,
+                state.error.as_deref(),
+            ) {
+                Some(import::Action::Confirm(issues)) => {
+                    let room = self.room_data_mut(index, id).unwrap();
+                    match room.board.import_issues(&room.team, &issues) {
+                        Ok(()) => {
+                            self.dirty = true;
+                            state = BoardUi {
+                                notice: Some(if issues.len() == 1 {
+                                    "1 issue importada para A fazer.".into()
+                                } else {
+                                    format!("{} issues importadas para A fazer.", issues.len())
+                                }),
+                                ..BoardUi::default()
+                            };
+                        }
+                        Err(error) => state.error = Some(error),
+                    }
+                }
+                Some(import::Action::Close) => state = BoardUi::default(),
+                None => {}
+            }
+        }
+        if let Some(card_id) = state.evidence {
+            let room = self.room_data(index, id).unwrap();
+            if let Some(card) = room.board.get(card_id) {
+                match evidence_dialog(ui.ctx(), id, card) {
+                    EvidenceAction::Close => state.evidence = None,
+                    EvidenceAction::Open(task) => {
+                        state.evidence = None;
+                        self.open_inbox_task(task);
+                    }
+                    EvidenceAction::Stay => {}
+                }
+            } else {
+                state.evidence = None;
+            }
+        }
         ui.data_mut(|data| {
-            if state.dialog.is_none() && state.autonomy.is_none() && state.error.is_none() {
+            if state.dialog.is_none()
+                && state.autonomy.is_none()
+                && state.import.is_none()
+                && state.error.is_none()
+                && state.notice.is_none()
+                && state.evidence.is_none()
+            {
                 data.remove::<BoardUi>(key);
             } else {
                 data.insert_temp(key, state);
@@ -259,6 +384,7 @@ fn board_column(
             Status::Todo => State::Waiting,
             Status::Doing => State::Running,
             Status::Blocked => State::Blocked,
+            Status::Review => State::Done,
             Status::Done => State::Done,
         },
     );
@@ -294,6 +420,7 @@ fn board_card(
     card: &Card,
     unlocked: bool,
     task: Option<u64>,
+    integration_task: Option<u64>,
 ) -> Option<Action> {
     let owner = card.member.and_then(|i| room.team.steps.get(i));
     let active = room.board.active == Some(card.id);
@@ -306,6 +433,34 @@ fn board_card(
     frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.add(egui::Label::new(RichText::new(&card.title).strong()).wrap());
+        let detail_label = if card.review.is_some() {
+            Some("Ver evidências")
+        } else if card.flow_failure.is_some() {
+            Some("Ver motivo do bloqueio")
+        } else {
+            None
+        };
+        if detail_label.is_some_and(|label| ui.small_button(label).clicked()) {
+            action = Some(Action::Evidence(card.id));
+        }
+        if card.status == Status::Review
+            && let Some(task) = integration_task
+            && ui
+                .add_enabled(unlocked, egui::Button::new("Revisar integração").small())
+                .clicked()
+        {
+            action = Some(Action::Integrate(task));
+        }
+        if let Some(source) = &card.source
+            && let Some((label, url)) = source.link()
+        {
+            ui.hyperlink_to(label, &url).on_hover_text(&url);
+            if !source.labels.is_empty() {
+                let labels = source.labels.join(", ");
+                ui.add(egui::Label::new(RichText::new(&labels).small().weak()).truncate())
+                    .on_hover_text(labels);
+            }
+        }
         let owner_name = owner.map_or("Sem responsável", |step| &step.role);
         ui.add(egui::Label::new(RichText::new(owner_name).weak()).truncate())
             .on_hover_text(owner_name);
@@ -329,6 +484,9 @@ fn board_card(
                     .selected_text(card.status.label())
                     .show_ui(ui, |ui| {
                         for option in STATUSES {
+                            if option == Status::Review && card.status != Status::Review {
+                                continue;
+                            }
                             ui.selectable_value(&mut status, option, option.label());
                         }
                     })
@@ -341,7 +499,11 @@ fn board_card(
         });
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(editable, egui::Button::new("Editar").small())
+                .add_enabled(
+                    editable && card.status != Status::Review,
+                    egui::Button::new("Editar").small(),
+                )
+                .on_disabled_hover_text("Mova o cartão para A fazer antes de editar.")
                 .clicked()
             {
                 action = Some(Action::Edit(card.id));
@@ -382,6 +544,71 @@ fn board_card(
         }
     });
     action
+}
+
+enum EvidenceAction {
+    Stay,
+    Close,
+    Open(u64),
+}
+
+fn evidence_dialog(ctx: &egui::Context, room_id: u64, card: &Card) -> EvidenceAction {
+    if card.review.is_none() && card.flow_failure.is_none() {
+        return EvidenceAction::Close;
+    }
+    let mut action = EvidenceAction::Stay;
+    let modal = style::modal(ctx, ("board-evidence", room_id, card.id)).show(ctx, |ui| {
+        style::dialog_width(ui, 580.);
+        let title = if card.review.is_some() {
+            "Evidências do cartão"
+        } else {
+            "Motivo do bloqueio"
+        };
+        ui.label(RichText::new(title).font(style::title_font(20.)));
+        ui.strong(&card.title);
+        ui.separator();
+        egui::ScrollArea::vertical()
+            .max_height((ctx.screen_rect().height() - 210.).clamp(100., 500.))
+            .show(ui, |ui| {
+                if let Some(error) = &card.flow_failure {
+                    ui.colored_label(ui.visuals().warn_fg_color, error);
+                    ui.separator();
+                }
+                let Some(review) = &card.review else { return };
+                ui.label(format!("Pasta · {}", review.worktree));
+                ui.label(format!("Branch · {}", review.branch));
+                ui.label(format!("Base · {}", review.base));
+                ui.label(format!("Commit candidato · {}", review.candidate.head));
+                ui.label(format!(
+                    "Identificação da versão · {}",
+                    review.candidate.fingerprint
+                ));
+                ui.separator();
+                for step in &review.steps {
+                    ui.strong(format!("{} · {}", step.role, step.state));
+                    if let Some(verdict) = &step.verdict {
+                        ui.label(format!("Parecer · {verdict}"));
+                    }
+                    if let Some(validation) = &step.validation {
+                        ui.label(format!("Validação · {validation}"));
+                    }
+                    if let Some(task) = step.task
+                        && ui.small_button("Abrir conversa da etapa").clicked()
+                    {
+                        action = EvidenceAction::Open(task);
+                    }
+                    ui.separator();
+                }
+            });
+        if ui.add(style::secondary("Fechar")).clicked() {
+            action = EvidenceAction::Close;
+        }
+    });
+    if modal.should_close() {
+        EvidenceAction::Close
+    } else {
+        action
+    }
 }
 
 fn card_dialog(

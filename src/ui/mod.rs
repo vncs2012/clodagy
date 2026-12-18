@@ -1240,7 +1240,7 @@ impl App {
         let p = &mut self.state.projects[self.state.current];
         let mut viewer = Panes {
             persistence: &self.persistence,
-            memory_available: self.memory.binary.is_some(),
+            memory: &self.memory,
             meta: &p.sessions,
             chats: &mut self.chats,
             preview: &mut self.preview,

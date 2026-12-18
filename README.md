@@ -405,6 +405,16 @@ No próximo pedido, por exemplo `@Triagem Confira também o protocolo 48`, confi
 
 [Ver a prévia, a retomada e os testes de interrupção](docs/VALIDACAO-0.50.0.md)
 
+#### Importar issues
+
+Em **Equipes → Quadro → Importar issues**, cole o link HTTPS de uma issue do GitHub ou do GitLab. Para consultar uma lista, escolha **Do repositório**, selecione a plataforma e informe o endereço HTTPS do projeto. A consulta mostra até 30 issues abertas e aceita filtro por etiquetas.
+
+No GitLab, você também pode colar o link de um quadro do projeto. A consulta usa o projeto e o responsável indicado no endereço, junto com as etiquetas preenchidas no formulário.
+
+Selecione as issues na prévia e confirme para criar cartões em **A fazer**. Os cartões guardam o link de origem, as etiquetas e o texto que cabe nos campos do quadro. Uma issue que já está na sala aparece como importada. O quadro pode reunir issues dos dois serviços.
+
+A consulta usa a sessão local do `gh` ou do `glab` e respeita o acesso dessa conta. Os movimentos e edições dos cartões ficam no Clodagy. Para alterar a issue remota, abra o link de origem.
+
 ### Autonomia supervisionada
 
 Em **Equipes → Chat de equipe → Quadro → Autonomia**, você pode autorizar um lote de cartões para a sala. O Clodagy executa os cartões em ordem, um por vez. A autorização começa com uma prévia no computador. Você também pode [acompanhar e parar o lote pelo celular](#decisões-de-equipe-pelo-celular).
@@ -423,6 +433,16 @@ Cada cartão começa uma conversa nova na pasta da sala, com as permissões do p
 Ao fechar o aplicativo, a autorização termina. Reabrir mantém o quadro, os avisos e o histórico das rodadas. Para continuar, revise uma nova seleção em **Autonomia**.
 
 [Ver os cenários de execução, parada e limites](docs/VALIDACAO-0.51.0.md)
+
+#### Lote com fluxo completo
+
+Em **Equipes → Quadro → Preparar lote**, escolha os cartões em **A fazer**. A sala precisa apontar para um repositório Git. Para issues importadas, o Clodagy confere se a origem corresponde a um remoto daquele checkout.
+
+Configure a equipe com uma primeira etapa de implementação. As demais precisam depender dela, direta ou indiretamente. Em uma etapa posterior, marque **Exigir parecer**. Na prévia, escolha essa etapa e uma **receita de validação** cadastrada no projeto. Confira comando, pasta, perfis, modelos, commit de partida e teto de tokens. Equipes de skill e com liberação manual continuam disponíveis em **Preparar rodada**.
+
+O Clodagy cria uma worktree própria para cada cartão e executa um cartão por vez. A implementação entrega um commit local limpo. Os demais papéis e a receita conferem essa versão. Uma falha pausa o lote e preserva os cartões restantes. Ao reabrir o aplicativo, o quadro mantém evidências e resultados e o lote precisa de nova confirmação para rodar.
+
+Em **Para revisar**, abra **Ver evidências** ou **Revisar integração**. O Clodagy confere novamente a versão candidata e a base do destino antes da confirmação de integração local. Se a branch de destino avançou, prepare outra rodada a partir da nova base. As issues originais continuam disponíveis pelos links dos cartões.
 
 ### Apoio durante a rodada
 
@@ -661,7 +681,7 @@ xvfb-run -a -s '-screen 0 1500x1000x24' python3 scripts/validate_teams.py --case
 
 No rodapé da mensagem, escolha o **perfil** e clique em **Modelo** ou no nome do modelo atual. O menu abre junto ao controle e marca a escolha atual. Digite um nome ou identificador, use **↑** e **↓** para percorrer a busca e **Enter** para selecionar. **Esc** fecha a lista e devolve o foco ao rascunho. O primeiro envio inicia a sessão. Nas mensagens seguintes, é possível mudar o modelo entre turnos e continuar na mesma sessão da CLI. **Padrão do perfil** devolve a escolha à ferramenta.
 
-Cada aba salva sua escolha ao fechar o aplicativo. Ao trocar de perfil pelo campo de mensagem, o histórico e o rascunho continuam na aba e o novo perfil começa no padrão. Em uma tarefa com histórico, a troca abre uma revisão com o objetivo e as mensagens recentes selecionados. **Enviar e trocar** envia o contexto aprovado e mantém a pasta e a referência da tarefa na revisão.
+Cada aba salva sua escolha ao fechar o aplicativo. Ao trocar de perfil pelo campo de mensagem, o histórico e o rascunho continuam na aba e o novo perfil começa no padrão. Em uma tarefa com histórico, a troca abre um resumo editável da gravação atual no ai-memory, com a última etapa informada pela skill e as pendências encontradas. Se a gravação estiver indisponível, o Clodagy prepara um resumo local. Use **Complementar com mensagens** para acrescentar trechos do histórico. **Enviar e trocar** envia o contexto aprovado e mantém a pasta e a referência da tarefa na revisão.
 
 O catálogo é consultado na CLI instalada, com o perfil e a pasta da conversa. No Codex, o aplicativo lê `model/list` e passa o identificador em `turn/start`. No Claude Code, inclusive `claude-empresa`, lê os modelos da inicialização e aguarda a confirmação de `set_model`. No Antigravity (`agy`), abre uma sessão ACP de consulta, lê `availableModels` e usa `session/set_model` na sessão da conversa. Uma falha de consulta aparece no seletor, com a opção **Consultar novamente**. Em abas de terminal, a escolha do modelo é feita na interface da própria CLI.
 

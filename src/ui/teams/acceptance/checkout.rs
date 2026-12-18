@@ -7,6 +7,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 pub(super) struct Checkout {
     pub(super) folder: Folder,
     branch: Option<String>,
+    flow_base: Option<String>,
 }
 
 impl Checkout {
@@ -14,6 +15,7 @@ impl Checkout {
         Self {
             folder: folder.clone(),
             branch: None,
+            flow_base: None,
         }
     }
 
@@ -29,7 +31,24 @@ impl Checkout {
                         .branch(index)
                         .map(str::to_owned)
                 }),
+            flow_base: None,
         })
+    }
+
+    pub(super) fn candidate(live: &Launch, index: usize) -> Result<Self, String> {
+        let mut checkout = Self::step(live, index)?;
+        if let Some(tree) = live.step_tree(index)
+            && tree
+                .branch
+                .starts_with(crate::worktree::FLOW_CARD_BRANCH_PREFIX)
+        {
+            checkout.flow_base = Some(
+                tree.base_commit
+                    .clone()
+                    .ok_or("A worktree do cartão está sem o commit de partida.")?,
+            );
+        }
+        Ok(checkout)
     }
 
     pub(super) fn check_folder(&self) -> Result<(), String> {
@@ -60,7 +79,10 @@ impl Checkout {
 
     fn capture(&self) -> Snapshot {
         self.check_identity()?;
-        let result = candidate::capture(self.folder.path())?;
+        let result = match &self.flow_base {
+            Some(base) => Some(candidate::capture_flow_commit(self.folder.path(), base)?),
+            None => candidate::capture(self.folder.path())?,
+        };
         self.check_identity()?;
         Ok(result)
     }

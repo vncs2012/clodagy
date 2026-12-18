@@ -61,7 +61,7 @@ pub enum Action {
 }
 pub struct Panes<'a> {
     pub persistence: &'a super::persistence::Terminals,
-    pub memory_available: bool,
+    pub memory: &'a crate::chat::memory::Memory,
     pub chats: &'a mut HashMap<u64, super::conversation::Conversation>,
     pub preview: &'a mut Option<super::preview::web::WebPreview>,
     pub catalog: &'a crate::agents::Catalog,
@@ -345,7 +345,7 @@ impl TabViewer for Panes<'_> {
                         pull_request_url: meta.pull_request_url.as_deref(),
                         preview_url: meta.preview_url.as_deref(),
                         focus: focus && !c.docked_terminal,
-                        memory_available: self.memory_available,
+                        memory: Some(self.memory),
                     },
                     self.file_drop.as_deref_mut(),
                 );

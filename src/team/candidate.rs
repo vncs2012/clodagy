@@ -53,6 +53,54 @@ pub fn capture(dir: &Path) -> Result<Option<Stamp>, String> {
     }))
 }
 
+pub(crate) fn capture_flow_commit(dir: &Path, base: &str) -> Result<Stamp, String> {
+    if !matches!(base.len(), 40 | 64) || !base.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("O commit de partida do cartão é inválido.".into());
+    }
+    let stamp = capture(dir)?.ok_or("O cartão ficou sem uma versão Git.")?;
+    let deadline = Instant::now() + Duration::from_secs(8);
+    let check = query(
+        dir,
+        &["merge-base", "--is-ancestor", base, &stamp.head],
+        4096,
+        deadline,
+    )?;
+    if !check.status.success() || stamp.head == base {
+        return Err(
+            "A implementação precisa gerar um commit local a partir da base revisada.".into(),
+        );
+    }
+    let root = find_tree(dir, deadline)?.ok_or("A worktree do cartão deixou de existir.")?;
+    let filters = collect(
+        git::worktree_filter_query(&root),
+        "config",
+        16 * 1024,
+        deadline,
+    )?;
+    let mut status = git::local_command(&root);
+    git::disable_worktree_filters(&mut status, filters.status, &filters.stdout)?;
+    status.args([
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=normal",
+        "--ignore-submodules=none",
+    ]);
+    let changes = collect(status, "status", LIST_LIMIT, deadline)?;
+    if !changes.status.success() || !changes.stderr.is_empty() {
+        return Err(diagnostics("status", &changes));
+    }
+    if !changes.stdout.is_empty() {
+        return Err(
+            "A worktree do cartão tem alterações sem commit. Valide um commit local limpo.".into(),
+        );
+    }
+    if head(&root, deadline)? != stamp.head {
+        return Err(CHANGED.into());
+    }
+    Ok(stamp)
+}
+
 fn query(dir: &Path, args: &[&str], limit: usize, deadline: Instant) -> Result<Output, String> {
     let mut command = git::local_command(dir);
     command.args(args);

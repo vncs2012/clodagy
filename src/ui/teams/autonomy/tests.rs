@@ -41,6 +41,11 @@ fn sample() -> (Room, Queue) {
     }
     let location = Folder::resolve(std::path::Path::new(".")).unwrap();
     let plan = Preview {
+        flow: false,
+        base_commit: None,
+        base_dirty: false,
+        validation_recipes: Vec::new(),
+        base: None,
         id: 42,
         items: autonomy::suggest_available(&team, &room.board, |_| true),
         team,
@@ -61,6 +66,8 @@ fn sample() -> (Room, Queue) {
             partial: false,
             limit: 200,
             stopping: false,
+            validation: None,
+            preparing: None,
         },
     )
 }
@@ -80,6 +87,38 @@ fn receipt(queue: &Queue, input: Option<u64>) -> Run {
         ..Default::default()
     });
     run
+}
+
+#[test]
+fn full_flow_checks_all_receipts_and_counts_every_worker() {
+    let (_, mut queue) = sample();
+    queue.plan.flow = true;
+    queue.plan.team.steps.push(Step {
+        role: "Revisão".into(),
+        agent: "codex".into(),
+        instruction: "Revise".into(),
+        after: vec![0],
+        ..Default::default()
+    });
+    let mut run = Run::new(queue.plan.id, &queue.plan.team, "Confira", false).unwrap();
+    for (i, step) in run.steps.iter_mut().enumerate() {
+        step.room_member = Some(i);
+        step.state = State::Done;
+        step.task = Some(100 + i as u64);
+        step.usage = Some(Total {
+            tokens: Some(Tokens {
+                input: 30 + i as u64,
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+    }
+    queue.record(&run, Some(1)).unwrap();
+    assert_eq!(queue.tokens, 61);
+    assert_eq!(queue.completed, 1);
+    run.steps[1].state = State::Failed;
+    assert!(queue.record(&run, Some(2)).is_err());
+    assert_eq!(queue.completed, 1);
 }
 
 #[test]

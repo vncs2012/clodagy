@@ -122,15 +122,6 @@ impl Progress {
     pub fn handoff(&self) -> Option<String> {
         let entry = self.entry.as_deref()?;
         let mut text = super::super::plan::native_context(entry);
-        if let Some((mode, step)) = self.last
-            && let Some(route) = self.routes.get(mode)
-            && let Some(stage) = route.stages.get(step)
-        {
-            text.push_str(&format!(
-                "\n\nÚltimo relato do orquestrador anterior\nModo: {}\nEtapa: {}\nConfira o estado real antes de continuar.",
-                route.title, stage.title
-            ));
-        }
         text.push_str(&self.prompt());
         Some(text.trim().to_owned())
     }

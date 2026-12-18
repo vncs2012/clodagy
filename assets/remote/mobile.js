@@ -333,7 +333,7 @@ function showTeamArea(area) {
 }
 
 function renderTeamBoard(cards) {
-  const labels = {todo:"A fazer", doing:"Em andamento", blocked:"Bloqueado", done:"Concluído"};
+  const labels = {todo:"A fazer", doing:"Em andamento", blocked:"Bloqueado", review:"Para revisar", done:"Concluído"};
   replaceIfChanged(ui.teamBoardList, [teamId, cards], () => cards.map((card) => {
     const row = element("li", null, "board-card");
     row.dataset.card = card.id;

@@ -31,6 +31,72 @@ struct Preview {
     dirty: bool,
 }
 
+/// The room's Git base shown in the batch preview and rechecked per card.
+#[derive(Clone)]
+pub(super) struct FullFlowBase {
+    folder: Folder,
+    base: Base,
+    dirty: bool,
+}
+
+impl FullFlowBase {
+    pub(super) fn inspect(folder: &Folder) -> Result<Self, String> {
+        let Preview { base, dirty } = inspect(folder)?;
+        Ok(Self {
+            folder: folder.clone(),
+            base,
+            dirty,
+        })
+    }
+
+    pub(super) fn commit(&self) -> &str {
+        self.base.commit()
+    }
+
+    pub(super) fn dirty(&self) -> bool {
+        self.dirty
+    }
+
+    /// Runs in the batch's preparation worker. Every step in the card uses
+    /// this checkout, even when the team graph has more than one entry point.
+    pub(super) fn create(
+        &self,
+        folder: &Folder,
+        storage: &Path,
+        team: &Template,
+    ) -> Result<Plan, String> {
+        if &self.folder != folder {
+            return Err(MAIN_CHANGED.into());
+        }
+        if inspect(folder)?.base != self.base {
+            return Err(
+                "O commit de partida ou o repositório mudou. Revise o lote novamente.".into(),
+            );
+        }
+        team.validate()?;
+        let attempt =
+            prepare_checkout_with(&self.base, folder, || self.base.create_for_card(storage));
+        match &attempt {
+            Attempt::Failed(error) => return Err(error.clone()),
+            Attempt::Created(tree, Err(error)) => {
+                return Err(format!(
+                    "{} Pasta preservada: {}.",
+                    error,
+                    tree.dir.display()
+                ));
+            }
+            Attempt::Created(_, Ok(_)) => {}
+        }
+        Ok(Plan {
+            mode: Mode::Worktrees,
+            roots: BTreeSet::from([0]),
+            routes: vec![vec![0]; team.steps.len()],
+            preparation: Preparation::Complete(Ok(vec![(0, attempt)])),
+            ..Plan::default()
+        })
+    }
+}
+
 type Job<T> = Receiver<T>;
 
 #[derive(Default)]
@@ -519,7 +585,15 @@ fn inspect(folder: &Folder) -> Result<Preview, String> {
 }
 
 fn prepare_checkout(base: &Base, main: &Folder, storage: &Path, label: &str) -> Attempt {
-    let tree = match check_main(main).and_then(|()| base.create_unfiltered(storage, label)) {
+    prepare_checkout_with(base, main, || base.create_unfiltered(storage, label))
+}
+
+fn prepare_checkout_with(
+    base: &Base,
+    main: &Folder,
+    create: impl FnOnce() -> Result<Worktree, String>,
+) -> Attempt {
+    let tree = match check_main(main).and_then(|()| create()) {
         Ok(tree) => tree,
         Err(error) => return Attempt::Failed(error),
     };
@@ -592,6 +666,62 @@ mod tests {
                 .collect(),
             ..Template::default()
         }
+    }
+
+    #[test]
+    fn full_flow_uses_one_pinned_worktree_per_card_and_rejects_a_moved_base() {
+        let root = std::env::temp_dir().join(format!(
+            "clodagy-full-flow-{}",
+            crate::chat::memory::new_key().unwrap()
+        ));
+        let project = root.join("project");
+        let storage = root.join("profile");
+        fs::create_dir_all(&project).unwrap();
+        let git = |args: &[&str]| {
+            let mut command = crate::git::command(&project);
+            command
+                .args([
+                    "-c",
+                    "user.name=Clodagy",
+                    "-c",
+                    "user.email=test@example.invalid",
+                ])
+                .args(args);
+            let (status, out) = crate::git::capture(command, 4096).unwrap();
+            assert!(status.success(), "{args:?}: {out:?}");
+        };
+        git(&["init", "--quiet"]);
+        fs::write(project.join("code"), "base").unwrap();
+        git(&["add", "code"]);
+        git(&["commit", "--quiet", "-m", "base"]);
+        fs::write(project.join("code"), "local changes").unwrap();
+        let folder = Folder::resolve(&project).unwrap();
+        let base = FullFlowBase::inspect(&folder).unwrap();
+        assert!(base.dirty());
+        let mut team = team(&[&[], &[0], &[0]]);
+        for (i, step) in team.steps.iter_mut().enumerate() {
+            step.role = format!("Etapa {i}");
+            step.agent = "codex".into();
+            step.instruction = "Trabalhe no cartão.".into();
+        }
+        team.name = "Equipe local".into();
+        let first = base.create(&folder, &storage, &team).unwrap();
+        let second = base.create(&folder, &storage, &team).unwrap();
+        first.ready().unwrap();
+        second.ready().unwrap();
+        assert_eq!(
+            first.tree(0).unwrap().base_commit.as_deref(),
+            Some(base.commit())
+        );
+        assert_eq!(first.folder(0, &folder), first.folder(2, &folder));
+        assert_ne!(first.folder(0, &folder), second.folder(0, &folder));
+        assert_eq!(
+            fs::read_to_string(first.folder(1, &folder).unwrap().path().join("code")).unwrap(),
+            "base"
+        );
+        git(&["commit", "--quiet", "-am", "nova base"]);
+        assert!(base.create(&folder, &storage, &team).is_err());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

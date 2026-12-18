@@ -322,7 +322,7 @@ impl App {
         i: usize,
     ) -> Result<(), String> {
         let step = &live.team.steps[i];
-        let board = self.autonomy_dispatch_board(project, run.parent, live)?;
+        let board = self.autonomy_dispatch_board(project, run.parent, live, run)?;
         if let Some(entry) = &step.skill_entry {
             crate::team::skill::check_entry(entry)?;
             live.check_mobile_skill()?;
@@ -578,6 +578,7 @@ impl App {
     }
 
     pub(super) fn poll_teams(&mut self, ctx: &egui::Context) {
+        self.poll_autonomy_preparation(ctx);
         if self.scan.is_none() {
             self.dirty |= self.teams.telegram.poll(&mut self.state.projects);
         }
@@ -665,7 +666,7 @@ impl App {
                 if live.room.is_some() {
                     let card = live.continuity.card.as_ref().map(|card| card.id);
                     self.finish_round(ctx, index, parent, live);
-                    self.advance_autonomy(index, parent, card);
+                    self.advance_autonomy(ctx, index, parent, card);
                 }
             }
         }

@@ -428,6 +428,7 @@ progress.high { color:var(--warn); }
 .board-card strong { font-size:.92rem; line-height:1.35; }
 .board-card [data-state="doing"], .board-card small.board-live { color:var(--accent); }
 .board-card [data-state="blocked"] { --state-ink:var(--warn); }
+.board-card [data-state="review"] { --state-ink:var(--accent); }
 #teamMessages { max-height:50dvh; overflow:auto; scrollbar-width:thin; padding:4px; }
 #teamComposer label { font-size:.9rem; }
 .tools { gap:4px; margin:10px 0; }

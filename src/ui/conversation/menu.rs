@@ -81,7 +81,7 @@ fn menu_items(
     panel: &Panel<'_>,
 ) -> Option<Choice> {
     let id = panel.id;
-    let memory_available = panel.memory_available;
+    let memory_available = panel.memory.is_some_and(|memory| memory.binary.is_some());
     let mut selected = None;
     if style::list_row(ui, "Inspetor da execução", Some(Icon::Subagents), false).clicked() {
         selected = Some(Choice::Inspector);

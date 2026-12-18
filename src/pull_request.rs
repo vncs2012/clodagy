@@ -404,7 +404,7 @@ impl GitLabRequest {
     }
 }
 
-fn gitlab_api<T: serde::de::DeserializeOwned>(host: &str, endpoint: &str) -> Result<T, String> {
+pub(crate) fn gitlab_get(host: &str, endpoint: &str) -> Command {
     let mut command = Command::new("glab");
     command
         .args(["api", "--method", "GET", "--hostname", host, endpoint])
@@ -430,18 +430,24 @@ fn gitlab_api<T: serde::de::DeserializeOwned>(host: &str, endpoint: &str) -> Res
             command.env_remove(key);
         }
     }
-    let output =
-        process::collect(command, 2 * 1024 * 1024, Duration::from_secs(10)).map_err(|error| {
-            match error.kind() {
-                io::ErrorKind::NotFound => {
-                    "Instale o GitLab CLI (glab) para consultar o status.".to_owned()
-                }
-                io::ErrorKind::TimedOut => {
-                    "A consulta ao GitLab demorou demais. Tente atualizar.".to_owned()
-                }
-                _ => "Não foi possível executar o GitLab CLI.".to_owned(),
-            }
-        })?;
+    command
+}
+
+fn gitlab_api<T: serde::de::DeserializeOwned>(host: &str, endpoint: &str) -> Result<T, String> {
+    let output = process::collect(
+        gitlab_get(host, endpoint),
+        2 * 1024 * 1024,
+        Duration::from_secs(10),
+    )
+    .map_err(|error| match error.kind() {
+        io::ErrorKind::NotFound => {
+            "Instale o GitLab CLI (glab) para consultar o status.".to_owned()
+        }
+        io::ErrorKind::TimedOut => {
+            "A consulta ao GitLab demorou demais. Tente atualizar.".to_owned()
+        }
+        _ => "Não foi possível executar o GitLab CLI.".to_owned(),
+    })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stdout = String::from_utf8_lossy(&output.stdout);

@@ -4,7 +4,7 @@ use crate::{
     team::autonomy::{Item, MAX_CARDS, eligible},
     ui::{
         claude_trust,
-        teams::autonomy::{Preview, Status},
+        teams::autonomy::{FlowValidation, Preview, Status},
     },
 };
 use std::sync::Arc;
@@ -14,6 +14,8 @@ pub(super) struct Dialog {
     pub(super) preview: Arc<Preview>,
     choices: Vec<Choice>,
     tokens: String,
+    validation_step: Option<usize>,
+    validation_recipe: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -23,7 +25,7 @@ struct Choice {
 }
 
 pub(super) enum DialogAction {
-    Start(Vec<Item>, u64),
+    Start(Vec<Item>, u64, Option<FlowValidation>),
     Close,
 }
 
@@ -43,6 +45,8 @@ impl Dialog {
             preview: Arc::new(preview),
             choices,
             tokens: "0".into(),
+            validation_step: None,
+            validation_recipe: None,
         }
     }
 
@@ -56,7 +60,8 @@ impl Dialog {
         let mut action = None;
         let modal = style::modal(ctx, ("room-board-autonomy", room_id)).show(ctx, |ui| {
             style::dialog_width(ui, 620.);
-            ui.label(RichText::new("Autonomia supervisionada").font(style::title_font(22.)));
+            let title = if self.preview.flow { "Preparar lote" } else { "Autonomia supervisionada" };
+            ui.label(RichText::new(title).font(style::title_font(22.)));
             ui.separator();
             let footer_space = if error.is_some() || blocked.is_some() {
                 240.
@@ -76,7 +81,12 @@ impl Dialog {
             let tokens = self.token_limit();
             let needs_trust = self.preview.needs_trust(&items);
             if needs_trust {
-                ui.colored_label(ui.visuals().warn_fg_color, claude_trust::DESCRIPTION);
+                let description = if self.preview.flow {
+                    "Ao iniciar, você autoriza o Claude Code a usar as novas worktrees deste lote. Ele pode carregar configurações e hooks dessas pastas."
+                } else {
+                    claude_trust::DESCRIPTION
+                };
+                ui.colored_label(ui.visuals().warn_fg_color, description);
             }
             if let Some(reason) = blocked {
                 ui.colored_label(ui.visuals().warn_fg_color, reason);
@@ -107,16 +117,20 @@ impl Dialog {
                 egui::vec2(ui.available_width(), 34.),
                 egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true),
                 |ui| {
-                    let start_label = if needs_trust {
+                    let start_label = if needs_trust && self.preview.flow {
+                        "Autorizar worktrees e iniciar lote"
+                    } else if needs_trust {
                         "Confirmar pasta e iniciar lote"
                     } else {
                         "Iniciar lote"
                     };
-                    let enabled = blocked.is_none() && !items.is_empty() && tokens.is_some();
+                    let validation = self.validation();
+                    let enabled = blocked.is_none() && !items.is_empty() && tokens.is_some()
+                        && (!self.preview.flow || validation.is_some());
                     let start = style::primary(ui, start_label, enabled).clicked();
                     let cancel = ui.add(style::secondary("Cancelar")).clicked();
                     if start && let Some(tokens) = tokens {
-                        action = Some(DialogAction::Start(items, tokens));
+                        action = Some(DialogAction::Start(items, tokens, validation));
                     } else if cancel {
                         action = Some(DialogAction::Close);
                     }
@@ -131,13 +145,104 @@ impl Dialog {
 
     fn review(&mut self, ui: &mut Ui) {
         let max_cards = self.preview.max_cards.min(MAX_CARDS);
-        ui.label("O lote executa os cartões marcados na ordem abaixo, um por vez. Cada cartão inicia uma conversa nova, sem apoio, síntese, compartilhamento ou continuidade.");
+        if self.preview.flow {
+            ui.label("O lote executa os cartões selecionados em ordem, usando as etapas da equipe em uma worktree própria para cada cartão.");
+            ui.label("As worktrees partem do commit base exibido. Alterações ainda não commitadas ficam fora.");
+            ui.label("A implementação deve registrar as alterações em commit local e deixar a worktree limpa antes da validação.");
+            if let Some(base) = &self.preview.base_commit {
+                review_field(ui, "Commit base", base);
+            }
+            if self.preview.base_dirty {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    "A pasta contém alterações locais que não serão incluídas nas worktrees.",
+                );
+            }
+        } else {
+            ui.label("O lote executa os cartões marcados na ordem abaixo, um por vez. Cada cartão inicia uma conversa nova, sem apoio, síntese, compartilhamento ou continuidade.");
+        }
         ui.label("O lote para após um erro e não recomeça ao reabrir o Clodagy. Com teto ativo, o lote verifica o consumo entre turnos e para se atingir o teto ou se faltar a medição.");
         review_field(ui, "Pasta de trabalho", &self.preview.folder);
         egui::CollapsingHeader::new("Revisar configuração da equipe").show(ui, |ui| {
             review_field(ui, "Regras da equipe", &self.preview.team.constraints);
             review_field(ui, "Critérios de aceite", &self.preview.team.criteria);
+            if self.preview.flow {
+                for (index, step) in self.preview.team.steps.iter().enumerate() {
+                    ui.separator();
+                    ui.strong(&step.role);
+                    ui.label(&self.preview.profiles[index]);
+                    review_field(ui, "Instruções", &step.instruction);
+                    let model = step
+                        .model
+                        .as_ref()
+                        .map_or("Padrão do perfil", |model| &model.name);
+                    review_field(ui, "Modelo", model);
+                    if let Some(effort) = step.effort.as_deref() {
+                        review_field(ui, "Esforço", effort_label(effort));
+                    }
+                }
+            }
         });
+        if self.preview.flow {
+            ui.separator();
+            ui.strong("Validação obrigatória");
+            ui.label(
+                "Escolha uma etapa com parecer e a receita que verificará a versão do cartão.",
+            );
+            if self.preview.validation_recipes.is_empty() {
+                ui.colored_label(ui.visuals().warn_fg_color, "Cadastre uma receita de validação em Receitas (Ctrl+Alt+L) antes de iniciar o lote.");
+            }
+            let caption = ui.label("Etapa com parecer");
+            let selected = self
+                .validation_step
+                .and_then(|index| self.preview.team.steps.get(index))
+                .map_or("Escolher etapa", |step| step.role.as_str());
+            egui::ComboBox::from_id_salt("flow-validation-step")
+                .selected_text(selected)
+                .show_ui(ui, |ui| {
+                    for (index, step) in self.preview.team.steps.iter().enumerate().skip(1) {
+                        if step.requires_verdict {
+                            ui.selectable_value(&mut self.validation_step, Some(index), &step.role);
+                        }
+                    }
+                })
+                .response
+                .labelled_by(caption.id);
+            if !self
+                .preview
+                .team
+                .steps
+                .iter()
+                .skip(1)
+                .any(|step| step.requires_verdict)
+            {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    "Configure uma etapa posterior à implementação para exigir parecer.",
+                );
+            }
+            let caption = ui.label("Receita de validação");
+            let selected = self
+                .validation_recipe
+                .and_then(|index| self.preview.validation_recipes.get(index))
+                .map_or("Escolher receita", |recipe| recipe.name.as_str());
+            egui::ComboBox::from_id_salt("flow-validation-recipe")
+                .selected_text(selected)
+                .show_ui(ui, |ui| {
+                    for (index, recipe) in self.preview.validation_recipes.iter().enumerate() {
+                        ui.selectable_value(&mut self.validation_recipe, Some(index), &recipe.name);
+                    }
+                })
+                .response
+                .labelled_by(caption.id);
+            if let Some(recipe) = self
+                .validation_recipe
+                .and_then(|index| self.preview.validation_recipes.get(index))
+            {
+                review_field(ui, "Comando", &recipe.command);
+                review_field(ui, "Pasta relativa à worktree", &recipe.folder);
+            }
+        }
 
         ui.add_space(3.);
         ui.horizontal_wrapped(|ui| {
@@ -196,6 +301,24 @@ impl Dialog {
             .collect()
     }
 
+    fn validation(&self) -> Option<FlowValidation> {
+        if !self.preview.flow {
+            return None;
+        }
+        let step = self.validation_step?;
+        if step == 0 || !self.preview.team.steps.get(step)?.requires_verdict {
+            return None;
+        }
+        Some(FlowValidation {
+            step,
+            recipe: self
+                .preview
+                .validation_recipes
+                .get(self.validation_recipe?)?
+                .clone(),
+        })
+    }
+
     fn token_limit(&self) -> Option<u64> {
         let tokens = self.tokens.trim().parse().ok()?;
         (self.preview.token_limit == 0 || tokens <= self.preview.token_limit).then_some(tokens)
@@ -220,6 +343,12 @@ fn card_choice(
         .on_disabled_hover_text("Desmarque um cartão para liberar uma vaga.")
         .changed();
     ui.indent("card-review", |ui| {
+        if preview.flow {
+            egui::CollapsingHeader::new("Revisar cartão").show(ui, |ui| {
+                review_field(ui, "Detalhes", &item.card.details);
+            });
+            return;
+        }
         let role_text =
             |index: usize| format!("{} · {}", index + 1, preview.team.steps[index].role);
         if item.card.member.is_none() {

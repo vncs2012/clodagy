@@ -155,7 +155,8 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
     for name in programs:
         (bins / name).symlink_to(Path(__file__).resolve())
     env = {k: os.environ[k] for k in ("DISPLAY", "XAUTHORITY", "LD_LIBRARY_PATH", "XDG_RUNTIME_DIR",
-                                        "LIBGL_ALWAYS_SOFTWARE", "LP_NUM_THREADS") if k in os.environ}
+                                        "LIBGL_ALWAYS_SOFTWARE", "LP_NUM_THREADS",
+                                        "CLODAGY_AI_MEMORY") if k in os.environ}
     env.update(HOME=str(base), XDG_CONFIG_HOME=str(config), CLODAGY_CONFIG_DIR=str(config),
                PATH=f"{bins}:/usr/bin:/bin", LANG="C.UTF-8")
     if delegation_models:
@@ -705,8 +706,8 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             prompts=[f["message"]["content"] for a,_,f in frames if a=="claude-reserva" and f.get("type")=="user"]
             assert len(prompts) == 1
             assert "Tarefa:" in prompts[0] and f"Pasta: {work}" in prompts[0]
-            assert "Você\nobjetivo compartilhado" in prompts[0]
-            assert "Claude Code · claude-empresa\nEtapa do Claude registrada" in prompts[0]
+            assert "objetivo compartilhado" in prompts[0]
+            assert "Último retorno\nEtapa do Claude registrada" in prompts[0]
             assert "privado" not in prompts[0] and "Limite do teste" not in prompts[0]
             assert len({pid for a,pid,_ in frames if a=="claude-empresa"})==1
             assert history()["agent"] == "profile:exec:claude:claude-reserva"
@@ -754,7 +755,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
         prompts = [f["params"]["prompt"][0]["text"] for _, f in acp if f.get("method") == "session/prompt"]
         assert len(prompts) == 1
         assert "Tarefa:" in prompts[0] and f"Pasta: {work}" in prompts[0]
-        assert "Você\nteste local" in prompts[0] and "Codex CLI\nDecisão recebida" in prompts[0]
+        assert "teste local" in prompts[0] and "Último retorno\nDecisão recebida" in prompts[0]
         assert next(f for _, f in acp if f.get("method") == "session/new")["params"]["cwd"] == str(work)
         assert len(json.loads(cfg.read_text())["projects"][0]["sessions"]) == 1
         expected = history()
@@ -774,7 +775,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
         recovered = [f["params"]["prompt"][0]["text"] for a, _, f in logs()
                      if a == "agy" and f.get("method") == "session/prompt"][-1]
         assert "Contexto aprovado na transferência" in recovered
-        assert "Codex CLI\nDecisão recebida" in recovered and "continuar a tarefa depois de reabrir" in recovered
+        assert "Último retorno\nDecisão recebida" in recovered and "continuar a tarefa depois de reabrir" in recovered
         assert history()["messages"][0]["text"] == "teste local"
         print("OK: troca entre CLIs na mesma tarefa e reconexão com o contexto aprovado.")
     finally:

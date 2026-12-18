@@ -2255,7 +2255,7 @@ pub(super) struct Panel<'a> {
     pub pull_request_url: Option<&'a str>,
     pub preview_url: Option<&'a str>,
     pub focus: bool,
-    pub memory_available: bool,
+    pub memory: Option<&'a Memory>,
 }
 impl Panel<'_> {
     fn allows_aside(&self) -> bool {
@@ -2955,7 +2955,7 @@ mod tests {
                                 pull_request_url: None,
                                 preview_url: None,
                                 focus: false,
-                                memory_available: false,
+                                memory: None,
                             },
                             None,
                         );
@@ -3288,7 +3288,7 @@ mod tests {
                             pull_request_url: None,
                             preview_url: None,
                             focus: false,
-                            memory_available: false,
+                            memory: None,
                         },
                         None,
                     );

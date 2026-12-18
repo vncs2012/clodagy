@@ -65,6 +65,46 @@ fn combined_approval(
     let Some(source) = source else {
         return Ok(None);
     };
+    if source
+        .branch
+        .starts_with(crate::worktree::FLOW_CARD_BRANCH_PREFIX)
+    {
+        let mut matches = project
+            .sessions
+            .values()
+            .filter_map(|meta| meta.team_chat.as_ref())
+            .flat_map(|room| {
+                room.board.cards.iter().filter_map(|card| {
+                    let review = card.review.as_ref()?;
+                    (card.status == crate::team::board::Status::Review
+                        && card.flow_failure.is_none()
+                        && std::path::Path::new(&review.worktree) == source.dir
+                        && review.branch == source.branch
+                        && source.base_commit.as_deref() == Some(review.base.as_str())
+                        && review.steps.iter().any(|step| {
+                            step.task.is_some_and(|id| {
+                                project
+                                    .sessions
+                                    .get(&id)
+                                    .and_then(|meta| meta.worktree.as_ref())
+                                    == Some(source)
+                            })
+                        }))
+                    .then_some(review)
+                })
+            });
+        let review = matches.next().ok_or("A worktree não possui cartão aprovado com evidências válidas. Execute e valide o cartão novamente.")?;
+        if matches.next().is_some() {
+            return Err(
+                "Mais de um cartão registra esta worktree. Revise os resultados antes de integrar."
+                    .into(),
+            );
+        }
+        return Ok(Some(CombinedApproval {
+            stamp: review.candidate.clone(),
+            base: review.base.clone(),
+        }));
+    }
     let mut matching = project
         .team_run
         .iter()
@@ -188,6 +228,7 @@ pub(super) struct Form {
     confirmed: bool,
     info: Option<String>,
     error: Option<String>,
+    integrated: bool,
 }
 
 impl Form {
@@ -253,7 +294,10 @@ impl Form {
             }
             Ok(Reply::Review(label, preview)) => self.review = Some((label, preview)),
             Ok(Reply::Integrate(plan)) => self.plan = Some(plan),
-            Ok(Reply::Integrated(message)) => self.info = Some(message),
+            Ok(Reply::Integrated(message)) => {
+                self.info = Some(message);
+                self.integrated = true;
+            }
         }
     }
     fn list(&mut self, ui: &mut Ui, free: bool, request: &mut Option<Request>) {
@@ -331,6 +375,7 @@ impl App {
             confirmed: false,
             info: None,
             error: None,
+            integrated: false,
         };
         form.start(
             ctx,
@@ -381,7 +426,12 @@ impl App {
                 return combined_approval(project, Some(source));
             }
         }
-        if is_combined_branch(source) || !matches!(&scope.combined, Ok(None)) {
+        if is_combined_branch(source)
+            || source
+                .branch
+                .starts_with(crate::worktree::FLOW_CARD_BRANCH_PREFIX)
+            || !matches!(&scope.combined, Ok(None))
+        {
             return Err(
                 "A tarefa da candidata combinada mudou desde que esta revisão foi aberta.".into(),
             );
@@ -391,6 +441,39 @@ impl App {
 
     pub(super) fn git_history_form(&mut self, ui: &mut Ui, f: &mut Form) -> bool {
         f.poll(ui.ctx());
+        if std::mem::take(&mut f.integrated)
+            && let (Some(source), Ok(Some(approval))) = (&f.scope.source, &f.scope.combined)
+            && source
+                .branch
+                .starts_with(crate::worktree::FLOW_CARD_BRANCH_PREFIX)
+        {
+            for project in self
+                .state
+                .projects
+                .iter_mut()
+                .filter(|project| project.dir == f.scope.project)
+            {
+                for room in project
+                    .sessions
+                    .values_mut()
+                    .filter_map(|meta| meta.team_chat.as_mut())
+                {
+                    for card in &mut room.board.cards {
+                        if card.status == crate::team::board::Status::Review
+                            && card.review.as_ref().is_some_and(|review| {
+                                std::path::Path::new(&review.worktree) == source.dir
+                                    && review.branch == source.branch
+                                    && review.base == approval.base
+                                    && review.candidate == approval.stamp
+                            })
+                        {
+                            card.status = crate::team::board::Status::Done;
+                            self.dirty = true;
+                        }
+                    }
+                }
+            }
+        }
         let mut close = false;
         let mut request = None;
         let busy = self.git_directory_busy(f);
@@ -742,5 +825,80 @@ mod tests {
             ..expected
         };
         assert!(approval.check_stamp(Some(&changed)).is_err());
+    }
+
+    #[test]
+    fn flow_card_requires_matching_review_and_validated_version() {
+        let (mut project, template, _, mut source, expected) = fixture();
+        source.branch = format!("{}cartao-1", crate::worktree::FLOW_CARD_BRANCH_PREFIX);
+        let mut room = Room::new(template.clone(), "codex".into());
+        let id = room.board.create(&template, "Corrigir", "", None).unwrap();
+        let mut candidate_task = Meta::new(
+            "Implementação".into(),
+            AgentRun {
+                agent: "codex".into(),
+                tool: "codex".into(),
+            },
+        );
+        candidate_task.worktree = Some(source.clone());
+        project.sessions.insert(7, candidate_task);
+        assert!(combined_approval(&project, Some(&source)).is_err());
+        let card = room
+            .board
+            .cards
+            .iter_mut()
+            .find(|card| card.id == id)
+            .unwrap();
+        card.status = crate::team::board::Status::Review;
+        card.review = Some(crate::team::board::Review {
+            worktree: source.dir.to_string_lossy().into_owned(),
+            branch: source.branch.clone(),
+            base: source.base_commit.clone().unwrap(),
+            candidate: expected.clone(),
+            steps: vec![crate::team::board::ReviewStep {
+                role: "Testes".into(),
+                state: "Concluído".into(),
+                task: Some(7),
+                verdict: None,
+                validation: None,
+            }],
+        });
+        let mut meta = Meta::new(
+            "Equipe".into(),
+            AgentRun {
+                agent: "codex".into(),
+                tool: "codex".into(),
+            },
+        );
+        meta.team_chat = Some(room);
+        project.sessions.insert(1, meta);
+        let approval = combined_approval(&project, Some(&source)).unwrap().unwrap();
+        assert!(approval.check_stamp(Some(&expected)).is_ok());
+        assert!(
+            approval
+                .check_revisions(&expected.head, source.base_commit.as_deref().unwrap())
+                .is_ok()
+        );
+        let changed = Stamp {
+            fingerprint: "v1:changed".into(),
+            ..expected.clone()
+        };
+        assert!(approval.check_stamp(Some(&changed)).is_err());
+        assert!(
+            approval
+                .check_revisions(&expected.head, &"c".repeat(40))
+                .is_err()
+        );
+        project
+            .sessions
+            .get_mut(&1)
+            .unwrap()
+            .team_chat
+            .as_mut()
+            .unwrap()
+            .board
+            .cards[0]
+            .status = crate::team::board::Status::Blocked;
+        assert!(combined_approval(&project, Some(&source)).is_err());
     }
 }

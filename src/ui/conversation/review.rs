@@ -272,7 +272,7 @@ mod tests {
                                 pull_request_url: None,
                                 preview_url: None,
                                 focus: false,
-                                memory_available: false,
+                                memory: None,
                             },
                             None,
                         );

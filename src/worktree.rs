@@ -18,9 +18,10 @@ pub struct Worktree {
     pub base_commit: Option<String>,
 }
 
-// A manual task's slug cannot contain a slash, so names cannot collide
-// with the reserved namespace for team candidates.
+// A manual task's slug cannot contain a slash, so its branch cannot match
+// either reserved namespace for team candidates.
 pub(crate) const COMBINED_BRANCH_PREFIX: &str = "clodagy/integracao/";
+pub(crate) const FLOW_CARD_BRANCH_PREFIX: &str = "clodagy/lote/";
 
 impl Worktree {
     pub fn create(project: &Path, storage: &Path, name: &str) -> Result<Self, String> {
@@ -142,6 +143,10 @@ impl Base {
 
     pub(crate) fn create_combined(&self, storage: &Path) -> Result<Worktree, String> {
         self.create_using(storage, "integracao-equipe", true, COMBINED_BRANCH_PREFIX)
+    }
+
+    pub(crate) fn create_for_card(&self, storage: &Path) -> Result<Worktree, String> {
+        self.create_using(storage, "cartao", true, FLOW_CARD_BRANCH_PREFIX)
     }
 
     fn create_using(
