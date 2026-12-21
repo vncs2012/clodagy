@@ -41,6 +41,9 @@ install -Dm0644 -- "$stage/lib/clodagy/ai-memory.LICENSE" "$doc/ai-memory.LICENS
 install -Dm0644 -- "$stage/assets/clodagy.desktop" "$root/usr/share/applications/clodagy.desktop"
 install -Dm0644 -- "$stage/assets/clodagy.png" "$root/usr/share/pixmaps/clodagy.png"
 install -Dm0644 -- "$stage/README.md" "$doc/README.md"
+install -m 0644 -- "$stage/LICENSE.md" "$stage/LICENSE-MIT" "$stage/LICENSE-APACHE" \
+    "$stage/THIRD_PARTY_NOTICES.md" "$doc/"
+cp -R -- "$stage/licenses" "$doc/licenses"
 install -Dm0644 -- "$stage/assets/agentes/README.md" "$doc/assets/agentes/README.md"
 cp -R -- "$stage/docs" "$doc/docs"
 find "$doc/docs" -type d -exec chmod 0755 {} +

@@ -4,6 +4,9 @@ version = "0.60.6"
 edition = "2024"
 rust-version = "1.93"
 description = "Espaço de trabalho nativo para agentes de terminal no Linux"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/vncs2012/clodagy"
+readme = "README.md"
 
 [dependencies]
 alacritty_terminal = "=0.25.1"

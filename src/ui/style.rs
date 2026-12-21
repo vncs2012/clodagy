@@ -394,7 +394,7 @@ pub fn eyebrow(ui: &mut egui::Ui, text: &str) {
 pub fn mark(ui: &mut egui::Ui, side: f32) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::hover());
     let p = ui.painter();
-    if super::brand::paint(p, r, "clodagy", false) {
+    if super::brand::paint(p, r) {
         return;
     }
     p.rect_filled(r, side * 0.24, Color32::from_gray(47));
@@ -755,12 +755,26 @@ pub(super) fn counted_row(
 }
 
 pub(super) fn family_icon(p: &egui::Painter, area: egui::Rect, family: &str, light: bool) {
-    if super::brand::paint(p, area.shrink(1.), family, light) {
-        return;
-    }
     let ink = muted(light);
     p.rect_filled(area, area.width() * 0.22, ink.gamma_multiply(0.16));
     let c = area.center();
+    let initials = match family {
+        "claude" => "CL",
+        "codex" => "CX",
+        "agy" => "AG",
+        "opencode" => "OC",
+        _ => "",
+    };
+    if !initials.is_empty() {
+        p.text(
+            c,
+            egui::Align2::CENTER_CENTER,
+            initials,
+            title_font(area.width() * 0.47),
+            ink,
+        );
+        return;
+    }
     let d = area.width() * 0.23;
     let pos = |x, y| c + egui::vec2(x, y) * d;
     let stroke = Stroke::new(1.8, ink);

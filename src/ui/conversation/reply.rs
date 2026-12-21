@@ -299,15 +299,15 @@ mod tests {
 
     #[test]
     fn team_image_can_be_sent_alone_and_is_invisible_to_other_sources() {
+        use image::ImageEncoder;
+
         let mut chat = Conversation::default();
         let temp = std::env::temp_dir().join(crate::chat::memory::new_key().unwrap());
-        let file = DraftFile::png(
-            &temp,
-            7,
-            1,
-            include_bytes!("../../../assets/agentes/codex.png"),
-        )
-        .unwrap();
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(&[0, 0, 0, 255], 1, 1, image::ExtendedColorType::Rgba8)
+            .unwrap();
+        let file = DraftFile::png(&temp, 7, 1, &png).unwrap();
         let path = file.attachment().path.clone();
         chat.message_attachments(&InputSource::TeamReply)
             .unwrap()
