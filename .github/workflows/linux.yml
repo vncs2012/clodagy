@@ -19,7 +19,8 @@ jobs:
       - name: Instalar dependências gráficas de teste
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libgl1-mesa-dri python3-pil xauth xdotool xvfb
+          sudo apt-get install -y libegl1 libgl1 libgl1-mesa-dri libx11-6 libx11-xcb1 \
+            libxcb1 libxcursor1 libxi6 libxkbcommon-x11-0 libxrender1 python3-pil xauth xdotool xvfb
       - name: Conferir formatação
         run: |
           rustup component add rustfmt
