@@ -12,12 +12,24 @@ if [ "$deb" = yes ] && ! command -v dpkg-deb >/dev/null; then
     echo "Para gerar o arquivo .deb, instale dpkg-deb." >&2
     exit 1
 fi
+lock_sum=$(sha256sum < Cargo.lock)
+manifest_sum=$(sha256sum < Cargo.toml)
+notices=licenses/third-party/RUST-DEPENDENCIES.txt
+expected=$(printf 'Cargo.lock SHA-256: %s\nCargo.toml SHA-256: %s' "${lock_sum%% *}" "${manifest_sum%% *}")
+if [ "$(head -n 2 "$notices")" != "$expected" ]; then
+    echo "Atualize os avisos de dependências conforme THIRD_PARTY_NOTICES.md." >&2
+    exit 1
+fi
 mkdir -p target
 stage=$(mktemp -d "$PWD/target/pacote-clodagy.XXXXXXXX")
 trap 'rm -r -- "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 export TMPDIR="$stage"
 memory_version=3.7.5
+if [ ! -s "licenses/third-party/ai-memory-$memory_version/RUST-DEPENDENCIES.txt" ]; then
+    echo "Atualize os avisos do ai-memory $memory_version conforme THIRD_PARTY_NOTICES.md." >&2
+    exit 1
+fi
 memory_sha256=e9579b045c90376efa853b06ee4619894d428e2bde7f09e83af898651356d77a
 memory_asset=ai-memory-linux-x86_64.tar.gz
 memory_archive=${CLODAGY_AI_MEMORY_ARCHIVE:-"$stage/$memory_asset"}
@@ -44,11 +56,12 @@ mkdir -p "$stage/$name/docs" "$stage/$name/assets/agentes" dist
 install -m 0755 target/release/clodagy "$stage/$name/clodagy"
 install -Dm0755 "$stage/ai-memory" "$stage/$name/lib/clodagy/ai-memory"
 install -Dm0644 "$stage/LICENSE" "$stage/$name/lib/clodagy/ai-memory.LICENSE"
-install -m 0644 README.md "$stage/$name/"
+install -m 0644 docs/INSTALACAO.md "$stage/$name/README.md"
+install -m 0644 LICENSE.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md "$stage/$name/"
+cp -R licenses "$stage/$name/"
 install -m 0644 assets/clodagy.desktop assets/clodagy.png "$stage/$name/assets/"
 install -m 0644 assets/agentes/README.md "$stage/$name/assets/agentes/"
-install -m 0644 docs/CONVERSA.md docs/medicoes-0.5.0.json docs/medicoes-0.4.0.json docs/TROCA-DE-AGENTE.md docs/terminais-da-tarefa.png docs/medicoes-0.3.0.json docs/VALIDACAO*.md docs/medicoes.json docs/agentes.png docs/agentes-0.19.png docs/preferencias-0.20.png docs/abrir-projeto-0.21.png docs/PERFIS.md docs/medicoes-0.2.0.json "$stage/$name/docs/"
-cp -R docs/memoria docs/chat "$stage/$name/docs/"
+install -m 0644 "docs/VALIDACAO-$version.md" "$stage/$name/docs/"
 if [ "$deb" = yes ]; then
     deb_name=clodagy_${version}_amd64.deb
     ./scripts/package-deb.sh "$stage/$name" "$stage/$deb_name"

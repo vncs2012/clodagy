@@ -1,10 +1,24 @@
 # Clodagy
 
-Área de trabalho nativa em português para executar agentes CLI instalados no Linux. Cada aba representa uma tarefa, com ou sem projeto. A tarefa pode ter uma conversa em português e terminais independentes, na pasta do projeto ou em uma Git worktree própria.
+O Clodagy é um aplicativo de desktop para quem usa agentes de terminal no Linux e precisa organizar o trabalho por projeto. Cada aba é uma tarefa, com ou sem projeto. A interface em português reúne conversas, terminais independentes e revisão de alterações Git. Uma tarefa pode trabalhar na pasta do projeto ou em uma Git worktree própria.
 
-[Tutorial ilustrado em PDF da versão 0.48.0](docs/chat/guia/Guia-Clodagy-0.48.0.pdf) · [Guia interativo](docs/chat/guia/index.html) · [Instalação no Linux](#instalação-no-linux-x86-64) · [Resultados da versão 0.60.5](docs/VALIDACAO-0.60.5.md)
+## Comece aqui
 
-![Conversa e revisão de alterações lado a lado no Clodagy](docs/chat/revisao-lateral.png)
+1. No Linux x86-64, baixe o `.deb` para Ubuntu ou o `.tar.gz` portátil e o `SHA256SUMS` da mesma versão. [Lançamentos no GitHub](https://github.com/vncs2012/clodagy/releases) · [Instalação e verificação](#instalação-no-linux-x86-64)
+2. Instale uma CLI compatível, como Claude Code, Codex CLI, Antigravity CLI ou OpenCode. Conclua o login na própria CLI quando a ferramenta exigir. [Agentes locais](#agentes-locais)
+3. Abra o Clodagy, selecione uma pasta em **Projetos** e clique em **Nova tarefa**. Escolha **Iniciar conversa** para um perfil com chat disponível ou **Abrir terminal** para usar a interface da CLI. [Primeira tarefa](#abrir)
+
+[Guia interativo](docs/chat/guia/index.html) · [Tutorial ilustrado em PDF da versão 0.48.0](docs/chat/guia/Guia-Clodagy-0.48.0.pdf) · [Resultados da versão 0.60.6](docs/VALIDACAO-0.60.6.md) · [Como contribuir](https://github.com/vncs2012/clodagy/blob/main/CONTRIBUTING.md)
+
+## English overview
+
+Clodagy is a Linux desktop workspace for developers who use locally installed coding agent CLIs. It groups conversations, terminals, and Git change review by task. Its interface is in Brazilian Portuguese. For Linux x86-64, download a package, configure your agent CLI, and open a project folder to start a task. [Downloads](https://github.com/vncs2012/clodagy/releases) · [Build from source](#desenvolvimento-e-distribuição) · [Contributing](https://github.com/vncs2012/clodagy/blob/main/CONTRIBUTING.md)
+
+## Licença
+
+O código próprio do Clodagy está disponível sob MIT ou Apache 2.0, à sua escolha. O aviso de licença descreve o alcance e identifica os materiais que seguem termos próprios. [Licença do Clodagy](LICENSE.md) · [Avisos de terceiros](THIRD_PARTY_NOTICES.md)
+
+![Tarefa de exemplo no Clodagy aguardando uma decisão, com CLI simulada](docs/primeira-tarefa-0.60.6.png)
 
 ## Encontrar tarefas e pendências
 
@@ -139,7 +153,7 @@ Continue perguntando no painel ou use **Inserir sugestão no rascunho**. A respo
 
 A barra de título acompanha o tema e inclui os controles de minimizar, maximizar e fechar. Arraste o espaço livre da barra superior para mover a janela ou use um clique duplo para maximizar e restaurar. Para usar a decoração do seu ambiente gráfico, abra o Clodagy com `--barra-do-sistema` antes do caminho opcional do projeto.
 
-No canto superior direito da conversa, **···** abre as ações da tarefa. Ao lado, o ícone de ramificação abre **Subagentes** e mostra a contagem quando há execução ou decisão pendente. No compositor, clique no perfil de execução para ver as CLIs e perfis disponíveis. A marca à direita indica a seleção. [Origem dos ícones de provedores](assets/agentes/README.md)
+No canto superior direito da conversa, **···** abre as ações da tarefa. Ao lado, o ícone de ramificação abre **Subagentes** e mostra a contagem quando há execução ou decisão pendente. No compositor, clique no perfil de execução para ver as CLIs e perfis disponíveis. As iniciais identificam cada CLI e a marca à direita indica a seleção. [Identificação das CLIs](assets/agentes/README.md)
 
 [Menu da tarefa na versão 0.18](docs/chat/menu-0.18.png) · [Seletor de perfis na versão 0.18](docs/chat/perfis-0.18.png)
 
@@ -958,7 +972,7 @@ O teste de gravações compara cliques sem alterações com uma troca de aba e u
 
 ## Instalação no Linux x86-64
 
-Escolha o pacote Debian ou a versão portátil. Os dois incluem o Clodagy, o ai-memory 3.7.5 para a memória das tarefas, este guia e o relatório de validação. A cópia do ai-memory que acompanha o Clodagy é atualizada junto com o pacote. As CLIs e suas credenciais ficam sob seu controle. Na pasta que contém o pacote e o arquivo `SHA256SUMS`, confira a integridade dos arquivos disponíveis.
+Escolha o pacote Debian ou a versão portátil. Os dois incluem o Clodagy, o ai-memory 3.7.5 para a memória das tarefas, um guia de instalação e o relatório de validação. A cópia do ai-memory que acompanha o Clodagy é atualizada junto com o pacote. As CLIs e suas credenciais ficam sob seu controle. Baixe o pacote e o `SHA256SUMS` do mesmo lançamento e confira se o pacote escolhido aparece com `OK` ao rodar o comando na pasta dos downloads. Os comandos abaixo usam a versão 0.60.6. [Lançamentos no GitHub](https://github.com/vncs2012/clodagy/releases)
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS
@@ -969,7 +983,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 O pacote inclui o ícone e a entrada no menu de aplicativos. Para instalar ou atualizar uma instalação feita pelo APT, execute
 
 ```sh
-sudo apt install ./clodagy_0.60.5_amd64.deb
+sudo apt install ./clodagy_0.60.6_amd64.deb
 /usr/bin/clodagy
 ```
 
@@ -978,8 +992,8 @@ Se você já instalou uma cópia manual em `~/.local/bin`, essa cópia ou o atal
 ### Versão portátil
 
 ```sh
-tar -xzf clodagy-0.60.5-linux-x86_64.tar.gz
-./clodagy-0.60.5-linux-x86_64/clodagy
+tar -xzf clodagy-0.60.6-linux-x86_64.tar.gz
+./clodagy-0.60.6-linux-x86_64/clodagy
 ```
 
 Para adicionar a versão portátil ao menu de aplicativos, execute estes comandos dentro da pasta extraída. O menu precisa encontrar `clodagy` no `PATH` da sessão gráfica.
@@ -1025,10 +1039,10 @@ CLODAGY_SYSROOT="$PWD/target/jammy" ./scripts/package-linux.sh --deb
 
 Para compilar novamente, reutilize a pasta no segundo comando. O script de compilação confere o maior símbolo da glibc, rejeita caminhos de carga embutidos e inicia a ajuda do Clodagy com o carregador da versão 2.35.
 
-Para validar seus próprios pacotes, execute o comando abaixo sem sudo. Ele usa `fakeroot`, `dpkg`, `desktop-file-validate` e as informações das bibliotecas já instaladas no computador. A instalação, a reinstalação e a remoção usam uma raiz e um banco dpkg temporários.
+Para validar pacotes com relatório `docs/VALIDACAO-<versão>.md`, execute o comando abaixo sem sudo e ajuste os nomes à versão correspondente. Ele usa `fakeroot`, `dpkg`, `desktop-file-validate` e as informações das bibliotecas já instaladas no computador. A instalação, a reinstalação e a remoção usam uma raiz e um banco dpkg temporários.
 
 ```sh
-python3 scripts/validate_distribution.py dist/clodagy_0.60.5_amd64.deb dist/clodagy-0.60.5-linux-x86_64.tar.gz
+python3 scripts/validate_distribution.py dist/clodagy_0.60.6_amd64.deb dist/clodagy-0.60.6-linux-x86_64.tar.gz
 ```
 
 ## Arquitetura

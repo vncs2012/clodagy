@@ -906,6 +906,7 @@ mod tests {
             c.children.push(child);
         }
         let ctx = egui::Context::default();
+        style::load_fonts(&ctx);
         let raw = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,

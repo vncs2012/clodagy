@@ -1,6 +1,10 @@
 # Ícones dos agentes
 
-O Clodagy usa estes ícones para identificar a CLI ou o perfil selecionado.
+As versões atuais identificam as CLIs compatíveis por nome e por iniciais desenhadas pelo aplicativo. Os nomes identificam ferramentas de seus respectivos titulares.
+
+## Origem dos ícones históricos
+
+As capturas da documentação de versões anteriores podem mostrar estes ícones. A lista registra a proveniência dos arquivos usados na época.
 
 - Claude Code usa o ícone da extensão oficial da Anthropic para VS Code. [Claude Code](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code)
 - Codex CLI usa o ícone da extensão oficial da OpenAI para VS Code. [Codex](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt)
