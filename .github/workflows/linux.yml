@@ -1,0 +1,40 @@
+name: Linux
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Instalar dependências gráficas de teste
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libgl1-mesa-dri libx11-6 libx11-xcb1 \
+            libxcb1 libxcursor1 libxi6 libxkbcommon-x11-0 libxrender1 python3-pil xauth xdotool xvfb
+      - name: Conferir formatação
+        run: |
+          rustup component add rustfmt
+          cargo fmt --all -- --check
+      - name: Testar em modo release
+        env:
+          GIT_CONFIG_NOSYSTEM: '1'
+        run: |
+          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+          test_home=$(mktemp -d "${RUNNER_TEMP}/clodagy-home.XXXXXXXX")
+          HOME="$test_home" XDG_CONFIG_HOME="$test_home/.config" \
+            cargo test --locked --release -- --test-threads=1
+      - name: Validar navegação com CLI simulada
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a -s '-screen 0 1500x950x24' /usr/bin/python3 -B scripts/validate_navigation.py
