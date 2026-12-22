@@ -656,30 +656,16 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
         def transfer_messages():
             from PIL import ImageGrab
 
-            # A altura da área de revisão muda durante a abertura do diálogo.
-            # A margem esquerda contínua permite localizar o início e o rodapé.
-            def bounds(min_height=330):
-                image = ImageGrab.grab(bbox=(280, 0, 281, 740)).convert("RGB")
-                column = [image.getpixel((0, y)) for y in range(740)]
-                start = next((y for y in range(370, 0, -1) if column[y] != column[370]), 0)
-                end = next((y for y in range(370, 740) if column[y] != column[370]), 740)
-                if end - start > min_height and start > 0:
-                    return start, end
-
-            def footer(min_height=330):
-                _, end = wait(lambda: bounds(min_height))
-                click(785, end - 36)
-
+            # Abrir a janela não pode iniciar a CLI de destino.
             x("mousemove", 430, 350)
-            time.sleep(.5)
             before = logs()
-            footer()  # Revisar envio
+            time.sleep(.5)
             assert history()["agent"] == selected and logs() == before
             if screenshot:
                 x("mousemove", 5, 710)
                 time.sleep(.35)
                 ImageGrab.grab(bbox=(0, 0, 1130, 740)).save(screenshot)
-            footer(180)  # Enviar e trocar
+            click_confirmation(bottom=730)  # Compartilhar e continuar
 
         if claude_source:
             click(410, 628)
@@ -777,6 +763,12 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
         assert "Contexto aprovado na transferência" in recovered
         assert "Último retorno\nDecisão recebida" in recovered and "continuar a tarefa depois de reabrir" in recovered
         assert history()["messages"][0]["text"] == "teste local"
+        # Aguarde a resposta e o encerramento normal antes de remover a memória temporária.
+        wait(lambda: history()["messages"][-1]["text"] == "Contexto recebido")
+        key("ctrl+alt+q")
+        time.sleep(.3)
+        click_confirmation(destructive=True)
+        proc.wait(timeout=6)
         print("OK: troca entre CLIs na mesma tarefa e reconexão com o contexto aprovado.")
     finally:
         if proc.poll() is None:

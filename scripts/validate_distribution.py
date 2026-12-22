@@ -96,7 +96,10 @@ def validate(base, deb, archive):
         assert filecmp.cmp(binary, packaged, shallow=False)
         assert check(binary, "--help", env=env).splitlines()[0] == f"Clodagy {version}"
         assert filecmp.cmp(memory, bundle, shallow=False)
-        assert re.fullmatch(r"ai-memory \d+\.\d+\.\d+", check(memory, "--version", env=env))
+        memory_version = check(memory, "--version", env=env).removeprefix("ai-memory ")
+        assert re.fullmatch(r"\d+\.\d+\.\d+", memory_version)
+        notices = docs / "licenses/third-party" / f"ai-memory-{memory_version}" / "RUST-DEPENDENCIES.txt"
+        assert notices.is_file() and f"ai-memory {memory_version} |" in notices.read_text()
         assert filecmp.cmp(docs / "ai-memory.LICENSE", base / "ai-memory.LICENSE", shallow=False)
         versions = re.findall(
             r"GLIBC_(\d+\.\d+(?:\.\d+)?)",

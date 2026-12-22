@@ -19,7 +19,7 @@ test "$(realpath "$root/lib64/ld-linux-x86-64.so.2")" = "$loader" || {
 cargo rustc --locked --release --bin clodagy -- \
     -C "link-arg=--sysroot=$root" -C "link-arg=-B$dev/" \
     -C "link-arg=-L$lib" -C "link-arg=-L$dev"
-binary=target/release/clodagy
+binary="${CARGO_TARGET_DIR:-target}/release/clodagy"
 version=$(LC_ALL=C readelf --version-info "$binary" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
 if ! dpkg --compare-versions "${version#GLIBC_}" le 2.35 || readelf -d "$binary" | grep -Eq 'RPATH|RUNPATH'; then
     echo "Vínculo incompatível com glibc 2.35 ($version)." >&2

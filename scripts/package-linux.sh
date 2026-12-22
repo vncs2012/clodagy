@@ -25,12 +25,12 @@ stage=$(mktemp -d "$PWD/target/pacote-clodagy.XXXXXXXX")
 trap 'rm -r -- "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 export TMPDIR="$stage"
-memory_version=3.7.5
+memory_version=3.7.8
 if [ ! -s "licenses/third-party/ai-memory-$memory_version/RUST-DEPENDENCIES.txt" ]; then
     echo "Atualize os avisos do ai-memory $memory_version conforme THIRD_PARTY_NOTICES.md." >&2
     exit 1
 fi
-memory_sha256=e9579b045c90376efa853b06ee4619894d428e2bde7f09e83af898651356d77a
+memory_sha256=e15a74390bef0dacad5c80715d3d32dcdbd2c63eb864e1adb34dc148b67147c5
 memory_asset=ai-memory-linux-x86_64.tar.gz
 memory_archive=${CLODAGY_AI_MEMORY_ARCHIVE:-"$stage/$memory_asset"}
 if [ -z "${CLODAGY_AI_MEMORY_ARCHIVE:-}" ]; then
@@ -53,7 +53,7 @@ version=${package_id##*\#}
 version=${version##*@}
 name=clodagy-$version-linux-x86_64
 mkdir -p "$stage/$name/docs" "$stage/$name/assets/agentes" dist
-install -m 0755 target/release/clodagy "$stage/$name/clodagy"
+install -m 0755 "${CARGO_TARGET_DIR:-target}/release/clodagy" "$stage/$name/clodagy"
 install -Dm0755 "$stage/ai-memory" "$stage/$name/lib/clodagy/ai-memory"
 install -Dm0644 "$stage/LICENSE" "$stage/$name/lib/clodagy/ai-memory.LICENSE"
 install -m 0644 docs/INSTALACAO.md "$stage/$name/README.md"

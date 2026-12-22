@@ -541,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "clodagy"
-version = "0.60.6"
+version = "0.60.7"
 dependencies = [
  "alacritty_terminal",
  "arboard",

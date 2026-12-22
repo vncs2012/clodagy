@@ -391,6 +391,13 @@ impl History {
         self.transfer_context.is_some()
     }
 
+    /// Absolute index of the first later turn and the text shared with this profile.
+    pub(crate) fn transfer_boundary(&self) -> Option<(usize, &str)> {
+        self.transfer_context
+            .as_ref()
+            .map(|t| (t.subsequent_from, t.approved.as_str()))
+    }
+
     pub fn record_transfer(&mut self, approved: String, note: String, sent_at: Option<i64>) {
         self.push(Message {
             author: "Você".into(),

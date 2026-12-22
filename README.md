@@ -8,7 +8,7 @@ O Clodagy é um aplicativo de desktop para quem usa agentes de terminal no Linux
 2. Instale uma CLI compatível, como Claude Code, Codex CLI, Antigravity CLI ou OpenCode. Conclua o login na própria CLI quando a ferramenta exigir. [Agentes locais](#agentes-locais)
 3. Abra o Clodagy, selecione uma pasta em **Projetos** e clique em **Nova tarefa**. Escolha **Iniciar conversa** para um perfil com chat disponível ou **Abrir terminal** para usar a interface da CLI. [Primeira tarefa](#abrir)
 
-[Guia interativo](docs/chat/guia/index.html) · [Tutorial ilustrado em PDF da versão 0.48.0](docs/chat/guia/Guia-Clodagy-0.48.0.pdf) · [Resultados da versão 0.60.6](docs/VALIDACAO-0.60.6.md) · [Como contribuir](https://github.com/vncs2012/clodagy/blob/main/CONTRIBUTING.md)
+[Guia interativo](docs/chat/guia/index.html) · [Tutorial ilustrado em PDF da versão 0.48.0](docs/chat/guia/Guia-Clodagy-0.48.0.pdf) · [Resultados da versão 0.60.7](docs/VALIDACAO-0.60.7.md) · [Como contribuir](https://github.com/vncs2012/clodagy/blob/main/CONTRIBUTING.md)
 
 ## English overview
 
@@ -695,7 +695,7 @@ xvfb-run -a -s '-screen 0 1500x1000x24' python3 scripts/validate_teams.py --case
 
 No rodapé da mensagem, escolha o **perfil** e clique em **Modelo** ou no nome do modelo atual. O menu abre junto ao controle e marca a escolha atual. Digite um nome ou identificador, use **↑** e **↓** para percorrer a busca e **Enter** para selecionar. **Esc** fecha a lista e devolve o foco ao rascunho. O primeiro envio inicia a sessão. Nas mensagens seguintes, é possível mudar o modelo entre turnos e continuar na mesma sessão da CLI. **Padrão do perfil** devolve a escolha à ferramenta.
 
-Cada aba salva sua escolha ao fechar o aplicativo. Ao trocar de perfil pelo campo de mensagem, o histórico e o rascunho continuam na aba e o novo perfil começa no padrão. Em uma tarefa com histórico, a troca abre um resumo editável da gravação atual no ai-memory, com a última etapa informada pela skill e as pendências encontradas. Se a gravação estiver indisponível, o Clodagy prepara um resumo local. Use **Complementar com mensagens** para acrescentar trechos do histórico. **Enviar e trocar** envia o contexto aprovado e mantém a pasta e a referência da tarefa na revisão.
+Cada aba salva sua escolha ao fechar o aplicativo. Ao trocar de perfil pelo campo de mensagem, o histórico e o rascunho continuam na aba e o novo perfil começa no padrão. Em uma tarefa com histórico, o Clodagy prepara um resumo a partir do ai-memory e do histórico local. Se a leitura falhar, a janela avisa e mantém o resumo local. Confira o destino e clique em **Compartilhar e continuar**. Nenhuma mensagem é enviada ao abrir a janela. Para conferir o texto inteiro, editar o resumo ou incluir trechos adicionais, use **Personalizar** e depois **Revisar envio**.
 
 O catálogo é consultado na CLI instalada, com o perfil e a pasta da conversa. No Codex, o aplicativo lê `model/list` e passa o identificador em `turn/start`. No Claude Code, inclusive `claude-empresa`, lê os modelos da inicialização e aguarda a confirmação de `set_model`. No Antigravity (`agy`), abre uma sessão ACP de consulta, lê `availableModels` e usa `session/set_model` na sessão da conversa. Uma falha de consulta aparece no seletor, com a opção **Consultar novamente**. Em abas de terminal, a escolha do modelo é feita na interface da própria CLI.
 
@@ -859,7 +859,7 @@ O seletor de novas sessões mostra os perfis disponíveis por ferramenta. Por ex
 
 ## Continuar uma tarefa com outro agente
 
-Para usar `claude-empresa` como chatbot, selecione **Claude Code → claude-empresa → Iniciar conversa**. Na primeira mensagem, confirme a pasta em que a CLI vai trabalhar. As respostas, perguntas compatíveis e solicitações de permissão aparecem na própria conversa. Quando o Claude informar que o limite foi atingido e houver um Codex disponível, **Continuar com Codex** abre a revisão de contexto. Você também pode abri-la pelo seletor de perfil ou por **Ctrl+Alt+G**. Confira o destino e escolha o que incluir. Há campos para objetivo, decisões e evidências de testes, um diff opcional dos arquivos rastreados e seleção de mensagens individuais. **Revisar envio** exibe o texto completo. **Enviar e trocar** inicia o destino na mesma tarefa. Anexos, memória e mensagens desmarcadas ficam fora desse envio. A pasta do projeto fica acessível ao agente escolhido conforme suas permissões.
+Para usar `claude-empresa` como chatbot, selecione **Claude Code → claude-empresa → Iniciar conversa**. Na primeira mensagem, confirme a pasta em que a CLI vai trabalhar. As respostas, perguntas compatíveis e solicitações de permissão aparecem na própria conversa. Quando o Claude informar que o limite foi atingido e houver um Codex disponível, **Continuar com Codex** abre **Continuar tarefa em outro perfil**. Você também pode abrir a janela pelo seletor de perfil ou por **Ctrl+Alt+G**. O resumo usa trechos da conversa e pode incluir decisões, restrições, testes, arquivos e pendências mencionados. Confira qual conta está ativa no destino antes de compartilhar. Em **Personalizar**, você pode remover informações do resumo e das decisões, acrescentar orientações, selecionar mensagens e incluir o diff local dos arquivos rastreados. Desmarcar uma mensagem remove apenas o trecho adicional. **Revisar envio** mostra o texto completo. **Compartilhar e continuar** inicia o destino na mesma tarefa, sem reenviar anexos. Em trocas seguintes, o resumo automático usa o texto aprovado e o histórico local posterior à última troca. A pasta do projeto fica acessível ao agente escolhido conforme suas permissões.
 
 No terminal de `claude-empresa`, use **Trocar agente…** e escolha um perfil compatível. Para incluir contexto, clique em **Incluir trecho do terminal anterior**, revise o texto e clique em **Enviar trecho para** o destino. O Clodagy envia o trecho diretamente pelo protocolo local. O botão **Terminais da tarefa** permite voltar ao processo anterior. Para continuar em outro terminal interativo, a opção **Continuar no terminal** mantém o fluxo de colagem revisada.
 
@@ -972,7 +972,7 @@ O teste de gravações compara cliques sem alterações com uma troca de aba e u
 
 ## Instalação no Linux x86-64
 
-Escolha o pacote Debian ou a versão portátil. Os dois incluem o Clodagy, o ai-memory 3.7.5 para a memória das tarefas, um guia de instalação e o relatório de validação. A cópia do ai-memory que acompanha o Clodagy é atualizada junto com o pacote. As CLIs e suas credenciais ficam sob seu controle. Baixe o pacote e o `SHA256SUMS` do mesmo lançamento e confira se o pacote escolhido aparece com `OK` ao rodar o comando na pasta dos downloads. Os comandos abaixo usam a versão 0.60.6. [Lançamentos no GitHub](https://github.com/vncs2012/clodagy/releases)
+Escolha o pacote Debian ou a versão portátil. Os dois incluem o Clodagy, o ai-memory 3.7.8 para a memória das tarefas, um guia de instalação e o relatório de validação. A cópia do ai-memory que acompanha o Clodagy é atualizada junto com o pacote. As CLIs e suas credenciais ficam sob seu controle. Baixe o pacote e o `SHA256SUMS` do mesmo lançamento e confira se o pacote escolhido aparece com `OK` ao rodar o comando na pasta dos downloads. Os comandos abaixo usam a versão 0.60.7. [Lançamentos no GitHub](https://github.com/vncs2012/clodagy/releases)
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS
@@ -983,7 +983,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 O pacote inclui o ícone e a entrada no menu de aplicativos. Para instalar ou atualizar uma instalação feita pelo APT, execute
 
 ```sh
-sudo apt install ./clodagy_0.60.6_amd64.deb
+sudo apt install ./clodagy_0.60.7_amd64.deb
 /usr/bin/clodagy
 ```
 
@@ -992,8 +992,8 @@ Se você já instalou uma cópia manual em `~/.local/bin`, essa cópia ou o atal
 ### Versão portátil
 
 ```sh
-tar -xzf clodagy-0.60.6-linux-x86_64.tar.gz
-./clodagy-0.60.6-linux-x86_64/clodagy
+tar -xzf clodagy-0.60.7-linux-x86_64.tar.gz
+./clodagy-0.60.7-linux-x86_64/clodagy
 ```
 
 Para adicionar a versão portátil ao menu de aplicativos, execute estes comandos dentro da pasta extraída. O menu precisa encontrar `clodagy` no `PATH` da sessão gráfica.
@@ -1042,7 +1042,7 @@ Para compilar novamente, reutilize a pasta no segundo comando. O script de compi
 Para validar pacotes com relatório `docs/VALIDACAO-<versão>.md`, execute o comando abaixo sem sudo e ajuste os nomes à versão correspondente. Ele usa `fakeroot`, `dpkg`, `desktop-file-validate` e as informações das bibliotecas já instaladas no computador. A instalação, a reinstalação e a remoção usam uma raiz e um banco dpkg temporários.
 
 ```sh
-python3 scripts/validate_distribution.py dist/clodagy_0.60.6_amd64.deb dist/clodagy-0.60.6-linux-x86_64.tar.gz
+python3 scripts/validate_distribution.py dist/clodagy_0.60.7_amd64.deb dist/clodagy-0.60.7-linux-x86_64.tar.gz
 ```
 
 ## Arquitetura

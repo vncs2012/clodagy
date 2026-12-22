@@ -6,7 +6,7 @@ O Clodagy organiza conversas, terminais e revisão de mudanças Git por tarefa. 
 sha256sum -c --ignore-missing SHA256SUMS
 ```
 
-No Ubuntu, instale o `.deb` com `sudo apt install ./clodagy_0.60.6_amd64.deb`. Abra **Clodagy** no menu de aplicativos ou execute `/usr/bin/clodagy`. Para usar a versão portátil, extraia `clodagy-0.60.6-linux-x86_64.tar.gz` e execute `./clodagy` da pasta extraída.
+No Ubuntu, instale o `.deb` com `sudo apt install ./clodagy_0.60.7_amd64.deb`. Abra **Clodagy** no menu de aplicativos ou execute `/usr/bin/clodagy`. Para usar a versão portátil, extraia `clodagy-0.60.7-linux-x86_64.tar.gz` e execute `./clodagy` da pasta extraída.
 
 Instale uma CLI compatível como Claude Code, Codex CLI, Antigravity CLI ou OpenCode. Faça o login pela própria CLI quando ela exigir. Abra uma pasta em **Projetos**, clique em **Nova tarefa** e escolha o perfil. Use **Iniciar conversa** se o perfil oferecer chat ou **Abrir terminal** para a interface da CLI.
 

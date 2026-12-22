@@ -19,6 +19,7 @@ pub(super) struct Form {
     include_task: bool,
     include_opening: bool,
     diff: Option<Diff>,
+    advanced: bool,
     review: Option<String>,
 }
 
@@ -26,6 +27,7 @@ enum MemoryRead {
     Loading(mpsc::Receiver<std::io::Result<String>>),
     Ready,
     Local,
+    Failed,
 }
 
 #[derive(serde::Deserialize)]
@@ -34,79 +36,356 @@ struct SavedMessage {
     text: String,
 }
 
-fn summary_from_checkpoint(raw: &str, history: &History) -> Option<String> {
-    let messages: Vec<_> = raw
-        .lines()
+fn saved_messages(raw: &str) -> impl Iterator<Item = SavedMessage> + '_ {
+    raw.lines()
         .filter_map(|line| serde_json::from_str::<SavedMessage>(line).ok())
-        .filter(|msg| {
-            !msg.text.trim().is_empty()
-                && !(msg.author == "Você"
-                    && msg.text.starts_with("Contexto revisado enviado para "))
-        })
-        .collect();
-    (!messages.is_empty()).then(|| {
-        summarize(
-            messages
+        .filter(|msg| summary_message(&msg.author, &msg.text))
+}
+
+fn summary_message(author: &str, text: &str) -> bool {
+    author != "Clodagy"
+        && !text.trim().is_empty()
+        && !(author == "Você"
+            && ["Contexto revisado enviado para ", "Contexto enviado para "]
                 .iter()
-                .find(|msg| msg.author == "Você")
-                .map(|msg| msg.text.as_str()),
-            messages
-                .iter()
-                .rev()
-                .find(|msg| msg.author == "Você")
-                .map(|msg| msg.text.as_str()),
-            messages
-                .iter()
-                .rev()
-                .find(|msg| !matches!(msg.author.as_str(), "Você" | "Clodagy"))
-                .map(|msg| msg.text.as_str()),
-            history,
-        )
-    })
+                .any(|prefix| text.starts_with(prefix)))
+}
+
+fn summary_from_checkpoint(raw: &str, history: &History) -> Option<String> {
+    // Checkpoints have no reliable boundary to distinguish the new profile's turns.
+    if history.transferred() {
+        return None;
+    }
+    let messages: Vec<_> = saved_messages(raw).collect();
+    (!messages.is_empty()).then(|| summarize_history(history, &messages))
 }
 
 fn local_summary(history: &History) -> String {
-    let recent = |author| {
-        history
-            .messages
-            .iter()
-            .rev()
-            .find(|msg| {
-                (msg.author == "Você") == author
-                    && msg.author != "Clodagy"
-                    && !msg.handoff
-                    && !msg.text.trim().is_empty()
-            })
-            .map(|msg| msg.text.as_str())
-    };
-    let opening = history
-        .messages
-        .iter()
-        .find(|msg| msg.author == "Você" && !msg.handoff && !msg.text.trim().is_empty())
-        .map(|msg| msg.text.as_str());
-    summarize(opening, recent(true), recent(false), history)
+    summarize_history(history, &[])
 }
 
-fn summarize(
-    opening: Option<&str>,
-    request: Option<&str>,
-    reply: Option<&str>,
-    history: &History,
-) -> String {
+fn summarize_history(history: &History, checkpoint: &[SavedMessage]) -> String {
+    let boundary = history.transfer_boundary();
+    let start = boundary.map_or(0, |(sequence, _)| {
+        sequence.saturating_sub(history.discarded)
+    });
+    let opening: Vec<_> = if boundary.is_none() && history.discarded > 0 {
+        saved_messages(&history.opening).collect()
+    } else {
+        Vec::new()
+    };
+    let sources = opening
+        .iter()
+        .chain(checkpoint)
+        .map(|msg| (msg.author.as_str(), msg.text.as_str()))
+        .chain(
+            history
+                .messages
+                .iter()
+                .skip(start)
+                .filter(|msg| !msg.handoff)
+                .map(|msg| (msg.author.as_str(), msg.text.as_str())),
+        );
+    let messages: Vec<_> = sources
+        .filter(|(author, text)| summary_message(author, text))
+        .collect();
+    summarize(&messages, history)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fact {
+    Restriction,
+    Tests,
+    Files,
+    Next,
+    Pending,
+}
+
+impl Fact {
+    const ALL: [(Self, &'static str, &[&'static str]); 5] = [
+        (
+            Self::Restriction,
+            "Restrições registradas",
+            &[
+                "restrição",
+                "restrições",
+                "restrições registradas",
+                "restriction",
+                "restrictions",
+                "constraint",
+                "constraints",
+            ],
+        ),
+        (
+            Self::Tests,
+            "Testes relatados",
+            &[
+                "testes",
+                "testes executados",
+                "testes relatados",
+                "evidências de testes",
+                "validação",
+                "tests",
+                "test results",
+                "verification",
+            ],
+        ),
+        (
+            Self::Files,
+            "Arquivos alterados relatados",
+            &[
+                "arquivos alterados",
+                "arquivos modificados",
+                "arquivos alterados relatados",
+                "changed files",
+                "files changed",
+                "modified files",
+            ],
+        ),
+        (
+            Self::Next,
+            "Próximos passos",
+            &[
+                "próximo passo",
+                "próximos passos",
+                "proximo passo",
+                "proximos passos",
+                "next step",
+                "next steps",
+            ],
+        ),
+        (
+            Self::Pending,
+            "Pendências a verificar",
+            &[
+                "pendência",
+                "pendências",
+                "pendencia",
+                "pendencias",
+                "pendências a verificar",
+                "a fazer",
+                "pending",
+                "blocked",
+                "blockers",
+                "bloqueios",
+            ],
+        ),
+    ];
+
+    fn label(label: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find_map(|(kind, _, labels)| labels.contains(&label).then_some(*kind))
+    }
+
+    fn statement(lower: &str, user: bool) -> Option<Self> {
+        if ["rodei ", "executei ", "i ran "]
+            .iter()
+            .any(|cue| lower.starts_with(cue))
+            && ["teste", "test", "pytest", "spec"]
+                .iter()
+                .any(|term| lower.contains(term))
+        {
+            return Some(Self::Tests);
+        }
+        if [
+            "alterei ",
+            "modifiquei ",
+            "editei ",
+            "i changed ",
+            "i modified ",
+        ]
+        .iter()
+        .any(|cue| lower.starts_with(cue))
+            && (lower.contains("arquivo") || lower.contains(" file") || lower.contains('/'))
+        {
+            return Some(Self::Files);
+        }
+        let cues: &[(Self, &[&str])] = &[
+            (
+                Self::Next,
+                &["próximo passo ", "proximo passo ", "next step "],
+            ),
+            (
+                Self::Pending,
+                &[
+                    "falta ",
+                    "faltam ",
+                    "bloqueado ",
+                    "bloqueada ",
+                    "pendente ",
+                    "blocked by ",
+                ],
+            ),
+            (
+                Self::Tests,
+                &[
+                    "testei ",
+                    "testes passaram",
+                    "testes falharam",
+                    "não executei os testes",
+                    "não rodei os testes",
+                    "tests passed",
+                    "tests failed",
+                ],
+            ),
+            (Self::Files, &["atualizei o arquivo "]),
+        ];
+        if user
+            && [
+                "não ", "nao ", "sem ", "don’t ", "don't ", "do not ", "without ",
+            ]
+            .iter()
+            .any(|cue| lower.starts_with(cue))
+        {
+            return Some(Self::Restriction);
+        }
+        cues.iter().find_map(|(kind, prefixes)| {
+            prefixes
+                .iter()
+                .any(|prefix| lower.starts_with(prefix))
+                .then_some(*kind)
+        })
+    }
+}
+
+fn list_text(line: &str) -> Option<&str> {
+    let (marker, text) = line.split_once(' ')?;
+    let numeric = marker.strip_suffix(['.', ')']).is_some_and(|number| {
+        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+    });
+    (numeric || matches!(marker, "-" | "*" | "+")).then_some(text.trim_start())
+}
+
+fn plain_line(line: &str) -> &str {
+    let line = line.trim();
+    list_text(line)
+        .unwrap_or(line.trim_start_matches('#'))
+        .trim()
+        .trim_matches(['*', '_', '`'])
+        .trim()
+}
+
+fn extract_facts(text: &str, user: bool) -> Vec<(Fact, &str)> {
+    use pulldown_cmark::{Event, Parser, Tag};
+    let mut ignored = Parser::new(text)
+        .into_offset_iter()
+        .filter_map(|(event, range)| {
+            matches!(event, Event::Start(Tag::CodeBlock(_) | Tag::BlockQuote(_))).then_some(range)
+        })
+        .peekable();
+    let mut section = None;
+    let mut facts = Vec::new();
+    let mut offset = 0;
+    for raw in text.split_inclusive('\n') {
+        let start = offset;
+        offset += raw.len();
+        while ignored.peek().is_some_and(|range| range.end <= start) {
+            ignored.next();
+        }
+        if ignored.peek().is_some_and(|range| range.start < offset) {
+            continue;
+        }
+
+        let line = raw.trim();
+        let statement = plain_line(line);
+        if statement.is_empty() {
+            continue;
+        }
+        let lower = statement.to_lowercase();
+        let (label, body) = lower.split_once(':').unwrap_or((&lower, ""));
+        if let Some(kind) = Fact::label(plain_line(label)) {
+            section = Some(kind);
+            if !plain_line(body).is_empty() {
+                facts.push((kind, line));
+            }
+        } else if let Some(kind) = section.filter(|_| list_text(line).is_some()) {
+            facts.push((kind, line));
+        } else if let Some(kind) = Fact::statement(&lower, user) {
+            section = None;
+            facts.push((kind, line));
+        } else if line.starts_with('#') || list_text(line).is_none() {
+            section = None;
+        }
+    }
+    facts
+}
+
+fn summary_excerpt(text: &str, limit: usize) -> String {
+    crate::chat::excerpt(text, limit - "\n[…]\n".len())
+}
+
+fn summarize(messages: &[(&str, &str)], history: &History) -> String {
     let mut sections = Vec::new();
-    if let Some(opening) = opening.filter(|text| Some(*text) != request) {
-        sections.push(format!(
-            "Pedido anterior\n{}",
-            crate::chat::excerpt(opening.trim(), 450)
-        ));
+    let mut shown = BTreeSet::new();
+    let mut add = |label: &str, text: &str, limit| {
+        if !text.trim().is_empty() {
+            let excerpt = summary_excerpt(text.trim(), limit);
+            shown.extend(excerpt.lines().map(|line| plain_line(line).to_lowercase()));
+            sections.push(format!("{label}\n{excerpt}"));
+        }
+    };
+    let approved = history.transfer_boundary().map(|(_, approved)| approved);
+    if let Some(approved) = approved {
+        let approved = approved
+            .strip_prefix("Resumo da retomada\n")
+            .unwrap_or(approved);
+        let blocks = approved.split("\n\n").filter_map(|part| {
+            let part = part.strip_prefix("Resumo da retomada\n").unwrap_or(part);
+            part.split_once('\n')
+        });
+        for (title, headings) in [
+            (
+                "Objetivo aprovado",
+                &[
+                    "Objetivo",
+                    "Objetivo registrado",
+                    "Objetivo aprovado",
+                    "Primeiro pedido após a transferência",
+                    "Contexto aprovado",
+                ][..],
+            ),
+            (
+                "Último pedido aprovado",
+                &["Último pedido", "Último pedido aprovado"][..],
+            ),
+        ] {
+            if let Some(text) = headings.iter().find_map(|heading| {
+                blocks
+                    .clone()
+                    .find_map(|(name, text)| (name == *heading).then_some(text))
+            }) {
+                add(title, text, 600);
+            }
+        }
+        let mut decisions_seen = BTreeSet::new();
+        let decisions = blocks
+            .filter(|(title, _)| matches!(*title, "Decisões" | "Decisões aprovadas"))
+            .flat_map(|(_, text)| text.lines())
+            .filter(|line| decisions_seen.insert(plain_line(line).to_lowercase()))
+            .collect::<Vec<_>>()
+            .join("\n");
+        add("Decisões aprovadas", &decisions, 1000);
+        if !approved.contains('\n') {
+            add("Contexto aprovado", approved, 600);
+        }
     }
-    if let Some(request) = request {
-        sections.push(format!(
-            "Último pedido\n{}",
-            crate::chat::excerpt(request.trim(), 600)
-        ));
+    let mut requests = messages.iter().filter(|(author, _)| *author == "Você");
+    if let Some((_, opening)) = requests.next() {
+        let heading = if approved.is_some() {
+            "Primeiro pedido após a transferência"
+        } else {
+            "Objetivo registrado"
+        };
+        add(heading, opening, 600);
+        if let Some((_, latest)) = requests.next_back()
+            && latest.trim() != opening.trim()
+        {
+            add("Último pedido", latest, 600);
+        }
     }
-    if let Some(progress) = &history.skill_progress
+    if !history.transferred()
+        && let Some(progress) = &history.skill_progress
         && let Some((mode, step)) = progress.last
         && let Some(route) = progress.routes.get(mode)
         && let Some(stage) = route.stages.get(step)
@@ -119,47 +398,58 @@ fn summarize(
             Some(Phase::Skipped) => "dispensada",
             None => "estado a confirmar",
         };
-        sections.push(format!(
-            "Última etapa registrada\n{} · {} ({state})",
-            route.title, stage.title
-        ));
+        add(
+            "Última etapa registrada",
+            &format!("{} · {} ({state})", route.title, stage.title),
+            400,
+        );
     }
-    if let Some(reply) = reply {
-        sections.push(format!(
-            "Último retorno\n{}",
-            crate::chat::excerpt(reply.trim(), 1500)
-        ));
-    }
-    let mut pending = Vec::new();
-    let mut pending_section = false;
-    for line in reply.into_iter().flat_map(str::lines).map(str::trim) {
-        let label = line.trim_start_matches(['#', '*', '-', ' ']).to_lowercase();
-        let heading = [
-            "pendência",
-            "pendencia",
-            "próximo passo",
-            "proximo passo",
-            "a fazer",
-            "falta ",
-            "bloqueado",
-        ]
+
+    let facts: Vec<_> = messages
         .iter()
-        .any(|marker| label.starts_with(marker));
-        let bullet = line.starts_with("- ") || line.starts_with("* ");
-        if heading || (pending_section && bullet) {
-            pending.push(crate::chat::excerpt(line, 240));
+        .rev()
+        .map(|(author, text)| extract_facts(text, *author == "Você"))
+        .chain(approved.map(|text| extract_facts(text, false)))
+        .collect();
+    for (kind, title, _) in Fact::ALL {
+        let mut items = Vec::new();
+        for facts in &facts {
+            let mut found = false;
+            for &(_, line) in facts.iter().filter(|(fact, _)| *fact == kind) {
+                found = true;
+                if shown.insert(plain_line(line).to_lowercase()) {
+                    let line = summary_excerpt(list_text(line).unwrap_or(line), 280);
+                    items.push(format!("- {line}"));
+                    if items.len() == 4 {
+                        break;
+                    }
+                }
+            }
+            // Handoffs should use the newest report of open work.
+            if items.len() == 4 || (found && matches!(kind, Fact::Next | Fact::Pending)) {
+                break;
+            }
         }
-        if !line.is_empty() {
-            pending_section = heading || (pending_section && bullet);
-        }
-        if pending.len() == 4 {
-            break;
+        if !items.is_empty() {
+            sections.push(format!("{title}\n{}", items.join("\n")));
         }
     }
-    if pending.is_empty() {
-        pending.push("A confirmar com base no estado atual da tarefa.".into());
+    if let Some((_, reply)) = messages.iter().rev().find(|(author, _)| *author != "Você") {
+        let reply = reply
+            .lines()
+            .filter(|line| {
+                let lower = plain_line(line).to_lowercase();
+                !shown.contains(&lower) && Fact::label(lower.trim_end_matches(':')).is_none()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        if !reply.trim().is_empty() {
+            sections.push(format!(
+                "Último retorno\n{}",
+                summary_excerpt(reply.trim(), 1500)
+            ));
+        }
     }
-    sections.push(format!("Pendências a verificar\n{}", pending.join("\n")));
     sections.join("\n\n")
 }
 
@@ -243,21 +533,18 @@ impl Form {
             .skill_progress
             .as_ref()
             .is_some_and(|p| p.entry.is_some());
-        self.add_recent(history);
-        let opening = self.include_opening.then(|| saved_opening(history));
-        let excerpts = self
-            .messages
-            .iter()
-            .filter_map(|&i| history.messages.get(i.checked_sub(history.discarded)?))
-            .map(|message| crate::chat::excerpt(message.text.trim(), MESSAGE_EXCERPT_BYTES))
-            .chain(opening)
-            .collect::<Vec<_>>();
+        self.include_skill &= !history.transferred();
+        self.summary = local_summary(history);
+        let boundary = history
+            .transfer_boundary()
+            .map_or(0, |(sequence, _)| sequence);
         let mut seen = BTreeSet::new();
         let mut decisions = history
             .decision_excerpts()
             .rev()
             .filter(|decision| {
-                !excerpts.iter().any(|text| text.contains(&decision.text))
+                decision.message >= boundary
+                    && !self.summary.contains(&decision.text)
                     && seen.insert(decision.text.to_lowercase())
             })
             .take(12)
@@ -272,9 +559,6 @@ impl Form {
             .collect::<Vec<_>>();
         decisions.reverse();
         self.decisions = decisions.join("\n");
-        self.messages.clear();
-        self.include_opening = false;
-        self.summary = local_summary(history);
     }
 
     fn add_recent(&mut self, history: &History) {
@@ -317,7 +601,7 @@ impl Form {
             Err(mpsc::TryRecvError::Empty) => {
                 ctx.request_repaint_after(std::time::Duration::from_millis(120))
             }
-            _ => self.memory_read = Some(MemoryRead::Local),
+            _ => self.memory_read = Some(MemoryRead::Failed),
         }
     }
 
@@ -334,7 +618,7 @@ impl Form {
     }
 
     fn local_note(&self, profile: &str) -> String {
-        let mut note = format!("Contexto revisado enviado para {profile}.");
+        let mut note = format!("Contexto enviado para {profile}.");
         let notes = self.notes().join("\n\n");
         if !notes.is_empty() {
             note.push_str("\n\n");
@@ -391,11 +675,10 @@ impl Form {
         Ok(prompt)
     }
 
-    fn fields(&mut self, ui: &mut egui::Ui, history: &History, dir: &Path) {
-        ui.strong("Contexto da continuidade");
-        match &self.memory_read {
+    fn memory_status(&mut self, ui: &mut egui::Ui) {
+        match self.memory_read {
             Some(MemoryRead::Loading(_)) => {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.spinner();
                     ui.weak("Consultando o ai-memory desta tarefa…");
                     if ui.small_button("Usar resumo local").clicked() {
@@ -404,12 +687,19 @@ impl Form {
                 });
             }
             Some(MemoryRead::Ready) => {
-                ui.weak("Resumo editável da gravação mais recente do ai-memory.");
+                ui.weak("Origem do resumo · ai-memory");
+            }
+            Some(MemoryRead::Failed) => {
+                ui.weak("Origem do resumo · histórico da tarefa (erro ao ler o ai-memory)");
             }
             _ => {
-                ui.weak("Resumo local editável. A gravação atual do ai-memory está indisponível.");
+                ui.weak("Origem do resumo · histórico da tarefa");
             }
         }
+    }
+
+    fn fields(&mut self, ui: &mut egui::Ui, history: &History, dir: &Path) {
+        ui.strong("Resumo da retomada");
         ui.add_enabled(
             !matches!(self.memory_read, Some(MemoryRead::Loading(_))),
             egui::TextEdit::multiline(&mut self.summary)
@@ -516,6 +806,36 @@ impl Form {
             }
         }
     }
+
+    fn overview(&self, ui: &mut egui::Ui, panel: &Panel<'_>, history: &History) {
+        if self.include_task {
+            ui.weak(format!("Tarefa · {}", panel.name));
+            ui.weak(format!("Pasta · {}", panel.dir.display()));
+            if let Some(worktree) = panel.worktree {
+                ui.weak(format!("Branch · {}", worktree.branch));
+            }
+            if let Some((_, parent)) = panel.parent {
+                ui.weak(format!("Tarefa principal · {parent}"));
+            }
+        }
+        if self.include_skill
+            && let Some(progress) = &history.skill_progress
+            && progress.handoff().is_some()
+        {
+            ui.weak("Inclui instruções para retomar pela skill.");
+        }
+        if !self.objective.trim().is_empty() {
+            ui.strong("Orientação");
+            ui.label(crate::chat::excerpt(self.objective.trim(), 240));
+        }
+        if !self.summary.trim().is_empty() {
+            ui.strong("Resumo da retomada");
+            ui.label(crate::chat::excerpt(self.summary.trim(), 420));
+        }
+        if !self.decisions.trim().is_empty() {
+            ui.weak("Inclui decisões registradas na tarefa.");
+        }
+    }
 }
 
 fn saved_opening(history: &History) -> String {
@@ -564,19 +884,24 @@ pub(super) fn show(
     if form.task_context.is_none() {
         form.seed(history, task_context(panel));
         form.memory_read = Some(
-            panel
+            match panel
                 .memory
-                .filter(|memory| memory.binary.is_some())
+                .filter(|memory| memory.binary.is_some() && !history.transferred())
                 .zip(history.memory_id())
-                .and_then(|(memory, key)| memory.load(key.to_owned(), history.count()).ok())
-                .map_or(MemoryRead::Local, MemoryRead::Loading),
+            {
+                Some((memory, key)) => match memory.load(key.to_owned(), history.count()) {
+                    Ok(read) => MemoryRead::Loading(read),
+                    Err(_) => MemoryRead::Failed,
+                },
+                None => MemoryRead::Local,
+            },
         );
     }
     form.poll_memory(history, ctx);
     let mut close = false;
     let modal = style::modal(ctx, ("chat-switch", panel.id)).show(ctx, |ui| {
         style::dialog_width(ui, 550.);
-        style::dialog_title(ui, "Transferir contexto", style::Icon::Chat);
+        style::dialog_title(ui, "Continuar tarefa em outro perfil", style::Icon::Chat);
         let agents = catalog
             .agents
             .iter()
@@ -622,21 +947,14 @@ pub(super) fn show(
                     .labelled_by(label.id);
             }
         });
-        let folder = panel.dir.display().to_string();
-        ui.add(
-            egui::Label::new(
-                egui::RichText::new(format!("Acesso à mesma pasta · {folder}"))
-                    .small()
-                    .weak(),
-            )
-            .truncate(),
-        )
-        .on_hover_text(folder);
+        if !reviewing {
+            form.memory_status(ui);
+        }
         ui.separator();
         egui::ScrollArea::vertical()
-            .id_salt(("transfer-fields", panel.id, reviewing))
-            .max_height((ctx.screen_rect().height() - 258.).clamp(110., 460.))
-            .auto_shrink([false, reviewing])
+            .id_salt(("transfer-fields", panel.id, form.advanced, reviewing))
+            .max_height((ctx.screen_rect().height() - 280.).clamp(90., 420.))
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 if let Some(text) = &form.review {
                     ui.strong("Texto que será enviado");
@@ -645,8 +963,10 @@ pub(super) fn show(
                             .wrap()
                             .selectable(true),
                     );
-                } else {
+                } else if form.advanced {
                     form.fields(ui, history, panel.dir);
+                } else {
+                    form.overview(ui, panel, history);
                 }
             });
         let prompt = form
@@ -666,14 +986,19 @@ pub(super) fn show(
             }
         }
         let ready = prompt.is_ok()
-            && agents.iter().any(|a| a.id == form.target)
+            && current.is_some()
             && !conversation.busy
             && !matches!(form.memory_read, Some(MemoryRead::Loading(_)));
+        let sending = reviewing || !form.advanced;
+        if sending && current.is_some() {
+            // A profile ID, provider, or config directory does not identify the signed-in account.
+            ui.label("A conta de destino não pôde ser verificada. Confirme o compartilhamento do contexto com este perfil.");
+        }
         style::dialog_actions(ui, |ui| {
             if style::primary(
                 ui,
-                if reviewing {
-                    "Enviar e trocar"
+                if sending {
+                    "Compartilhar e continuar"
                 } else {
                     "Revisar envio"
                 },
@@ -682,7 +1007,7 @@ pub(super) fn show(
             .clicked()
                 && let Ok(text) = prompt
             {
-                if reviewing {
+                if sending {
                     let name = current.map_or_else(|| form.target.clone(), |a| a.caption());
                     *action = Some(Action::TransferChat(
                         panel.id,
@@ -698,6 +1023,11 @@ pub(super) fn show(
             if reviewing && ui.add(style::secondary("Voltar")).clicked() {
                 form.review = None;
             }
+            if !form.advanced
+                && ui.add(style::secondary("Personalizar")).clicked()
+            {
+                form.advanced = true;
+            }
             if ui.add(style::secondary("Cancelar")).clicked() {
                 close = true;
             }
@@ -712,6 +1042,129 @@ pub(super) fn show(
 mod tests {
     use super::super::InputSource;
     use super::*;
+
+    #[test]
+    fn compact_transfer_waits_for_the_sharing_button_before_sending() {
+        let ctx = egui::Context::default();
+        style::load_fonts(&ctx);
+        style::install(&ctx);
+        let mut history = History {
+            agent: "codex-original".into(),
+            ..Default::default()
+        };
+        history.append("Você".into(), "Verificar importação do cadastro".into());
+        let agent = |id: &str| crate::agents::Agent {
+            family: "codex".into(),
+            profile: Some("Trabalho".into()),
+            config_home: None,
+            id: id.into(),
+            name: "Codex CLI".into(),
+            exe: None,
+            target: None,
+            args: vec![],
+            resume: None,
+            version: None,
+            diagnostic: String::new(),
+            ready: true,
+            structured: true,
+            claude_subagent_text: false,
+            claude_streaming_text: false,
+        };
+        let catalog = Catalog {
+            agents: vec![agent("codex-original"), agent("codex-alternativo")],
+            ..Default::default()
+        };
+        let panel = Panel {
+            id: 1,
+            task_status: crate::ui::task_list::TaskStatus::open(),
+            workers: &[],
+            ledger: &[],
+            parent: None,
+            name: "Importação",
+            dir: Path::new("/tarefas/importacao"),
+            standalone: false,
+            previous_dir: None,
+            worktree: None,
+            project_tasks: &Default::default(),
+            review_dir: None,
+            pull_request_url: None,
+            preview_url: None,
+            focus: false,
+            memory: None,
+        };
+        let frame = |conversation: &mut Conversation, action: &mut Option<Action>, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(900., 700.),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| show(ctx, &panel, &history, conversation, &catalog, action),
+            )
+        };
+        let mut conversation = Conversation::default();
+        conversation.open_transfer(None);
+        let mut action = None;
+        let _ = frame(&mut conversation, &mut action, vec![]);
+        let output = frame(&mut conversation, &mut action, vec![]);
+        assert!(action.is_none());
+        let form = conversation.transfer.as_ref().unwrap();
+        assert_eq!(form.target, "codex-alternativo");
+        assert!(!form.advanced);
+        assert!(form.review.is_none());
+        let labels: Vec<_> = output
+            .shapes
+            .iter()
+            .filter_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) => Some(text),
+                _ => None,
+            })
+            .collect();
+        assert!(labels.iter().any(|text| {
+            text.galley
+                .text()
+                .contains("A conta de destino não pôde ser verificada")
+        }));
+        let pos = labels
+            .iter()
+            .find(|text| text.galley.text() == "Compartilhar e continuar")
+            .map(|text| text.pos + text.galley.size() / 2.)
+            .expect("the compact flow offers explicit consent on the initial screen");
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        let _ = frame(
+            &mut conversation,
+            &mut action,
+            vec![egui::Event::PointerMoved(pos), button(true), button(false)],
+        );
+        assert!(matches!(
+            action,
+            Some(Action::TransferChat(1, target, text, _))
+                if target == "codex-alternativo" && text.contains("Verificar importação do cadastro")
+        ));
+        assert!(conversation.transfer.is_none());
+    }
+
+    #[test]
+    fn failed_memory_read_preserves_the_local_summary() {
+        let (tx, rx) = mpsc::channel();
+        tx.send(Err(std::io::Error::other("indisponível"))).unwrap();
+        let mut form = Form {
+            memory_read: Some(MemoryRead::Loading(rx)),
+            summary: "Último pedido local".into(),
+            ..Default::default()
+        };
+        form.poll_memory(&History::default(), &egui::Context::default());
+        assert!(matches!(form.memory_read, Some(MemoryRead::Failed)));
+        assert_eq!(form.summary, "Último pedido local");
+    }
 
     #[test]
     fn transfer_sends_only_explicit_choices_and_disables_all_automatic_recovery() {
@@ -781,7 +1234,6 @@ mod tests {
         for i in 0..8 {
             history.append("Origem".into(), format!("Decisão intermediária {i}"));
         }
-        history.record_transfer("Cópia já enviada".into(), "Contexto enviado.".into(), None);
         history.append("Destino".into(), "Próximo passo confirmado".into());
         let mut form = Form::default();
         form.seed(&history, "Tarefa: cadastro".into());
@@ -840,9 +1292,7 @@ mod tests {
         let summary = summary_from_checkpoint(raw, &history).unwrap();
         assert!(summary.contains("Validar cadastro"));
         assert!(summary.contains("Validação independente (bloqueada)"));
-        assert!(
-            summary.contains("Pendências a verificar\nPróximo passo: conferir o ambiente de QA.")
-        );
+        assert!(summary.contains("Próximos passos\n- Próximo passo: conferir o ambiente de QA."));
         assert!(!summary.contains("arquivo privado"));
         assert!(!summary.contains("Contexto revisado enviado"));
         let form = Form {
@@ -900,6 +1350,100 @@ mod tests {
         let reviewed = form.prompt(&history).unwrap();
         assert!(!reviewed.contains("LEGADO-17") && !reviewed.contains("NOVO-43"));
         assert!(reviewed.contains("RECENTE-8"));
+    }
+
+    #[test]
+    fn summary_keeps_observed_work_from_intermediate_messages() {
+        let mut history = History::default();
+        history.append("Você".into(), "Corrija o cadastro.".into());
+        history.append("Você".into(), "Não altere a API pública.".into());
+        history.append(
+            "Codex".into(),
+            concat!(
+                "Decisão: preservar o formato de cadastro.\n",
+                "## Testes executados\n\n",
+                "- cargo test --lib falhou no cadastro.\n",
+                "## Arquivos alterados\n",
+                "- src/cadastro.rs\n",
+                "Pendência: conferir o ambiente antigo.\n",
+                "```text\nTeste: exemplo do manual.\n```\n"
+            )
+            .into(),
+        );
+        history.append(
+            "Codex".into(),
+            "Testes: cargo test --lib passou.\nPróximo passo: validar o cadastro.".into(),
+        );
+        history.append("Codex".into(), "Pendência: aguardar liberação.".into());
+        history.append("Você".into(), "Continue.".into());
+        let mut form = Form::default();
+        form.seed(&history, "Tarefa: cadastro".into());
+        let prompt = form.prompt(&history).unwrap();
+        for text in [
+            "Corrija o cadastro.",
+            "Continue.",
+            "Não altere a API pública.",
+            "preservar o formato de cadastro",
+            "cargo test --lib falhou",
+            "cargo test --lib passou",
+            "src/cadastro.rs",
+            "validar o cadastro",
+            "aguardar liberação",
+        ] {
+            assert_eq!(prompt.matches(text).count(), 1, "{prompt}");
+        }
+        assert!(!prompt.contains("ambiente antigo"));
+        assert!(!prompt.contains("exemplo do manual"));
+    }
+
+    #[test]
+    fn restricted_summary_uses_approved_context_and_subsequent_turns() {
+        let mut history = History::default();
+        history.append("Você".into(), "Objetivo privado.".into());
+        history.append("Codex".into(), "Decisão: restrição privada.".into());
+        history.record_transfer(
+            concat!(
+                "Tarefa: cadastro\n\nResumo da retomada\n",
+                "Objetivo registrado\nObjetivo aprovado de cadastro.\n\n",
+                "Testes relatados\n- cargo test passou antes da transferência.\n\n",
+                "Decisões\n- Preservar a API."
+            )
+            .into(),
+            "Contexto enviado para novo perfil.\n\nNota excluída.".into(),
+            None,
+        );
+        history.append("Você".into(), "Conferir o cadastro aprovado.".into());
+        history.append("Codex".into(), "Falta repetir os testes.".into());
+        let mut form = Form::default();
+        form.seed(&history, "Tarefa: cadastro".into());
+        let summary = form.prompt(&history).unwrap();
+        for text in [
+            "Objetivo aprovado de cadastro.",
+            "Preservar a API.",
+            "Conferir o cadastro aprovado.",
+            "cargo test passou antes da transferência",
+            "Falta repetir os testes.",
+        ] {
+            assert_eq!(summary.matches(text).count(), 1, "{summary}");
+        }
+        for text in ["Objetivo privado", "restrição privada", "Nota excluída"] {
+            assert!(!summary.contains(text));
+        }
+        assert_eq!(summary.matches("Resumo da retomada").count(), 1);
+        assert!(summary_from_checkpoint(&history.context(), &history).is_none());
+    }
+
+    #[test]
+    fn summary_bounds_unicode_excerpts_and_deduplicates_history_and_checkpoint() {
+        let mut history = History::default();
+        history.append("Você".into(), "Atualizar cadastro".into());
+        history.append("Codex".into(), "Testes: cargo test passou.".into());
+        history.append("Codex".into(), "Testes: cargo test passou.".into());
+        history.append("Codex".into(), format!("Pendência: {}.", "💡".repeat(5000)));
+        let summary = summary_from_checkpoint(&history.context(), &history).unwrap();
+        assert!(summary.len() < 2000, "{}", summary.len());
+        assert_eq!(summary.matches("cargo test passou").count(), 1);
+        assert!(summary.contains("Atualizar cadastro"));
     }
 
     #[test]
