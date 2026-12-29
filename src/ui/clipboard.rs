@@ -13,10 +13,14 @@ use std::{
         fd::{AsFd, AsRawFd, FromRawFd},
         unix::net::UnixStream,
     },
+    path::PathBuf,
+    process::{Command, Stdio},
     sync::{
-        Mutex,
+        Arc, Mutex, TryLockError,
         atomic::{AtomicBool, Ordering},
+        mpsc::{self, RecvTimeoutError},
     },
+    thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 use wayland_client::{
@@ -32,6 +36,42 @@ use wayland_client::{
         wl_surface::WlSurface,
     },
 };
+
+#[derive(Clone, Default)]
+pub(super) struct ClipboardShortcut {
+    v_pressed: bool,
+    pasted_text: bool,
+}
+
+impl ClipboardShortcut {
+    pub(super) fn fallback_requested(&mut self, events: &[egui::Event]) -> bool {
+        let mut requested = false;
+        for event in events {
+            match event {
+                egui::Event::Paste(_) => self.pasted_text = true,
+                egui::Event::Key {
+                    key: egui::Key::V,
+                    pressed: true,
+                    ..
+                } => self.v_pressed = true,
+                egui::Event::Key {
+                    key: egui::Key::V,
+                    pressed: false,
+                    modifiers,
+                    ..
+                } => {
+                    let ordinary_v = std::mem::take(&mut self.v_pressed);
+                    let text = std::mem::take(&mut self.pasted_text);
+                    // The native integration consumes the press on Ctrl+V. Its release can arrive
+                    // after Ctrl has been released. Rich links and images may emit no text event.
+                    requested |= !ordinary_v && !text && !modifiers.alt;
+                }
+                _ => {}
+            }
+        }
+        requested
+    }
+}
 
 pub(super) enum Clipboard {
     X11,
@@ -49,12 +89,40 @@ pub(super) enum Pasted {
     Png(Vec<u8>),
 }
 
+const FILE_TYPES: [(&str, ()); 2] = [
+    (file_drop::URI_LIST, ()),
+    ("x-special/gnome-copied-files", ()),
+];
+
+pub(super) enum FilePaste {
+    X11,
+    Wayland(File),
+}
+
+impl FilePaste {
+    pub(super) fn read(self) -> io::Result<Vec<PathBuf>> {
+        let decode = |bytes: &[u8]| {
+            let paths = file_drop::local_paths(std::str::from_utf8(bytes).ok()?.trim_matches('\0'));
+            (!paths.is_empty()).then_some(paths)
+        };
+        let paths = match self {
+            Self::X11 => links::read_x11_selection(&FILE_TYPES, |(), bytes| decode(bytes))?,
+            Self::Wayland(reader) => decode(&read_clipboard_pipe(
+                reader,
+                links::MAX_TEXT_BYTES,
+                Duration::from_secs(1),
+            )?),
+        };
+        Ok(paths.unwrap_or_default())
+    }
+}
+
 impl Clipboard {
-    pub fn new(window: &(impl HasDisplayHandle + HasWindowHandle)) -> Self {
+    pub fn new(window: &(impl HasDisplayHandle + HasWindowHandle), ctx: &egui::Context) -> Self {
         if let (Ok(display), Ok(handle)) = (window.display_handle(), window.window_handle())
             && let (RawDisplayHandle::Wayland(display), RawWindowHandle::Wayland(window)) =
                 (display.as_raw(), handle.as_raw())
-            && let Some(wayland) = Wayland::new(display, window)
+            && let Some(wayland) = Wayland::new(display, window, ctx)
         {
             return Self::Wayland(Box::new(wayland));
         }
@@ -65,6 +133,13 @@ impl Clipboard {
         match self {
             Self::X11 => Ok(Some(PasteRead::X11 { allow_image })),
             Self::Wayland(wayland) => wayland.paste(allow_image),
+        }
+    }
+
+    pub fn request_files(&mut self) -> io::Result<Option<FilePaste>> {
+        match self {
+            Self::X11 => Ok(Some(FilePaste::X11)),
+            Self::Wayland(wayland) => wayland.paste_files(),
         }
     }
 
@@ -118,8 +193,13 @@ impl PasteRead {
                 return Ok(format.read(&bytes).map(Pasted::Text));
             }
             Self::Png(stream) => {
-                let bytes =
+                let mut bytes =
                     read_clipboard_pipe(stream, MAX_BYTES as usize, Duration::from_secs(4))?;
+                if bytes.is_empty() {
+                    // Some compositors invalidate the guest data offer when the
+                    // window's toolkit also has a data device on the same seat.
+                    bytes = read_wayland_png_with_helper()?;
+                }
                 let (width, height) =
                     image::ImageReader::with_format(Cursor::new(&bytes), image::ImageFormat::Png)
                         .into_dimensions()
@@ -132,7 +212,43 @@ impl PasteRead {
     }
 }
 
-fn read_clipboard_pipe(mut reader: File, limit: usize, timeout: Duration) -> io::Result<Vec<u8>> {
+fn read_wayland_png_with_helper() -> io::Result<Vec<u8>> {
+    let mut child = Command::new("wl-paste")
+        .args(["--no-newline", "--type", "image/png"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                io::Error::other(
+                    "O compositor requer wl-paste (pacote wl-clipboard) para colar o print.",
+                )
+            } else {
+                error
+            }
+        })?;
+    let reader = child.stdout.take().expect("stdout configurado como pipe");
+    let result = read_clipboard_pipe(reader, MAX_BYTES as usize, Duration::from_secs(4));
+    // Also reap the helper if the compositor stalls or exceeds the size limit.
+    if !matches!(child.try_wait(), Ok(Some(_))) {
+        let _ = child.kill();
+        child.wait()?;
+    }
+    let bytes = result?;
+    if bytes.is_empty() {
+        return Err(io::Error::other(
+            "A área de transferência do Wayland não entregou o print.",
+        ));
+    }
+    Ok(bytes)
+}
+
+fn read_clipboard_pipe(
+    mut reader: impl Read + AsRawFd,
+    limit: usize,
+    timeout: Duration,
+) -> io::Result<Vec<u8>> {
     let deadline = Instant::now() + timeout;
     let mut bytes = Vec::new();
     let mut chunk = [0; 8192];
@@ -172,16 +288,19 @@ pub(super) struct Wayland {
     offers: Offers,
     devices: Vec<WlDataDevice>,
     seats: Vec<WlSeat>,
+    dispatch_gate: Arc<Mutex<()>>,
+    inner_queue_pump: Option<InnerQueuePump>,
 }
 
 impl Wayland {
     fn new(
         display: raw_window_handle::WaylandDisplayHandle,
         window: raw_window_handle::WaylandWindowHandle,
+        ctx: &egui::Context,
     ) -> Option<Self> {
         // Keep a guest queue on eframe's display for clipboard selections and drops.
         let backend = unsafe { Backend::from_foreign_display(display.display.as_ptr().cast()) };
-        let connection = Connection::from_backend(backend);
+        let connection = Connection::from_backend(backend.clone());
         let surface =
             unsafe { ObjectId::from_ptr(WlSurface::interface(), window.surface.as_ptr().cast()) }
                 .ok()?;
@@ -204,6 +323,9 @@ impl Wayland {
             .collect();
         globals.destroy();
         connection.flush().ok()?;
+        let dispatch_gate = Arc::new(Mutex::new(()));
+        let inner_queue_pump =
+            InnerQueuePump::start(backend, Arc::clone(&dispatch_gate), ctx.clone()).ok();
         Some(Self {
             connection,
             queue,
@@ -211,18 +333,50 @@ impl Wayland {
                 surface,
                 selections: Vec::new(),
                 drags: HashMap::new(),
+                transfers: Vec::new(),
                 dropped: None,
             },
             devices,
             seats,
+            dispatch_gate,
+            inner_queue_pump,
         })
     }
 
-    fn paste(&mut self, allow_image: bool) -> io::Result<Option<PasteRead>> {
+    fn selection(&mut self) -> io::Result<Option<WlDataOffer>> {
+        let _dispatch = self
+            .dispatch_gate
+            .lock()
+            .map_err(|_| io::Error::other("A fila Wayland foi interrompida."))?;
         self.queue
             .roundtrip(&mut self.offers)
             .map_err(io::Error::other)?;
-        let Some((_, offer)) = self.offers.selections.last() else {
+        Ok(self
+            .offers
+            .selections
+            .last()
+            .map(|(_, offer)| offer.clone()))
+    }
+
+    fn paste_files(&mut self) -> io::Result<Option<FilePaste>> {
+        let Some(offer) = self.selection()? else {
+            return Ok(None);
+        };
+        let Some(data) = offer.data::<OfferData>() else {
+            return Ok(None);
+        };
+        let types = data.mime_types.lock().unwrap();
+        let mime = FILE_TYPES.iter().find_map(|(mime, ())| {
+            types
+                .iter()
+                .find(|offered| offered.eq_ignore_ascii_case(mime))
+        });
+        mime.map(|mime| self.receive(&offer, mime).map(FilePaste::Wayland))
+            .transpose()
+    }
+
+    fn paste(&mut self, allow_image: bool) -> io::Result<Option<PasteRead>> {
+        let Some(offer) = self.selection()? else {
             return Ok(None);
         };
         let Some(data) = offer.data::<OfferData>() else {
@@ -245,22 +399,43 @@ impl Wayland {
         } else {
             return Ok(None);
         };
-        // Clipboard managers may stream a cached offer using pipe-specific operations.
-        let mut pipe = [0; 2];
-        let (reader, writer) = unsafe {
-            crate::process::checked(libc::pipe2(pipe.as_mut_ptr(), libc::O_CLOEXEC))?;
-            (File::from_raw_fd(pipe[0]), File::from_raw_fd(pipe[1]))
-        };
-        offer.receive(mime.clone(), writer.as_fd());
-        self.connection.flush().map_err(io::Error::other)?;
+        let reader = self.receive(&offer, mime)?;
         Ok(Some(match format {
             Some(format) => PasteRead::Text(format, reader),
             None => PasteRead::Png(reader),
         }))
     }
 
+    fn receive(&self, offer: &WlDataOffer, mime: &str) -> io::Result<File> {
+        // Clipboard managers may stream a cached offer using pipe-specific operations.
+        let mut pipe = [0; 2];
+        let (reader, writer) = unsafe {
+            crate::process::checked(libc::pipe2(pipe.as_mut_ptr(), libc::O_CLOEXEC))?;
+            (File::from_raw_fd(pipe[0]), File::from_raw_fd(pipe[1]))
+        };
+        offer.receive(mime.to_owned(), writer.as_fd());
+        self.connection.flush().map_err(io::Error::other)?;
+        Ok(reader)
+    }
+
     fn file_drop(&mut self, ctx: &egui::Context) -> file_drop::Frame {
-        let _ = self.queue.dispatch_pending(&mut self.offers);
+        if let Ok(_dispatch) = self.dispatch_gate.try_lock() {
+            let _ = self.queue.dispatch_pending(&mut self.offers);
+        }
+        // GTK may discard the data source on dnd_finished. Keep the offer on
+        // the UI thread until the reader has consumed the list or cancelled.
+        self.offers.transfers.retain(|(offer, received)| {
+            match received.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => return true,
+                Ok(()) if offer.version() >= 3 => offer.finish(),
+                _ => {}
+            }
+            offer.destroy();
+            false
+        });
+        if !self.offers.transfers.is_empty() {
+            ctx.request_repaint_after(Duration::from_millis(80));
+        }
         let _ = self.connection.flush();
         let zoom = ctx.zoom_factor();
         let to_egui = |pos: egui::Pos2| egui::pos2(pos.x / zoom, pos.y / zoom);
@@ -276,13 +451,66 @@ impl Wayland {
                 .dropped
                 .take()
                 .map(|(pos, files)| (to_egui(pos), files)),
-            wayland: true,
+            poll_fallback: self.inner_queue_pump.is_none(),
+        }
+    }
+}
+
+// Winit owns the display and reads its socket. Only drain events already
+// queued for this guest connection, never read from the display here.
+const INNER_QUEUE_POLL: Duration = Duration::from_millis(50);
+
+struct InnerQueuePump {
+    stop: mpsc::Sender<()>,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl InnerQueuePump {
+    fn start(
+        backend: Backend,
+        dispatch_gate: Arc<Mutex<()>>,
+        ctx: egui::Context,
+    ) -> io::Result<Self> {
+        let (stop, rx) = mpsc::channel();
+        let worker = thread::Builder::new()
+            .name("clodagy-wayland-queue".into())
+            .spawn(move || {
+                while let Err(RecvTimeoutError::Timeout) = rx.recv_timeout(INNER_QUEUE_POLL) {
+                    // A clipboard roundtrip must consume its own sync callback.
+                    let dispatch = match dispatch_gate.try_lock() {
+                        Ok(dispatch) => dispatch,
+                        Err(TryLockError::WouldBlock) => continue,
+                        Err(TryLockError::Poisoned(_)) => break,
+                    };
+                    let received = backend.dispatch_inner_queue().unwrap_or_default();
+                    drop(dispatch);
+                    if received > 0 {
+                        ctx.request_repaint();
+                    }
+                }
+            })?;
+        Ok(Self {
+            stop,
+            worker: Some(worker),
+        })
+    }
+}
+
+impl Drop for InnerQueuePump {
+    fn drop(&mut self) {
+        let _ = self.stop.send(());
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
         }
     }
 }
 
 impl Drop for Wayland {
     fn drop(&mut self) {
+        drop(self.inner_queue_pump.take());
+        for (offer, _) in self.offers.transfers.drain(..) {
+            offer.destroy();
+        }
         for (_, drag) in self.offers.drags.drain() {
             drag.offer.destroy();
         }
@@ -307,6 +535,7 @@ struct Offers {
     surface: ObjectId,
     selections: Vec<(ObjectId, WlDataOffer)>,
     drags: HashMap<ObjectId, Drag>,
+    transfers: Vec<(WlDataOffer, mpsc::Receiver<()>)>,
     dropped: Option<(egui::Pos2, file_drop::Files)>,
 }
 
@@ -316,7 +545,7 @@ struct Drag {
 }
 
 impl Drag {
-    fn receive(&self) -> io::Result<Option<file_drop::Files>> {
+    fn receive(&self) -> io::Result<Option<UnixStream>> {
         let current = self.offer.version() >= 3;
         if current
             && !self
@@ -329,10 +558,7 @@ impl Drag {
         let (reader, writer) = UnixStream::pair()?;
         self.offer
             .receive(file_drop::URI_LIST.into(), writer.as_fd());
-        if current {
-            self.offer.finish();
-        }
-        Ok(Some(file_drop::Files::UriList(reader)))
+        Ok(Some(reader))
     }
 }
 
@@ -424,10 +650,13 @@ impl Dispatch<WlDataDevice, ()> for Offers {
             }
             wl_data_device::Event::Drop => {
                 if let Some(drag) = state.drags.remove(&device.id()) {
-                    if let Ok(Some(files)) = drag.receive() {
-                        state.dropped = Some((drag.pos, files));
+                    if let Ok(Some(reader)) = drag.receive() {
+                        let (tx, rx) = mpsc::channel();
+                        state.transfers.push((drag.offer, rx));
+                        state.dropped = Some((drag.pos, file_drop::Files::UriList(reader, tx)));
+                    } else {
+                        drag.offer.destroy();
                     }
-                    drag.offer.destroy();
                 }
             }
             _ => {}

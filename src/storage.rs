@@ -96,7 +96,11 @@ impl Store {
         root: PathBuf,
         on_save_error: impl Fn() + Send + 'static,
     ) -> io::Result<(Workspace, Store, Option<String>)> {
-        fs::create_dir_all(&root)?;
+        // Protect new profiles without changing the mode of existing directories.
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&root)?;
         let lock = OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -348,10 +352,36 @@ fn check_backup(backup: &Path, directory: &File) -> io::Result<bool> {
     Ok(false)
 }
 
+// Old profiles can contain world-readable files. Never propagate those modes
+// to new backups or archives, or chmod a shared inode in place.
+fn private_snapshot(path: &Path, destination: &Path) -> io::Result<()> {
+    let mut source = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)?;
+    let metadata = source.metadata()?;
+    if !metadata.is_file() {
+        return Err(io::Error::other("O estado não é um arquivo regular."));
+    }
+    if metadata.mode() & 0o077 == 0 && metadata.uid() == unsafe { libc::geteuid() } {
+        return fs::hard_link(path, destination);
+    }
+    let mut copy = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(destination)?;
+    if let Err(error) = io::copy(&mut source, &mut copy).and_then(|_| copy.sync_all()) {
+        let _ = fs::remove_file(destination);
+        return Err(error);
+    }
+    Ok(())
+}
+
 fn archive_file(path: &Path, label: &str) -> io::Result<PathBuf> {
     for suffix in 1.. {
         let archive = path.with_extension(format!("{label}.{suffix}.json"));
-        match fs::hard_link(path, &archive) {
+        match private_snapshot(path, &archive) {
             Ok(()) => return Ok(archive),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error),
@@ -437,7 +467,7 @@ fn save(path: &Path, backup: &Path, s: &Workspace, saved: &mut SaveState) -> io:
     } else {
         let previous = Scratch::new(backup.with_extension("bak.tmp"))?;
         if has_primary {
-            fs::hard_link(path, &previous.0)?;
+            private_snapshot(path, &previous.0)?;
         } else {
             // Keep an independent copy when there is no valid prior snapshot.
             let mut snapshot = previous.create()?;
@@ -494,6 +524,48 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn new_profiles_are_private_and_existing_parent_permissions_are_preserved() {
+        let profile = Profile::new();
+        let before = profile.0.metadata().unwrap().mode();
+        let root = profile.path("new/clodagy");
+        let (_, _store, _) = Store::load_at(root.clone(), || ()).unwrap();
+        for path in [
+            profile.path("new"),
+            root.clone(),
+            root.join("workspace.lock"),
+        ] {
+            assert_eq!(path.metadata().unwrap().mode() & 0o077, 0);
+        }
+        assert_eq!(profile.0.metadata().unwrap().mode(), before);
+    }
+
+    #[test]
+    fn legacy_snapshots_are_private_without_changing_the_source() {
+        let profile = Profile::new();
+        let main = profile.path(WORKSPACE_FILE);
+        let backup = profile.path(BACKUP_FILE);
+        let original = profile.path("original");
+        let (state, store, _) = profile.open().unwrap();
+        store.submit(&state);
+        drop(store);
+        fs::set_permissions(&main, fs::Permissions::from_mode(0o644)).unwrap();
+        fs::hard_link(&main, &original).unwrap();
+        let (state, store, _) = profile.open().unwrap();
+        store.submit(&state);
+        drop(store);
+        assert_eq!(backup.metadata().unwrap().mode() & 0o777, 0o600);
+        assert_eq!(fs::read(&backup).unwrap(), fs::read(&original).unwrap());
+        assert_eq!(original.metadata().unwrap().mode() & 0o777, 0o644);
+        fs::write(&main, b"invalid").unwrap();
+        fs::set_permissions(&main, fs::Permissions::from_mode(0o644)).unwrap();
+        let (_, _store, notice) = profile.open().unwrap();
+        assert!(notice.is_some());
+        let archive = main.with_extension("corrompido.1.json");
+        assert_eq!(archive.metadata().unwrap().mode() & 0o777, 0o600);
+        assert_eq!(fs::read(archive).unwrap(), b"invalid");
     }
 
     #[test]

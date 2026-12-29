@@ -159,11 +159,13 @@ class Mobile(TeamChat):
                        env={**os.environ, "CLODAGY_TEST_URL": self.origin + "/#" + self.access_key,
                             "CLODAGY_TEST_OUT": str(self.options.out or "")})
         turns = self.turns()
-        assert len(turns) == 2, "Rodada iniciada sem autorização"
-        for turn in turns:
+        assert len(turns) == 3, "Rodada iniciada sem autorização"
+        for index, turn in enumerate(turns):
             text = "\n".join(i["text"] for i in turn["params"]["input"] if i["type"] == "text")
             assert text.startswith(PLANNING_PREFIX) and "Rascunho do computador" not in text
-            assert self.home in Path(turn["cwd"]).parents and Path(turn["cwd"]) != self.home / "Oficina"
+            cwd = Path(turn["cwd"])
+            assert self.home in cwd.parents
+            assert (cwd == self.home / "Oficina") == (index == 2), "Projeto incorreto para a sala"
 
 
 def main():

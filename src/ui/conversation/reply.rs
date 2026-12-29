@@ -14,7 +14,7 @@ pub(in crate::ui) struct Draft {
 #[derive(Default)]
 pub(in crate::ui) struct Input {
     pub(super) attachments: files::Draft,
-    shortcut: composer::ClipboardShortcut,
+    shortcut: ClipboardShortcut,
 }
 
 fn field(task: u64) -> egui::Id {
@@ -209,7 +209,7 @@ impl Input {
             *paste |= ui.input(|input| self.shortcut.fallback_requested(&input.events))
                 && !self.attachments.importing();
         } else {
-            self.shortcut = composer::ClipboardShortcut::default();
+            self.shortcut = ClipboardShortcut::default();
         }
         edit.context_menu(|ui| {
             let selection = selected_text(&output.state, text);

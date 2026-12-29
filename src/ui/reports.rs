@@ -129,19 +129,15 @@ impl<'a> Report<'a> {
             for (&id, task) in &project.sessions {
                 let (profile, messages, metered) = if let Some(history) = &task.chat {
                     report.coverage.deleted_messages += history.discarded;
-                    report.coverage.undated_messages += history
-                        .messages
-                        .iter()
-                        .filter(|message| message_time(message.sent_at).is_none())
-                        .count();
+                    let mut messages = 0;
+                    for message in &history.messages {
+                        let time = message_time(message.sent_at);
+                        report.coverage.undated_messages += usize::from(time.is_none());
+                        messages += usize::from(period.contains(now_ms, time));
+                    }
                     if !has_measurements(&history.meter) {
                         report.coverage.without_usage += 1;
                     }
-                    let messages = history
-                        .messages
-                        .iter()
-                        .filter(|message| period.contains(now_ms, message_time(message.sent_at)))
-                        .count();
                     let metered =
                         report.measure(index, &history.caption, &history.meter, period, now_ms);
                     (history.caption.as_str(), messages, metered)

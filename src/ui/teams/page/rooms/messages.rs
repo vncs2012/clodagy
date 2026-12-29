@@ -32,11 +32,14 @@ struct RoomPanel {
 impl App {
     pub(super) fn messages_page(&mut self, ui: &mut Ui, e: &mut Editor, id: u64) {
         let panel = e.messages.rooms.entry(id).or_default();
+        let mut create = false;
         let unread = self
             .room_data(self.state.current, id)
             .map_or(0, |room| room.mailbox.unread());
         ui.push_id(("room-messages", id), |ui| {
             ui.horizontal_wrapped(|ui| {
+                style::section_title(ui, style::Icon::Inbox, "Mensagens");
+                ui.add_space(6.);
                 let rooms = if panel.channel == Channel::Telegram && unread > 0 {
                     format!("Salas ({unread})")
                 } else {
@@ -49,16 +52,23 @@ impl App {
             match panel.channel {
                 Channel::Rooms => {
                     let project = &mut self.state.projects[self.state.current];
-                    self.dirty |= panel.rooms(ui, project, id);
+                    self.dirty |= panel.rooms(ui, project, id, &mut create);
                 }
                 Channel::Telegram => self.room_telegram(ui, id),
             }
         });
+        if create {
+            self.setup_group(e, Some(id));
+        }
     }
 }
 
+fn split_mailbox(width: f32, available: bool) -> bool {
+    available && width >= 780.
+}
+
 impl RoomPanel {
-    fn rooms(&mut self, ui: &mut Ui, project: &mut Project, id: u64) -> bool {
+    fn rooms(&mut self, ui: &mut Ui, project: &mut Project, id: u64, create: &mut bool) -> bool {
         let Some(source) = project
             .sessions
             .get(&id)
@@ -69,40 +79,69 @@ impl RoomPanel {
         };
         let finished = source.finished;
         let destinations = contacts(project, id);
+        let available = !project.standalone && !finished && !destinations.is_empty();
+        let split = split_mailbox(ui.available_width(), available);
         let mut dirty = false;
-        let mut send = false;
-        style::settings_card(ui).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            let blocked = if project.standalone {
-                Some("Vincule esta sala a um projeto para enviar mensagens a outra sala.")
-            } else if finished {
-                Some("Reabra esta sala para enviar mensagens.")
-            } else if destinations.is_empty() {
-                Some("Nenhuma outra sala ativa neste projeto. Crie uma conversa em grupo para trocar mensagens.")
-            } else {
-                None
-            };
-            if let Some(blocked) = blocked {
-                ui.label(blocked);
-            } else {
-                send = self.compose(ui, &destinations);
-            }
-            if let Some(error) = self.error {
-                ui.colored_label(ui.visuals().error_fg_color, error);
-            }
-        });
-        if send && let Some(to) = self.target {
-            match mailbox::send(project, id, to, &self.drafts[&to]) {
-                Ok(()) => {
-                    self.drafts.remove(&to);
-                    self.error = None;
-                    dirty = true;
+        let mut render = |ui: &mut Ui, compose: bool| {
+            if compose {
+                let send = style::settings_card(ui).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    style::section_title(ui, style::Icon::Send, "Enviar para outra sala");
+                    ui.add_space(6.);
+                    if project.standalone {
+                        ui.label("Vincule esta sala a um projeto para trocar mensagens com outras salas.");
+                    } else if finished {
+                        ui.label("Reabra esta sala para enviar mensagens.");
+                    } else if destinations.is_empty() {
+                        ui.label("Esta é a única sala ativa do projeto.");
+                        ui.weak("Crie uma segunda conversa de equipe para trocar mensagens entre as salas.");
+                        ui.add_space(6.);
+                        *create = style::primary(ui, "Nova conversa de equipe", true).clicked();
+                    } else {
+                        let send = self.compose(ui, &destinations);
+                        if let Some(error) = self.error {
+                            ui.colored_label(ui.visuals().error_fg_color, error);
+                        }
+                        return send;
+                    }
+                    false
+                }).inner;
+                if send && let Some(to) = self.target {
+                    match mailbox::send(project, id, to, &self.drafts[&to]) {
+                        Ok(()) => {
+                            self.drafts.remove(&to);
+                            self.error = None;
+                            dirty = true;
+                        }
+                        Err(error) => self.error = Some(error),
+                    }
+                    ui.ctx().request_repaint();
                 }
-                Err(error) => self.error = Some(error),
+            } else {
+                dirty |= self.history(ui, project, id, finished, &destinations);
             }
-            ui.ctx().request_repaint();
+        };
+        if split {
+            ui.columns(2, |cols| {
+                render(&mut cols[0], true);
+                render(&mut cols[1], false);
+            });
+        } else {
+            render(ui, true);
+            ui.add_space(12.);
+            render(ui, false);
         }
+        dirty
+    }
 
+    fn history(
+        &mut self,
+        ui: &mut Ui,
+        project: &mut Project,
+        id: u64,
+        finished: bool,
+        destinations: &[(u64, String)],
+    ) -> bool {
         let mailbox = &mut project
             .sessions
             .get_mut(&id)
@@ -111,10 +150,10 @@ impl RoomPanel {
             .as_mut()
             .unwrap()
             .mailbox;
-        ui.add_space(12.);
-        ui.label(RichText::new("Mensagens da sala").font(style::title_font(18.)));
+        style::section_title(ui, style::Icon::Chat, "Mensagens da sala");
         if mailbox.is_empty() {
-            ui.weak("Nenhuma mensagem enviada ou recebida.");
+            ui.add_space(4.);
+            ui.weak("As mensagens enviadas e recebidas aparecerão aqui.");
         }
         for entry in mailbox.entries().rev() {
             let received = entry.to == id;
@@ -134,7 +173,8 @@ impl RoomPanel {
             style::settings_card(ui).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
-                    ui.strong(format!("{direction} {name}"));
+                    ui.colored_label(style::accent(!ui.visuals().dark_mode), direction);
+                    ui.strong(name);
                     if let Some((time, date)) = display_time(entry.time) {
                         ui.weak(format!("{date} às {time}"));
                     }
@@ -155,11 +195,11 @@ impl RoomPanel {
                 }
             });
         }
-        if mailbox.mark_read() {
+        let read = mailbox.mark_read();
+        if read {
             ui.ctx().request_repaint();
-            dirty = true;
         }
-        dirty
+        read
     }
 
     fn compose(&mut self, ui: &mut Ui, destinations: &[(u64, String)]) -> bool {
@@ -201,8 +241,13 @@ impl RoomPanel {
                 .id_salt(("mailbox-draft", target))
                 .char_limit(mailbox::MAX_CHARS + 1)
                 .desired_width(f32::INFINITY)
-                .desired_rows(3)
-                .hint_text("Escreva uma mensagem"),
+                .desired_rows(4)
+                .margin(egui::Margin::same(8))
+                .hint_text(if target.is_some() {
+                    "Escreva uma mensagem"
+                } else {
+                    "Escolha a sala de destino para escrever"
+                }),
         );
         if std::mem::take(&mut self.focus_draft) && target.is_some() {
             response.request_focus();
@@ -218,12 +263,17 @@ impl RoomPanel {
                 "Escreva uma mensagem de até 2.000 caracteres.",
             );
         }
-        style::primary(
-            ui,
-            "Enviar mensagem",
-            target.is_some() && !too_long && !draft.trim().is_empty(),
-        )
-        .clicked()
+        ui.horizontal_wrapped(|ui| {
+            let send = style::primary(
+                ui,
+                "Enviar mensagem",
+                target.is_some() && !too_long && !draft.trim().is_empty(),
+            )
+            .clicked();
+            ui.weak(format!("{} / 2.000", draft.chars().count()));
+            send
+        })
+        .inner
     }
 }
 
@@ -245,4 +295,15 @@ fn contacts(project: &Project, from: u64) -> Vec<(u64, String)> {
             (*id, label)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn mailbox_stacks_when_compact_or_when_no_destination_is_available() {
+        assert!(!split_mailbox(460., true));
+        assert!(!split_mailbox(1100., false));
+        assert!(split_mailbox(780., true));
+    }
 }

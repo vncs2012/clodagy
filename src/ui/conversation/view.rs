@@ -179,6 +179,14 @@ pub(in crate::ui) fn answer(
                 if block.contains('|') && table::show(ui, cache, block, width) {
                     return;
                 }
+                // CommonMark's bundled light syntax palette has very pale
+                // strings. Only fenced code gets a dark editor surface.
+                if block.starts_with("```") || block.starts_with("~~~") {
+                    if !ui.visuals().dark_mode {
+                        *ui.visuals_mut() = ui.ctx().style_of(egui::Theme::Dark).visuals.clone();
+                    }
+                    ui.visuals_mut().extreme_bg_color = egui::Color32::from_rgb(8, 9, 12);
+                }
                 let viewer = egui_commonmark::CommonMarkViewer::new()
                     .default_width(Some(width as usize))
                     .max_image_width(Some(width as usize))

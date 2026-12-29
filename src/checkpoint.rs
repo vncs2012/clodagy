@@ -1,11 +1,13 @@
 //! Local snapshots of tracked worktree files, scoped to a task and checkout.
+mod blobs;
 use crate::{chat::memory::new_key, git};
 use base64::{Engine, engine::general_purpose::STANDARD};
+use blobs::Blobs;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
-    io::{self, BufRead, Read, Write},
+    io::{self, BufRead, Read, Seek, Write},
     os::{
         fd::AsRawFd,
         unix::{
@@ -19,7 +21,7 @@ use std::{
 };
 
 const MAX_CONTENTS: usize = 64 * 1024 * 1024;
-const MAX_INDEX: usize = 4 * 1024 * 1024;
+const MAX_INDEX: usize = 64 * 1024 * 1024;
 const MAX_RECORD: usize = 96 * 1024 * 1024;
 const MAX_HEADER: u64 = 8 * 1024;
 const MAX_DIFF: usize = 512 * 1024;
@@ -73,8 +75,11 @@ struct Binding {
     branch: String,
 }
 
-#[derive(PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum Contents {
+    Indexed {
+        mode: u32,
+    },
     Regular {
         mode: u32,
         #[serde(with = "encoded")]
@@ -86,12 +91,16 @@ enum Contents {
 impl Contents {
     fn len(&self) -> usize {
         match self {
+            Contents::Indexed { .. } => 0,
             Contents::Regular { bytes, .. } | Contents::Symlink(bytes) => bytes.len(),
         }
     }
 
     fn write(&self, path: &Path) -> io::Result<()> {
         match self {
+            Contents::Indexed { .. } => {
+                Err(io::Error::other("Conteúdo do índice ainda não carregado."))
+            }
             Contents::Regular { mode, bytes } => {
                 let mut file = OpenOptions::new()
                     .write(true)
@@ -125,6 +134,8 @@ mod encoded {
 
 #[derive(PartialEq, Eq, Serialize, Deserialize)]
 struct State {
+    #[serde(default)]
+    compact: bool,
     binding: Binding,
     index: String,
     files: BTreeMap<String, Option<Contents>>,
@@ -190,9 +201,10 @@ impl Checkout {
         })
     }
 
-    fn capture(&self) -> Result<State, String> {
+    fn capture(&self, compact: bool) -> Result<State, String> {
         let binding = self.binding()?;
         let index = self.index()?;
+        let mut blobs = compact.then(|| Blobs::open(&self.root.path)).transpose()?;
         let mut remaining = MAX_CONTENTS;
         let mut files = BTreeMap::new();
         for entry in index.split_terminator('\0') {
@@ -221,7 +233,9 @@ impl Checkout {
 
             let value = self
                 .target(path)?
-                .map(|target| read_contents(&target.path(), remaining))
+                .map(|target| {
+                    read_contents(&target.path(), remaining, blobs.as_mut().map(|b| (b, oid)))
+                })
                 .transpose()?
                 .flatten();
             remaining -= value.as_ref().map_or(0, Contents::len);
@@ -231,6 +245,7 @@ impl Checkout {
             return Err("O checkout mudou durante a captura. Tente novamente.".into());
         }
         Ok(State {
+            compact,
             binding,
             index,
             files,
@@ -359,7 +374,11 @@ fn open_directory(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-fn read_contents(path: &Path, limit: usize) -> Result<Option<Contents>, String> {
+fn read_contents(
+    path: &Path,
+    limit: usize,
+    indexed: Option<(&mut Blobs, &str)>,
+) -> Result<Option<Contents>, String> {
     let initial = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -372,7 +391,7 @@ fn read_contents(path: &Path, limit: usize) -> Result<Option<Contents>, String> 
             .into_vec();
         Contents::Symlink(bytes)
     } else if initial.is_file() {
-        let file = OpenOptions::new()
+        let mut file = OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .open(path)
@@ -386,19 +405,27 @@ fn read_contents(path: &Path, limit: usize) -> Result<Option<Contents>, String> 
                 "O checkpoint não suporta arquivos com bits especiais de permissão.".into(),
             );
         }
-        let mut bytes = Vec::new();
-        file.take((limit + 1) as u64)
-            .read_to_end(&mut bytes)
-            .map_err(io_error)?;
-        Contents::Regular {
-            mode: metadata.mode() & 0o777,
-            bytes,
+        let mode = metadata.mode() & 0o777;
+        if let Some((blobs, oid)) = indexed
+            && blobs.matches(oid, &mut file, metadata.len())?
+        {
+            Contents::Indexed { mode }
+        } else {
+            if metadata.len() > limit as u64 {
+                return Err(blobs::TOO_LARGE.into());
+            }
+            file.rewind().map_err(io_error)?;
+            let mut bytes = Vec::new();
+            file.take((limit + 1) as u64)
+                .read_to_end(&mut bytes)
+                .map_err(io_error)?;
+            Contents::Regular { mode, bytes }
         }
     } else {
         return Err("Um caminho rastreado virou uma pasta ou um arquivo especial.".into());
     };
     if contents.len() > limit {
-        return Err("Os arquivos rastreados excedem o limite de 64 MiB do checkpoint.".into());
+        return Err(blobs::TOO_LARGE.into());
     }
     if !same_file(&initial, &fs::symlink_metadata(path).map_err(io_error)?) {
         return Err(STALE_PREVIEW.into());
@@ -548,14 +575,14 @@ fn load(checkout: &Checkout, task: u64, id: &str) -> Result<Saved, String> {
     let mut total = 0;
     for contents in state.files.values().flatten() {
         total += contents.len();
-        if let Contents::Regular { mode, .. } = contents
+        if let Contents::Regular { mode, .. } | Contents::Indexed { mode } = contents
             && *mode & !0o777 != 0
         {
             return Err("Permissões inválidas no checkpoint.".into());
         }
     }
     if total > MAX_CONTENTS {
-        return Err("Os arquivos rastreados excedem o limite de 64 MiB do checkpoint.".into());
+        return Err(blobs::TOO_LARGE.into());
     }
     Ok(Saved { header, state })
 }
@@ -578,8 +605,8 @@ fn read_header(reader: &mut impl BufRead, task: u64, id: &str) -> Result<Header,
 
 pub(crate) fn create(dir: &Path, task: u64, label: &str) -> Result<Record, String> {
     let checkout = Checkout::open(dir)?;
-    let state = checkout.capture()?;
-    if checkout.capture()? != state {
+    let state = checkout.capture(true)?;
+    if checkout.capture(true)? != state {
         return Err("Os arquivos mudaram durante a captura. Tente novamente.".into());
     }
     persist(&checkout, task, label, &state)
@@ -641,6 +668,39 @@ fn changes<'a>(before: &'a State, to: &'a State) -> Vec<&'a str> {
         .collect()
 }
 
+type ChangedFiles = BTreeMap<String, Option<Contents>>;
+
+// Only called after validate() has checked the entire index and path set.
+// Resolve each reference from that path's verified index entry, never from
+// an object name supplied separately by a saved record.
+fn materialize(checkout: &Checkout, files: &[&str], state: &State) -> Result<ChangedFiles, String> {
+    let mut result = BTreeMap::new();
+    let mut remaining = MAX_CONTENTS;
+    let mut blobs = None;
+    for entry in state.index.split_terminator('\0') {
+        let (metadata, path) = entry.split_once('\t').ok_or(INDEX_CHANGED)?;
+        if files.binary_search(&path).is_err() {
+            continue;
+        }
+        let value = match &state.files[path] {
+            Some(Contents::Indexed { mode }) => {
+                let oid = metadata.split(' ').nth(2).ok_or(INDEX_CHANGED)?;
+                if blobs.is_none() {
+                    blobs = Some(Blobs::open(&checkout.root.path)?);
+                }
+                let bytes = blobs.as_mut().unwrap().read(oid, &mut remaining)?;
+                Some(Contents::Regular { mode: *mode, bytes })
+            }
+            other => other.clone(),
+        };
+        result.insert(path.to_owned(), value);
+    }
+    if result.len() != files.len() {
+        return Err(INDEX_CHANGED.into());
+    }
+    Ok(result)
+}
+
 fn diff(checkout: &Checkout, files: &[&str], before: &State, to: &State) -> Result<String, String> {
     if files.is_empty() {
         return Ok(String::new());
@@ -649,8 +709,8 @@ fn diff(checkout: &Checkout, files: &[&str], before: &State, to: &State) -> Resu
     for (folder, state) in [("atual", before), ("checkpoint", to)] {
         let directory = scratch.0.join(folder);
         fs::create_dir(&directory).map_err(io_error)?;
-        for name in files {
-            if let Some(contents) = &state.files[*name] {
+        for (name, value) in materialize(checkout, files, state)? {
+            if let Some(contents) = value {
                 let path = directory.join(name);
                 fs::create_dir_all(path.parent().ok_or("Caminho inválido no checkpoint.")?)
                     .map_err(io_error)?;
@@ -692,7 +752,7 @@ fn diff(checkout: &Checkout, files: &[&str], before: &State, to: &State) -> Resu
 pub(crate) fn preview(dir: &Path, task: u64, id: &str) -> Result<Preview, String> {
     let checkout = Checkout::open(dir)?;
     let target = load(&checkout, task, id)?;
-    let before = checkout.capture()?;
+    let before = checkout.capture(target.state.compact)?;
     validate(&before, &target.state)?;
     let files = changes(&before, &target.state);
     for path in &files {
@@ -767,7 +827,7 @@ fn replace(
             Ok::<_, String>(temporary)
         })
         .transpose()?;
-    if &read_contents(&destination, MAX_CONTENTS)? != expected {
+    if &read_contents(&destination, MAX_CONTENTS, None)? != expected {
         return Err(STALE_PREVIEW.into());
     }
     match (expected, staged) {
@@ -795,7 +855,7 @@ pub(crate) fn restore(dir: &Path, task: u64, plan: &Preview) -> Result<Record, S
     if target != *plan.target {
         return Err("O checkpoint mudou desde a prévia. Gere uma nova prévia.".into());
     }
-    let before = checkout.capture()?;
+    let before = checkout.capture(target.state.compact)?;
     validate(&before, &target.state)?;
     if before != *plan.before {
         return Err(STALE_PREVIEW.into());
@@ -809,27 +869,17 @@ pub(crate) fn restore(dir: &Path, task: u64, plan: &Preview) -> Result<Record, S
             return Err(STALE_PREVIEW.into());
         }
     }
+    let originals = materialize(&checkout, &files, &before)?;
+    let replacements = materialize(&checkout, &files, &target.state)?;
     let backup = persist(&checkout, task, "Antes da restauração", &before)?;
-    if checkout.capture()? != before {
+    if checkout.capture(target.state.compact)? != before {
         return Err(STALE_PREVIEW.into());
     }
     for (index, path) in files.iter().enumerate() {
-        if let Err(error) = replace(
-            &checkout,
-            path,
-            &before.files[*path],
-            &target.state.files[*path],
-        ) {
+        if let Err(error) = replace(&checkout, path, &originals[*path], &replacements[*path]) {
             let mut pending = Vec::new();
             for path in files[..index].iter().rev() {
-                if replace(
-                    &checkout,
-                    path,
-                    &target.state.files[*path],
-                    &before.files[*path],
-                )
-                .is_err()
-                {
+                if replace(&checkout, path, &replacements[*path], &originals[*path]).is_err() {
                     pending.push(*path);
                 }
             }
@@ -904,6 +954,73 @@ mod tests {
             String::from_utf8_lossy(&output.stderr)
         );
         output.stdout
+    }
+
+    #[test]
+    fn compact_checkpoint_reuses_large_blobs_and_restores_local_bytes() {
+        let repo = Repository::new();
+        File::create(repo.path().join("large"))
+            .unwrap()
+            .set_len(MAX_CONTENTS as u64 + 1)
+            .unwrap();
+        repo.git(&["add", "large"]);
+        repo.write("arquivo.txt", "original!");
+        let record = create(repo.path(), 7, "Grande").unwrap();
+        let checkout = Checkout::open(repo.path()).unwrap();
+        let state = load(&checkout, 7, &record.id).unwrap().state;
+        assert!(matches!(
+            state.files["large"],
+            Some(Contents::Indexed { .. })
+        ));
+        assert!(matches!(
+            state.files["arquivo.txt"],
+            Some(Contents::Regular { .. })
+        ));
+        repo.write("arquivo.txt", "depois");
+        repo.write("binario", "mudou");
+        let plan = preview(repo.path(), 7, &record.id).unwrap();
+        assert_eq!(plan.files, ["arquivo.txt", "binario"]);
+        restore(repo.path(), 7, &plan).unwrap();
+        assert_eq!(
+            fs::read(repo.path().join("arquivo.txt")).unwrap(),
+            b"original!"
+        );
+        assert_eq!(fs::read(repo.path().join("binario")).unwrap(), [0, 2, 1]);
+        OpenOptions::new()
+            .append(true)
+            .open(repo.path().join("large"))
+            .unwrap()
+            .write_all(b"x")
+            .unwrap();
+        assert_eq!(
+            create(repo.path(), 7, "Limite").unwrap_err(),
+            blobs::TOO_LARGE
+        );
+    }
+
+    #[test]
+    fn restores_full_checkpoints_from_before_compaction() {
+        let repo = Repository::new();
+        let checkout = Checkout::open(repo.path()).unwrap();
+        let state = checkout.capture(false).unwrap();
+        let record = persist(&checkout, 9, "Original", &state).unwrap();
+        let path = checkout
+            .storage(9, false)
+            .unwrap()
+            .unwrap()
+            .join(format!("{}.json", record.id));
+        let original = fs::read_to_string(&path)
+            .unwrap()
+            .replace("\"compact\":false,", "");
+        fs::write(&path, original).unwrap();
+        repo.write("arquivo.txt", "alterado");
+        let plan = preview(repo.path(), 9, &record.id).unwrap();
+        assert_eq!(plan.files, ["arquivo.txt"]);
+        restore(repo.path(), 9, &plan).unwrap();
+        assert_eq!(
+            fs::read(repo.path().join("arquivo.txt")).unwrap(),
+            b"original\n"
+        );
     }
 
     #[test]

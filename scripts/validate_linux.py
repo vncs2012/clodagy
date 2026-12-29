@@ -429,9 +429,12 @@ with tempfile.TemporaryDirectory(prefix="clodagy-validation-") as tmp:
         key("ctrl+a")
         x("type", str(other))
         key("Return")
-        wait(lambda: len(state()["projects"]) == 2)
+        wait(lambda: len(state()["projects"]) == 2 and state()["current"] == 1)
         assert exists(first)
-        click(100, 158)
+        # Let the new project list receive the pointer before clicking the first row.
+        x("mousemove", "--window", wid, 100, 383)
+        time.sleep(0.15)
+        click(100, 383)
         wait(lambda: state()["current"] == 0)
         second = new()
         key("s")
@@ -508,17 +511,17 @@ with tempfile.TemporaryDirectory(prefix="clodagy-validation-") as tmp:
         time.sleep(0.3)
         picture = ImageGrab.grab(xdisplay=env["DISPLAY"])
         bands = []
-        # Three wide, equally sized inputs in the centered modal. Their
-        # interior is uniform across the right side, independent of the theme.
+        # Two single-line inputs and a taller JSON editor. The right end of
+        # each field is uniform and differs from the dialog's inset margin.
         def band(y):
             fill = picture.getpixel((730, y))
-            if fill == picture.getpixel((695, y)) and fill != picture.getpixel((325, y)):
+            if fill == picture.getpixel((695, y)) and fill != picture.getpixel((300, y)):
                 return fill
             return None
 
-        for field, rows in groupby(range(235, 485), band):
+        for field, rows in groupby(range(220, 545), band):
             ys = list(rows)
-            if field and 20 <= len(ys) <= 38:
+            if field and 20 <= len(ys) <= 56:
                 bands.append((ys[0] + ys[-1]) // 2)
         assert len(bands) == 3, bands
         for y, value in zip(bands, ["Leitor local", str(local), '["-u"]']):
@@ -528,7 +531,7 @@ with tempfile.TemporaryDirectory(prefix="clodagy-validation-") as tmp:
             time.sleep(0.12)
             x("type", "--delay", 35, "--", value)
             time.sleep(0.15)
-        save_pos = wait(lambda: dialog_button_position(display=env["DISPLAY"]))
+        save_pos = wait(lambda: dialog_button_position(display=env["DISPLAY"], bottom=620))
         x("mousemove", "--window", wid, *save_pos)
         time.sleep(0.12)
         x("click", 1)

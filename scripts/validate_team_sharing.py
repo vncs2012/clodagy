@@ -60,10 +60,10 @@ class Collaboration(ProjectFlow):
 
     def invite(self, name, write=False, room=False):
         dy = 13 if room else 0
-        self.click(331, 392 + dy)
+        self.click(380, 414 + dy)
         self.type(name)
         if write:
-            self.click(455, 463 + dy)
+            self.click(465, 483 + dy)
         self.click(*wait(lambda: self.primary((252, 420, 520, 570)), 3))
         return self.clipboard()
 
@@ -97,14 +97,14 @@ def browsers(gui, reader, writer):
         try:
             checkpoint("commented")
             gui.capture("pessoas")
-            gui.click(273, 713)  # Grant Ana a comment permission while both pages are open.
-            gui.click(273, 821)  # Revoke only Bruno's write permission.
+            gui.click(273, 750)  # Grant Ana a comment permission while both pages are open.
+            gui.click(273, 858)  # Revoke only Bruno's write permission.
             node.stdin.write("changed\n")
             node.stdin.flush()
             checkpoint("permissions")
             gui.api(writer, dict(op="comment", text="fora do escopo"), 409)
             gui.capture("permissoes")
-            gui.click(421, 744)
+            gui.click(440, 781)
             node.stdin.write("revoked\n")
             node.stdin.flush()
             checkpoint("revoked")
@@ -118,7 +118,7 @@ def validate(gui):
     gui.key("ctrl+alt+e")
     gui.selected(0)
     gui.capture("inicial")
-    gui.click(683, 185)
+    gui.team_tab(686)
     if gui.options.manual:
         gui.capture("ativar")
         gui.click(*wait(lambda: gui.primary((252, 340, 580, 570)), 4))
@@ -144,8 +144,8 @@ def validate(gui):
     flow = gui.api(writer)
     assert [m["author"] for m in flow["comments"]] == ["Responsável", "Bruno", "Ana Silva"]
     assert not flow["guest"]["comment"]
-    gui.click(77, 190)
-    gui.click(680, 180)
+    gui.click(77, 645)  # Abrir a conversa de equipe separada no painel lateral.
+    gui.team_tab(686)
     room = gui.invite("Ana Silva", True, True)
     data = gui.api(room)
     assert data["title"] == "Sala de atendimento" and not data["comments"] and len(data["steps"]) == 2
@@ -163,7 +163,7 @@ def validate(gui):
         gui.api(room, status=401)
         gui.api(writer, status=401)
     gui.key("ctrl+alt+e")
-    gui.click(683, 184)
+    gui.team_tab(686)
     gui.capture("reabertura")
     gui.width, gui.height = 750, 710
     gui.x("windowsize", gui.window, gui.width, gui.height)

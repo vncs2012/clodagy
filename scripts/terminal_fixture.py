@@ -33,6 +33,10 @@ signal.signal(signal.SIGINT, lambda *_: event("interrupt", True))
 old = termios.tcgetattr(0)
 try:
     tty.setcbreak(0)
+    # Observe Enter (CR) and Ctrl+J/Shift+Enter (LF) as distinct PTY inputs.
+    attributes = termios.tcgetattr(0)
+    attributes[0] &= ~termios.ICRNL
+    termios.tcsetattr(0, termios.TCSANOW, attributes)
     dimensions()
     event("cwd", os.getcwd())
     event("argv", sys.argv[1:])

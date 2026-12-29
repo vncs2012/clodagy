@@ -122,7 +122,7 @@ def validate(base, binary, out, light):
         key("ctrl+Return")
         wait(lambda: any(f.get("method") == "turn/start" for f in events("Oficina")))
         time.sleep(.5)
-        click(111, 195)
+        click(111, 417)
         wait(lambda: current() == 1)
         click(420, 625)
         draft = "testar modelo rascunho da Loja"
@@ -156,15 +156,15 @@ def validate(base, binary, out, light):
             click(920, 72)  # Abrir Alterações.
             time.sleep(.8)
             def patch():
-                return ImageGrab.grab(bbox=(800, 414, 1100, 605), xdisplay=env["DISPLAY"]).tobytes()
+                return ImageGrab.grab(bbox=(800, 528, 1100, 657), xdisplay=env["DISPLAY"]).tobytes()
 
             first = patch()
-            click(850, 398)  # Selecionar pelo nome do segundo arquivo.
+            click(850, 448)  # Selecionar pelo nome do segundo arquivo.
             wait(lambda: patch() != first)
             capture("revisao")
             key("Escape")
             time.sleep(.4)
-        click(452, 568)  # Recusar na conversa original.
+        click(484, 554)  # Recusar na conversa original.
         wait(lambda: replies() == ["decline"])
         wait(lambda: json.loads(cfg.read_text())["projects"][0]["sessions"]["1"]
              ["chat"].get("outcome") == "Completed")

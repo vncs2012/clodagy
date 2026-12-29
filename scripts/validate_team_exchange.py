@@ -48,7 +48,8 @@ class ExchangeChat(EditorChat):
         ))
 
     def open_exchange(self):
-        self.click(548, 94)
+        self.click(656, 94)  # Mais
+        self.click(685, 125)  # Compartilhar equipe
 
     def replace_path(self, position, path):
         self.click(*position)
@@ -69,12 +70,12 @@ def validate_export(gui):
     gui.click(290, 76)  # Biblioteca
     gui.open_exchange()
     gui.capture("01-previsao-exportacao")
-    gui.replace_path((375, 428), path)
+    gui.replace_path((375, 514), path)
 
-    gui.click(145, 488)
+    gui.click(145, 580)
     assert not path.exists(), "O aviso de revisão ainda deve ser confirmado."
-    gui.click(97, 455)
-    gui.click(*wait(lambda: gui.primary((91, 470, 475, 499))))
+    gui.click(97, 548)
+    gui.click(*wait(lambda: gui.primary((91, 557, 475, 608))))
     content = wait(lambda: path.read_bytes() if path.is_file() else None)
     package = json.loads(content)
     assert package["format"] == "clodagy-team" and package["version"] == 1, package
@@ -91,9 +92,9 @@ def validate_export(gui):
     existing = gui.home / "equipe-existente.json"
     existing.write_bytes(b"conteudo anterior")
     gui.open_exchange()
-    gui.replace_path((375, 428), existing)
-    gui.click(97, 455)
-    gui.click(*wait(lambda: gui.primary((91, 470, 475, 499))))
+    gui.replace_path((375, 514), existing)
+    gui.click(97, 548)
+    gui.click(*wait(lambda: gui.primary((91, 557, 475, 608))))
     assert existing.read_bytes() == b"conteudo anterior", "A exportação alterou um arquivo existente."
     wait(gui.error_visible)
     gui.capture("02-destino-existente")
@@ -114,22 +115,22 @@ def validate_import(gui, path):
     gui.click(290, 76)  # Biblioteca
     gui.open_exchange()
     gui.click(269, 135)
-    gui.replace_path((355, 201), invalid)
+    gui.replace_path((355, 229), invalid)
     gui.key("Return")
     wait(gui.error_visible)
     gui.capture("03-versao-incompativel")
     assert len(gui.read()["teams"]) == 1
 
-    gui.replace_path((355, 201), path)
+    gui.replace_path((355, 229), path)
     gui.key("Return")
     gui.capture("04-perfil-a-mapear")
     assert len(gui.read()["teams"]) == 1
-    gui.click(147, 644)
+    gui.click(147, 695)
     assert len(gui.read()["teams"]) == 1, "Etapa sem perfil local permite salvar."
-    gui.click(250, 547)
-    gui.click(241, 581)
+    gui.click(250, 598)
+    gui.click(241, 633)
     gui.capture("05-perfil-mapeado")
-    apply = wait(lambda: gui.primary((92, 594, 520, 670)))
+    apply = wait(lambda: gui.primary((92, 636, 520, 716)))
     gui.click(*apply)
 
     teams = wait(lambda: teams if len(teams := gui.read()["teams"]) == 2 else None)

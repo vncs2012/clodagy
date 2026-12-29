@@ -36,19 +36,35 @@ impl App {
             if editor.show_history && ui.button("‹  Voltar").clicked() {
                 editor.show_history = false;
             }
-            ui.label(RichText::new("Histórico de rodadas").font(style::title_font(20.)));
+            style::section_title(ui, style::Icon::Clock, "Histórico de rodadas");
             ui.weak(match history.len() {
+                0 if current.is_none() => String::new(),
                 0 => "Primeira rodada".into(),
                 1 => "1 anterior".into(),
                 n => format!("{n} anteriores"),
             });
         });
+        if current.is_none() && history.is_empty() {
+            ui.add_space(8.);
+            style::settings_card(ui).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.strong("Nenhuma rodada registrada");
+                ui.weak("Cada rodada reúne o objetivo, os resultados das etapas e as conversas dos agentes.");
+                ui.add_space(8.);
+                if style::primary(ui, "Voltar à conversa", true).clicked() {
+                    editor.show_history = false;
+                    editor.workspace.agent = None;
+                    editor.tab = rooms::Tab::Chat;
+                }
+            });
+            return;
+        }
         if let Some(run) = current {
             ui.add_space(6.);
             style::settings_card(ui).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
-                    ui.strong("Última rodada");
+                    style::section_title(ui, style::Icon::Workspace, "Última rodada");
                     let (text, state) = history::status(&run.steps);
                     ui.colored_label(state_color(ui, state), text);
                     if ui.button("Ver fluxo").clicked() {
@@ -110,7 +126,10 @@ impl App {
             style::settings_card(ui).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let (label, state) = history::status(row.steps);
-                ui.colored_label(state_color(ui, state), label);
+                ui.horizontal_wrapped(|ui| {
+                    style::eyebrow(ui, "RODADA ANTERIOR");
+                    ui.colored_label(state_color(ui, state), label);
+                });
                 row.summary(ui);
                 if !entry.discussion.is_empty() {
                     egui::CollapsingHeader::new(format!(

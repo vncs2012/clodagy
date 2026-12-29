@@ -15,6 +15,18 @@ pub(super) struct Manager {
     message: Option<Result<String, String>>,
 }
 
+fn machine_field(ui: &mut Ui, title: &str, value: &mut String, hint: &str, limit: usize) {
+    let label = ui.label(title);
+    ui.add(
+        TextEdit::singleline(value)
+            .hint_text(hint)
+            .char_limit(limit)
+            .desired_width(f32::INFINITY)
+            .margin(egui::Margin::symmetric(8, 6)),
+    )
+    .labelled_by(label.id);
+}
+
 impl Manager {
     pub(super) fn button(&mut self, ui: &mut Ui) {
         if ui
@@ -29,6 +41,33 @@ impl Manager {
     pub(super) fn files(&mut self, task: u64) {
         self.open = true;
         self.changes = Some(changes::Review::new(task));
+    }
+
+    fn fields(&mut self, ui: &mut Ui) {
+        let title = if self.editing.is_some() {
+            "Editar destino SSH"
+        } else {
+            "Adicionar destino SSH"
+        };
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            style::section_title(ui, style::Icon::Workspace, title);
+            ui.weak("Use um host conhecido do OpenSSH, sem senha interativa. Configure usuário, porta e chave em ~/.ssh/config.");
+            ui.add_space(7.);
+            let f = &mut self.form;
+            machine_field(ui, "Host ou alias", &mut f.host, "Exemplo: notebook", 128);
+            machine_field(ui, "Pasta remota", &mut f.directory, "/home/dev/projeto", 1024);
+            ui.horizontal_wrapped(|ui| {
+                ui.strong("Agente");
+                ui.selectable_value(&mut f.family, "codex".into(), "Codex");
+                ui.selectable_value(&mut f.family, "claude".into(), "Claude Code");
+            });
+            ui.add_space(5.);
+            ui.separator();
+            style::eyebrow(ui, "CAMINHOS OPCIONAIS");
+            machine_field(ui, "Executável", &mut f.executable, "Caminho absoluto da CLI", 1024);
+            machine_field(ui, "Skill remota", &mut f.skill, "/home/dev/skill/SKILL.md", 1024);
+        });
     }
 
     pub(super) fn show(
@@ -60,7 +99,7 @@ impl Manager {
         let mut close = false;
         let mut dirty = false;
         let modal = style::modal(ctx, "machines").show(ctx, |ui| {
-            style::dialog_width(ui, 570.);
+            style::dialog_width(ui, 682.);
             style::dialog_title(ui, "Máquinas de execução", style::Icon::Workspace);
             ui.weak(format!("{} · O padrão de cada etapa é este computador.", project.name()));
             ui.add_space(8.);
@@ -93,36 +132,16 @@ impl Manager {
                                 }
                                 if ui.small_button("Remover").clicked() { self.removing = Some(i); }
                             });
-                            ui.weak(&machine.directory);
+                            ui.add(egui::Label::new(RichText::new(&machine.directory).monospace().weak()).wrap());
                         });
                     }
                     if !project.machines.is_empty() {ui.separator();}
-                    ui.strong(if self.editing.is_some() {"Editar destino"} else {"Adicionar destino SSH"});
-                    ui.weak("Use um host já conhecido pelo OpenSSH, com acesso sem senha interativa. Configure usuário, porta e chave em ~/.ssh/config.");
                     let before = self.form.clone();
-                    egui::Grid::new("machine-fields").num_columns(2).spacing([12.,8.]).show(ui, |ui| {
-                        ui.label("Host ou alias");
-                        ui.add(TextEdit::singleline(&mut self.form.host).hint_text("notebook").char_limit(128).desired_width(350.));
-                        ui.end_row();
-                        ui.label("Pasta remota");
-                        ui.add(TextEdit::singleline(&mut self.form.directory).hint_text("/home/dev/projeto").char_limit(1024).desired_width(350.));
-                        ui.end_row();
-                        ui.label("Agente");
-                        ui.horizontal(|ui| {
-                            ui.selectable_value(&mut self.form.family, "codex".into(), "Codex");
-                            ui.selectable_value(&mut self.form.family, "claude".into(), "Claude Code");
-                        });
-                        ui.end_row();
-                        ui.label("Executável");
-                        ui.add(TextEdit::singleline(&mut self.form.executable).hint_text("Opcional · caminho absoluto da CLI").char_limit(1024).desired_width(350.));
-                        ui.end_row();
-                        ui.label("Skill remota");
-                        ui.add(TextEdit::singleline(&mut self.form.skill).hint_text("Opcional · /home/dev/skill/SKILL.md").char_limit(1024).desired_width(350.));
-                        ui.end_row();
-                    });
+                    self.fields(ui);
                     if self.form != before { self.message = None; }
                     ui.add_space(6.);
-                    ui.weak("O teste verifica o acesso, a pasta, o executável e a skill informada. A CLI deve estar autenticada no destino.");
+                    ui.weak("O teste verifica o acesso, a pasta, a CLI e a skill informada. A CLI precisa estar autenticada no destino.");
+                    ui.add_space(5.);
                     let valid = self.form.validate();
                     ui.horizontal_wrapped(|ui| {
                         if style::primary(ui, "Salvar destino", valid.is_ok()).clicked() {

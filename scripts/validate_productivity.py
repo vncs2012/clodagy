@@ -62,7 +62,7 @@ class Individual(TeamChat):
         self.click(319, y)
         self.click(353, y - 48)
         self.type(text)
-        self.click(301, y)
+        self.click(340, y)
         wait(lambda: self.texts() and self.texts()[-1] == text)
 
 
@@ -70,20 +70,20 @@ def queue(gui):
     gui.click(313, 748)
     gui.add(NEXT, 740)
     gui.add(THIRD, 683)
-    gui.click(440, 739)  # Edit the second item.
+    gui.click(482, 739)  # Edit the second item.
     gui.click(371, 580)
     gui.key("ctrl+a")
     gui.type(SECOND)
-    gui.click(301, 626)
+    gui.click(340, 626)
     wait(lambda: gui.texts() == [NEXT, SECOND])
-    gui.click(294, 738)  # Move it up.
+    gui.click(327, 738)  # Move it up.
     wait(lambda: gui.texts() == [SECOND, NEXT])
     assert not gui.turns()
     gui.capture("01-fila")
     gui.submit(FIRST)
     gui.click(366, 790)
     gui.type(DRAFT)
-    gui.click(471, 602)  # Schedule after the busy turn.
+    gui.click(506, 602)  # Schedule after the busy turn.
     gui.capture("02-agendada")
     assert gui.prompts() == [FIRST]
     gui.release_fixture()
@@ -102,7 +102,7 @@ def failure(gui):
     gui.click(313, 748)
     gui.add(FAIL, 740)
     gui.add(NEXT, 683)
-    gui.click(443, 627)
+    gui.click(487, 627)
     wait(lambda: gui.task_outcome(1) == "Failed")
     assert gui.texts() == [FAIL, NEXT] and gui.queued()[0]["unconfirmed"]
     gui.capture("04-pausa")
@@ -118,7 +118,7 @@ def interrupted(gui):
     gui.click(313, 748)
     gui.add(FIRST, 740)
     gui.add(NEXT, 683)
-    gui.click(443, 627)
+    gui.click(487, 627)
     wait(gui.turns)
     # The simulated CLI hasn't returned yet. Kill the desktop without a clean exit.
     gui.app.kill()
@@ -171,10 +171,10 @@ def excerpt(gui):
     # The regular Codex fixture emits both a file event and an answer.
     gui.submit("Quais campos precisam de revisao?")
     wait(lambda: gui.task_outcome(1) == "Completed")
-    gui.click(286, 274)
+    gui.click(315, 280)
     gui.click(390, 306)
     gui.capture("14-atividade")
-    gui.click(402, 355)
+    gui.click(468, 368)
     gui.capture("15-trecho")
     gui.click(354, 426)
     gui.type(QUESTION)

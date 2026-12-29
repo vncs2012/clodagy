@@ -48,9 +48,15 @@ def fake_codex():
             reply(id=ident, result={"protocolVersion": 1})
         elif method == "thread/start":
             reply(id=ident, result={"thread": {"id": "fixture"}, "model": "local"})
+        elif method == "thread/resume":
+            thread_id = frame["params"]["threadId"]
+            log({"resumed_thread": thread_id})
+            reply(id=ident, result={"thread": {"id": thread_id}, "model": "local"})
         elif method == "turn/start":
-            text = frame["params"]["input"][0]["text"]
-            log({"text": text})
+            raw_text = frame["params"]["input"][0]["text"]
+            # A continuação inclui o pedido anterior no contexto. Conte só o turno atual.
+            text = raw_text.rsplit("Mensagem atual do usuário:\n", 1)[-1]
+            log({"text": text, "raw_text": raw_text})
             reply(id=ident, result={"turn": {"id": "t", "status": "inProgress"}})
             if text == PROMPT:
                 wait((base / "allow-reply").exists, seconds=20)
@@ -186,7 +192,20 @@ def validate(base, binary, out):
         key("ctrl+Return")
         wait(lambda: prompts() == [PROMPT, DRAFT])
         wait(lambda: not saved(1).get("draft"))
-        print("OK. Reinício sem reenvio, leitura pela busca, abertura de mensagem arquivada e envio manual único.")
+
+        # A tarefa 2 já tinha uma conversa antes da reinicialização.
+        search("conferir lote")
+        key("Return")
+        wait(lambda: state()["current"] == 1 and state()["projects"][1]["dock"][1] == 2)
+        follow_up = "Conferir resultado do lote"
+        compose(follow_up)
+        wait(lambda: saved(2).get("draft") == follow_up)
+        assert prompts() == [PROMPT, DRAFT]
+        key("ctrl+Return")
+        wait(lambda: saved(2)["chat"]["messages"][-1]["text"] == "Envio manual recebido")
+        assert [e["resumed_thread"] for e in events() if "resumed_thread" in e] == ["fixture"]
+        assert prompts() == [PROMPT, DRAFT, follow_up]
+        print("OK. Reinício sem reenvio, busca, rascunho e continuação manual na conversa original.")
     except Exception:
         capture("retomada-falha")
         raise

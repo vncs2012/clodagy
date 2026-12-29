@@ -49,7 +49,7 @@ class ScheduleChat(TeamChat):
 
     def wait_modal(self, y):
         # Wait until the centered dialog has its final height before typing.
-        color = (34, 77, 126) if self.options.light else (169, 205, 251)
+        color = (0, 108, 98) if self.options.light else (118, 225, 205)
         def ready():
             edge = ImageGrab.grab((304, y, 305, y+1), xdisplay=self.display)
             return edge.getpixel((0, 0)) == color

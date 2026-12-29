@@ -45,7 +45,9 @@ class RemoteFixture:
         assert self.post(dict(op="snapshot", teams=True))["teamControl"] is not enabled
         self.key("ctrl+alt+p")
         self.capture(screenshot + "-antes")
-        self.click(262, 480)  # Preferências > Acesso remoto > decisões de equipe.
+        # The scope callout now sits above this control. At 1140 × 900 the
+        # checkbox is below it; the old point landed on the remote stop button.
+        self.click(190, 619)  # Preferências > Acesso remoto > decisões de equipe.
         wait(lambda: self.post(dict(op="snapshot", teams=True))["teamControl"] is enabled, seconds=5)
         self.capture(screenshot)
 
@@ -116,6 +118,7 @@ class BatchFixture(RemoteFixture, AutonomyChat):
     def validate(self):
         baseline = self.cards(), self.sessions()
         self.open_room()
+        self.select_room("Sala de validação")
         self.open_board()
         self.click(*self.open_preview())
         assert_running(self, (FIRST,), baseline[0])
@@ -141,11 +144,11 @@ class WaitingBatchFixture(RemoteFixture, AutonomyChat):
         waiting_board = waiting_room()["board"]
         self.set_team_control(True, "01-controle-lote-ativado")
         self.open_room()
-        self.click(90, 211)  # Sala principal, abaixo da sala mais recente.
+        self.select_room("Sala de validação")
         self.open_board()
         self.click(*self.open_preview())
         assert_running(self, (FIRST,), baseline[0])
-        self.click(90, 172)  # Segunda sala, com o cartão que aguarda a vaga.
+        self.select_room("Segunda sala")
         self.open_board()
         self.click(*self.open_preview())
         wait(lambda: waiting_room().get("run"))

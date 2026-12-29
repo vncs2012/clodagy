@@ -41,11 +41,11 @@ FIXED_CANDIDATE = "nome=Maria\nemail=maria@example.test\n"
 FULL_ROLES = [TRIAGE, IMPLEMENTATION, QA, DELIVERY]
 CORRECTION_ROLES = [IMPLEMENTATION, QA, DELIVERY]
 REJECTED = ["Done", "Done", "Rejected", "Blocked"]
-ACCENT = (169, 205, 251)
+ACCENT = (118, 225, 205)
 DISCARDED_REASON = "Rascunho descartado da fixture."
 BUTTONS = {
     "new-room": (30, 450, 240, 870),
-    "start-full": (245, 535, 425, 870),
+    "start-full": (245, 440, 425, 870),
     "request-correction": (675, 420, 1070, 875),
     "start-correction": (30, 450, 450, 890),
 }

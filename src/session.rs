@@ -1,5 +1,5 @@
 //! Nonvisual session lifecycle, bounded input and the VT processor.
-use crate::process;
+use crate::{chat::attachment::DraftFile, process};
 use alacritty_terminal::{
     Term,
     event::{Event, EventListener, WindowSize},
@@ -16,6 +16,7 @@ use std::{
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
+        mpsc::Receiver,
     },
     thread,
     time::{Duration, Instant},
@@ -120,11 +121,19 @@ impl Shared {
     }
 }
 
+pub(crate) enum PasteInput {
+    Paths(Vec<PathBuf>),
+    Text(String),
+    Image(DraftFile),
+}
+
 pub struct Session {
     shared: Arc<Shared>,
     wake: UnixStream,
     worker: Option<thread::JoinHandle<()>>,
     pub requested: Size,
+    pub(crate) pending_paste: Option<Receiver<io::Result<Option<PasteInput>>>>,
+    pub(crate) clipboard_images: Vec<DraftFile>,
 }
 pub struct Launch {
     pub config_home: Option<crate::agents::ConfigHome>,
@@ -194,6 +203,8 @@ impl Session {
             wake,
             worker: Some(worker),
             requested: size,
+            pending_paste: None,
+            clipboard_images: Vec::new(),
         })
     }
     pub fn term(&self) -> std::sync::MutexGuard<'_, Term<Replies>> {

@@ -1,8 +1,13 @@
 //! Persistent cards for a team room. An active card records progress for restoration.
 
-use super::Template;
+use super::{Step, Template};
+use crate::chat::models::Model;
 use crate::issues::{Issue, Source};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+mod queue;
+pub(crate) use queue::{Rules, Schedule, Strategy};
 
 pub(crate) const MAX_CARDS: usize = 48;
 pub(crate) const MAX_TITLE: usize = 120;
@@ -32,9 +37,70 @@ impl Status {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum ColumnMode {
+    Manual,
+    Confirm,
+    #[default]
+    Automatic,
+}
+
+/// A missing entry inherits its parent. An explicit entry with no model uses
+/// the profile's own default, even when the board pins a specific model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ModelChoice {
+    pub agent: String,
+    pub model: Option<Model>,
+    pub effort: Option<String>,
+}
+
+impl From<&Step> for ModelChoice {
+    fn from(step: &Step) -> Self {
+        Self {
+            agent: step.agent.clone(),
+            model: step.model.clone(),
+            effort: step.effort.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct Models(pub BTreeMap<usize, ModelChoice>);
+
+impl Models {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    // Resolve before pruning the graph. Indices always identify original room roles.
+    pub fn apply(&self, team: &Template) -> Template {
+        let mut configured = team.clone();
+        for (i, step) in configured.steps.iter_mut().enumerate() {
+            if let Some(choice) = self.0.get(&i) {
+                if step.skill_entry.is_some() {
+                    step.agent.clone_from(&choice.agent);
+                }
+                if step.agent == choice.agent {
+                    step.model.clone_from(&choice.model);
+                    step.effort.clone_from(&choice.effort);
+                }
+            }
+        }
+        configured
+    }
+}
+
 #[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Board {
+    pub mode: ColumnMode,
+    #[serde(skip_serializing_if = "Schedule::is_default")]
+    pub schedule: Schedule,
+    #[serde(skip_serializing_if = "Models::is_empty")]
+    pub models: Models,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub column_running: bool,
     pub cards: Vec<Card>,
     pub active: Option<u64>,
     last_id: u64,
@@ -44,16 +110,22 @@ pub(crate) struct Board {
 pub(crate) struct Card {
     pub id: u64,
     pub title: String,
+    #[serde(default, skip_serializing_if = "Rules::is_empty")]
+    pub rules: Rules,
     pub details: String,
     pub member: Option<usize>,
     pub status: Status,
     pub last_task: Option<u64>,
+    #[serde(default, skip_serializing_if = "Models::is_empty")]
+    pub models: Models,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub review: Option<Review>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flow_failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report: Option<String>,
 }
 
 /// Evidence retained with the card even after older room rounds are archived.
@@ -77,17 +149,44 @@ pub(crate) struct ReviewStep {
 
 impl Card {
     pub(crate) fn goal(&self) -> String {
-        if self.details.is_empty() {
+        let mut goal = if self.details.is_empty() {
             self.title.clone()
         } else {
             format!("{}\n\n{}", self.title, self.details)
+        };
+        if let Some((_, url)) = self.source.as_ref().and_then(Source::link)
+            && !goal.split_whitespace().any(|word| word == url)
+        {
+            goal.push_str(&format!("\n\nIssue de origem · {url}"));
         }
+        goal
     }
 }
 
 impl Board {
     pub(crate) fn is_empty(&self) -> bool {
-        self.cards.is_empty() && self.active.is_none() && self.last_id == 0
+        self.cards.is_empty()
+            && self.active.is_none()
+            && self.last_id == 0
+            && self.models.is_empty()
+            && self.schedule.is_default()
+            && self.mode == ColumnMode::Automatic
+    }
+
+    pub(crate) fn set_models(&mut self, card: Option<u64>, models: Models) -> Result<(), String> {
+        if self.active.is_some() {
+            return Err("Aguarde o fim da execução para alterar os modelos.".into());
+        }
+        if let Some(id) = card {
+            let i = self.editable_index(id)?;
+            if matches!(self.cards[i].status, Status::Review | Status::Done) {
+                return Err("Reabra o cartão antes de alterar os modelos.".into());
+            }
+            self.cards[i].models = models;
+        } else {
+            self.models = models;
+        }
+        Ok(())
     }
 
     pub(crate) fn create(
@@ -108,15 +207,18 @@ impl Board {
             .checked_add(1)
             .ok_or_else(|| "O quadro esgotou a numeração dos cartões.".to_owned())?;
         self.cards.push(Card {
+            rules: Rules::default(),
             id,
             title: title.to_owned(),
             details: details.to_owned(),
             member,
             status: Status::Todo,
             last_task: None,
+            models: Models::default(),
             source: None,
             review: None,
             flow_failure: None,
+            report: None,
         });
         self.last_id = id;
         Ok(id)
@@ -174,9 +276,10 @@ impl Board {
     pub(crate) fn set_status(&mut self, id: u64, status: Status) -> Result<(), String> {
         let index = self.editable_index(id)?;
         if status == Status::Review && self.cards[index].status != Status::Review {
-            return Err(
-                "O cartão só vai para Para revisar após concluir a validação do lote.".into(),
-            );
+            return Err("O cartão só vai para Para revisar após a validação da entrega.".into());
+        }
+        if self.cards[index].status == Status::Review && status == Status::Done {
+            return Err("Aprove o relatório ou revise a integração antes de concluir.".into());
         }
         self.cards[index].status = status;
         Ok(())
@@ -184,6 +287,9 @@ impl Board {
 
     pub(crate) fn remove(&mut self, id: u64) -> Result<(), String> {
         let index = self.editable_index(id)?;
+        if self.cards.iter().any(|c| c.rules.after.contains(&id)) {
+            return Err("Remova as dependências deste cartão antes de excluí-lo.".into());
+        }
         self.last_id = self.last_id.max(id);
         self.cards.remove(index);
         Ok(())
@@ -217,12 +323,56 @@ impl Board {
         card.member = Some(member);
         card.status = Status::Doing;
         card.review = None;
+        card.report = None;
         card.flow_failure = None;
         self.active = Some(id);
         Ok(())
     }
 
+    pub(crate) fn begin_column(&mut self, id: u64, member: usize) -> Result<(), String> {
+        if !self
+            .get(id)
+            .is_some_and(|c| matches!(c.status, Status::Todo | Status::Blocked))
+        {
+            return Err("Mova o cartão para A fazer antes de iniciar outra execução.".into());
+        }
+        self.begin_as(id, Some(member))?;
+        self.column_running = true;
+        self.cards
+            .iter_mut()
+            .find(|c| c.id == id)
+            .unwrap()
+            .last_task = None;
+        Ok(())
+    }
+
+    pub(crate) fn finish_report(&mut self, task: Option<u64>, report: String) {
+        self.column_running = false;
+        if let Some(id) = self.active.take()
+            && let Some(card) = self.cards.iter_mut().find(|c| c.id == id)
+        {
+            card.status = Status::Review;
+            card.report = Some(report);
+            card.last_task = task;
+        }
+    }
+
+    pub(crate) fn approve_report(&mut self, id: u64) -> Result<(), String> {
+        let i = self.editable_index(id)?;
+        let card = &mut self.cards[i];
+        if card.status != Status::Review
+            || card.report.is_none()
+            || card.review.is_some()
+            || card.flow_failure.is_some()
+        {
+            return Err("Relatório indisponível para aprovação.".into());
+        }
+        card.status = Status::Done;
+        Ok(())
+    }
+
     pub(crate) fn finish(&mut self, success: bool, task: Option<u64>) {
+        self.column_running = false;
         if let Some(id) = self.active.take()
             && let Some(card) = self.cards.iter_mut().find(|card| card.id == id)
         {
@@ -243,6 +393,7 @@ impl Board {
         review: Option<Review>,
         failure: Option<&str>,
     ) {
+        self.column_running = false;
         if let Some(id) = self.active.take()
             && let Some(card) = self.cards.iter_mut().find(|card| card.id == id)
         {
@@ -355,6 +506,64 @@ mod tests {
             }],
             ..Template::default()
         }
+    }
+
+    #[test]
+    fn pinned_card_overrides_board_and_profile_defaults_across_reload() {
+        let mut team = team();
+        let step = &mut team.steps[0];
+        step.skill_entry = Some("SKILL.md".into());
+        step.agent = "claude".into();
+        let mut board = Board::default();
+        let mut choice = ModelChoice::from(&*step);
+        choice.agent = "codex".into();
+        choice.model = Some(serde_json::from_value(json!({"id":"test","name":"Teste"})).unwrap());
+        choice.effort = Some("high".into());
+        board
+            .set_models(None, Models(BTreeMap::from([(0, choice.clone())])))
+            .unwrap();
+        assert!(!board.is_empty());
+        let id = board.create(&team, "Primeiro", "", Some(0)).unwrap();
+        let second = board.create(&team, "Segundo", "", Some(0)).unwrap();
+        let original = ModelChoice::from(&team.steps[0]);
+        board
+            .set_models(Some(id), Models(BTreeMap::from([(0, original.clone())])))
+            .unwrap();
+        let mut restored: Board =
+            serde_json::from_str(&serde_json::to_string(&board).unwrap()).unwrap();
+        let effective = |b: &Board, id| {
+            let plan = b.get(id).unwrap().models.apply(&b.models.apply(&team));
+            assert_eq!(plan.steps[0].skill_entry, team.steps[0].skill_entry);
+            ModelChoice::from(&plan.steps[0])
+        };
+        assert_eq!(effective(&restored, id), original);
+        assert_eq!(effective(&restored, second), choice);
+        restored.set_models(Some(id), Models::default()).unwrap();
+        assert_eq!(effective(&restored, id), choice);
+        restored.set_models(None, Models::default()).unwrap();
+        assert_eq!(effective(&restored, id), original);
+        assert_eq!(team.steps[0].agent, "claude");
+        restored.begin(id).unwrap();
+        assert!(restored.set_models(None, Models::default()).is_err());
+        assert!(restored.set_models(Some(id), Models::default()).is_err());
+    }
+
+    #[test]
+    fn role_choices_only_affect_the_matching_step_and_profile() {
+        let mut team = team();
+        team.steps.push(Step {
+            role: "QA".into(),
+            agent: "codex".into(),
+            ..Default::default()
+        });
+        let mut qa = ModelChoice::from(&team.steps[1]);
+        qa.effort = Some("medium".into());
+        let overrides = Models(BTreeMap::from([(1, qa)]));
+        let plan = overrides.apply(&team);
+        assert!(plan.steps[0] == team.steps[0]);
+        assert_eq!(plan.steps[1].effort.as_deref(), Some("medium"));
+        team.steps[1].agent = "claude".into();
+        assert!(overrides.apply(&team) == team);
     }
 
     #[test]
@@ -501,6 +710,53 @@ mod tests {
         let mut stale: Board = serde_json::from_value(json!({ "active": 999 })).unwrap();
         stale.finish(false, None);
         assert!(stale.is_empty());
+    }
+
+    #[test]
+    fn column_execution_is_explicit_and_never_restarts_after_restoration() {
+        let mut room = crate::team::room::Room::new(team(), "local".into());
+        let board = &mut room.board;
+        let id = board.create(&room.team, "Primeiro", "", None).unwrap();
+        assert_eq!(board.mode, ColumnMode::Automatic);
+        board.set_status(id, Status::Doing).unwrap();
+        assert!(!board.column_running);
+        assert!(board.begin_column(id, 0).is_err());
+        board.set_status(id, Status::Todo).unwrap();
+        board.begin_column(id, 0).unwrap();
+        assert!(board.begin_column(id, 0).is_err());
+        let mut restored: crate::team::room::Room =
+            serde_json::from_value(serde_json::to_value(&room).unwrap()).unwrap();
+        restored.interrupt();
+        assert!(!restored.board.column_running);
+        assert_eq!(restored.board.get(id).unwrap().status, Status::Blocked);
+        assert!(restored.board.get(id).unwrap().flow_failure.is_some());
+        restored.board.begin_column(id, 0).unwrap();
+        restored.board.finish_report(Some(12), "Diagnóstico".into());
+        assert!(restored.board.set_status(id, Status::Done).is_err());
+        restored.board.approve_report(id).unwrap();
+        assert_eq!(restored.board.get(id).unwrap().status, Status::Done);
+        assert!(restored.board.approve_report(id).is_err());
+    }
+
+    #[test]
+    fn room_mode_and_canonical_issue_link_survive_reload() {
+        let mut board = Board::default();
+        board.mode = ColumnMode::Confirm;
+        assert!(!board.is_empty());
+        let url = "https://gitlab.example.com/grupo/demo/-/issues/71";
+        let issue = Issue {
+            title: "Cadastro".into(),
+            details: "Descrição".into(),
+            shortened: false,
+            source: serde_json::from_value(json!({"url":url,"labels":[]})).unwrap(),
+        };
+        board.import_issues(&team(), &[issue]).unwrap();
+        let mut restored: Board =
+            serde_json::from_value(serde_json::to_value(&board).unwrap()).unwrap();
+        assert_eq!(restored.mode, ColumnMode::Confirm);
+        assert!(restored.cards[0].goal().contains(url));
+        restored.cards[0].details = url.into();
+        assert_eq!(restored.cards[0].goal().matches(url).count(), 1);
     }
 
     #[test]

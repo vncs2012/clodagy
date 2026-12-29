@@ -60,8 +60,9 @@ impl App {
                 .state
                 .projects
                 .iter()
-                .filter_map(|p| p.team_view(live.room))
-                .find(|r| r.parent == parent)
+                .filter_map(|p| p.sessions.get(&parent).map(|_| p))
+                .find_map(|p| p.team_view(live.room))
+                .filter(|r| r.parent == parent)
             else {
                 continue;
             };
@@ -71,6 +72,23 @@ impl App {
                     .filter(|s| s.state == State::Running)
                     .filter_map(|s| s.task),
             );
+        }
+        for &(parent, card) in self.teams.siblings.keys() {
+            if let Some(run) = self.state.projects.iter().find_map(|p| {
+                p.sessions
+                    .get(&parent)?
+                    .team_chat
+                    .as_ref()?
+                    .parallel
+                    .get(&card)
+            }) {
+                ids.extend(
+                    run.steps
+                        .iter()
+                        .filter(|s| s.state == State::Running)
+                        .filter_map(|s| s.task),
+                );
+            }
         }
         ids
     }
@@ -192,6 +210,7 @@ impl App {
                 &label,
                 &self.state.projects[d.project].name(),
                 Notice::TeamDecision,
+                self.state.hide_notification_names,
             );
         }
         self.teams.decisions = pending;
@@ -204,6 +223,32 @@ impl App {
             && self.dialog.is_none()
             && !self.inbox.searching()
             && ctx.input(|i| i.focused && i.viewport().minimized != Some(true))
+    }
+
+    pub(super) fn notify_column(
+        &mut self,
+        ctx: &egui::Context,
+        index: usize,
+        id: u64,
+        card: u64,
+        approved: bool,
+    ) {
+        if self.viewing_team(ctx, index, id) {
+            return;
+        }
+        let status = if approved {
+            "Para revisar"
+        } else {
+            "Bloqueado"
+        };
+        self.notifications.post(
+            ctx,
+            id,
+            &format!("Cartão #{card} · {status}"),
+            &self.state.projects[index].name(),
+            Notice::TeamFinished { complete: approved },
+            self.state.hide_notification_names,
+        );
     }
 
     pub(super) fn notify_team_finished(
@@ -230,6 +275,7 @@ impl App {
             Notice::TeamFinished {
                 complete: done == run.steps.len(),
             },
+            self.state.hide_notification_names,
         );
     }
 

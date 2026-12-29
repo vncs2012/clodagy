@@ -235,7 +235,7 @@ fn descendants(steps: &[Step], index: usize) -> Vec<bool> {
     branch
 }
 
-pub(super) fn ancestors(steps: &[Step], index: usize) -> Vec<bool> {
+pub(crate) fn ancestors(steps: &[Step], index: usize) -> Vec<bool> {
     let mut ancestors = vec![false; steps.len()];
     ancestors[index] = true;
     for i in (0..=index).rev() {

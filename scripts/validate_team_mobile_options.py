@@ -56,7 +56,7 @@ class OptionsFixture(RemoteFixture, BoardChat):
     def prepare_card(self):
         self.key("ctrl+alt+e")
         self.open_board()
-        self.click(320, 485)  # Preparar rodada no primeiro cartão da sala.
+        self.click(320, 382)  # Preparar rodada, na parte inferior do cartão.
         wait(lambda: self.room().get("pending"))
         assert self.cards()[CARD]["status"] == "Todo" and not self.turns()
         self.capture("01-cartao-preparado")

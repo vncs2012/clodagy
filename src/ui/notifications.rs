@@ -84,6 +84,7 @@ impl Notifications {
         name: &str,
         project: &str,
         kind: Notice,
+        hide_names: bool,
     ) {
         if self
             .requests
@@ -106,7 +107,7 @@ impl Notifications {
                 }
             });
         }
-        let body = format!("{}\n{}", plain_text(name), plain_text(project));
+        let body = notification_body(name, project, hide_names);
         let _ = self
             .requests
             .as_ref()
@@ -157,6 +158,13 @@ impl App {
         }
         super::activation::show_window(ctx, frame, click.token);
     }
+}
+
+fn notification_body(name: &str, project: &str, hide_names: bool) -> String {
+    if hide_names {
+        return String::new();
+    }
+    format!("{}\n{}", plain_text(name), plain_text(project))
 }
 
 fn plain_text(text: &str) -> String {
@@ -345,6 +353,36 @@ fn handle_signal(pending: &mut HashMap<(String, u32), Click>, message: Message) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_notice_privacy_preserves_legacy_profiles_and_saved_choices() {
+        use crate::workspace::Workspace;
+        let mut state = Workspace::default();
+        assert!(state.hide_notification_names);
+        let previous: Workspace = serde_json::from_str(r#"{"version":3}"#).unwrap();
+        assert!(!previous.hide_notification_names);
+        for hide in [false, true] {
+            state.hide_notification_names = hide;
+            let saved = serde_json::to_vec(&state).unwrap();
+            let restored: Workspace = serde_json::from_slice(&saved).unwrap();
+            assert_eq!(restored.hide_notification_names, hide);
+        }
+    }
+
+    #[test]
+    fn private_notices_omit_the_whole_label_and_project() {
+        for label in [
+            "Tarefa privada",
+            "Equipe · Revisor",
+            "Cartão #42 · Bloqueado",
+        ] {
+            assert!(notification_body(label, "Cliente", true).is_empty());
+        }
+        assert_eq!(
+            notification_body("Revisar\t", "Oficina\n", false),
+            "Revisar\nOficina"
+        );
+    }
 
     #[test]
     fn team_updates_replace_only_their_own_card_and_never_a_permission_request() {

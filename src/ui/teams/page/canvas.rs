@@ -367,8 +367,7 @@ impl Canvas {
                 .filter(|&to| to != from)
                 .map(|to| (to, check_connection(team, from, to).is_ok()))
         });
-        let light = !ui.visuals().dark_mode;
-        let colors = Colors::new(light);
+        let colors = Colors::new(ui);
         let p = ui.painter().with_clip_rect(visible);
         paint_background(&p, area, &self.view, &colors);
         for (index, wire) in wires.iter().enumerate() {
@@ -592,26 +591,23 @@ struct Colors {
 }
 
 impl Colors {
-    fn new(light: bool) -> Self {
-        let rgb = |light_rgb: [u8; 3], dark_rgb: [u8; 3]| {
-            let [r, g, b] = if light { light_rgb } else { dark_rgb };
-            Color32::from_rgb(r, g, b)
-        };
+    fn new(ui: &Ui) -> Self {
+        let light = !ui.visuals().dark_mode;
         Self {
             light,
-            surface: rgb([234, 236, 240], [18, 20, 24]),
-            dot: rgb([200, 205, 212], [45, 50, 60]),
+            surface: style::rail(light),
+            dot: style::line(light).gamma_multiply(0.7),
             line: style::line(light),
-            card: rgb([249, 250, 252], [29, 32, 38]),
-            card_selected: rgb([232, 241, 253], [30, 43, 61]),
-            number_bg: rgb([231, 235, 241], [40, 45, 55]),
-            number_active: rgb([210, 227, 250], [45, 65, 90]),
-            ink: rgb([38, 45, 56], [229, 234, 243]),
+            card: style::surface(light),
+            card_selected: ui.visuals().selection.bg_fill,
+            number_bg: style::line(light).gamma_multiply(0.5),
+            number_active: ui.visuals().selection.bg_fill,
+            ink: ui.visuals().text_color(),
             sub: style::muted(light),
             accent: style::accent(light),
-            connection: rgb([79, 115, 157], [134, 171, 216]),
-            wire: rgb([123, 136, 154], [107, 120, 139]),
-            invalid: rgb([158, 62, 52], [249, 153, 142]),
+            connection: style::accent(light),
+            wire: style::muted(light).gamma_multiply(0.78),
+            invalid: ui.visuals().warn_fg_color,
         }
     }
 }
@@ -695,6 +691,16 @@ fn paint_card(p: &Painter, colors: &Colors, scale: f32, rect: Rect, card: CardPa
         Stroke::new(border_width, border),
         StrokeKind::Inside,
     );
+    if accented {
+        p.rect_filled(
+            Rect::from_min_size(
+                rect.left_top() + vec2(1.5 * scale, 9. * scale),
+                vec2(3. * scale, (rect.height() - 18. * scale).max(1.)),
+            ),
+            2.,
+            colors.accent,
+        );
+    }
     let at = |x, y| rect.min + vec2(x * scale, y * scale);
     let number = Rect::from_min_size(at(13., 13.), Vec2::splat(25. * scale));
     p.rect_filled(

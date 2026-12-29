@@ -9,11 +9,13 @@ use crate::{
 use std::path::PathBuf;
 mod board;
 mod finish;
+mod inbox;
 pub(super) mod messages;
 mod overview;
 pub(super) use overview::Overview;
 mod people;
 mod project;
+mod summary;
 pub(super) use people::comments;
 mod workspace;
 pub(super) use workspace::Layout;
@@ -21,6 +23,7 @@ pub(super) use workspace::Layout;
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Tab {
     #[default]
+    Summary,
     Chat,
     Flow,
     Activity,
@@ -28,16 +31,30 @@ pub(super) enum Tab {
     Board,
     People,
     Messages,
+    Decisions,
 }
 
 impl Tab {
-    pub(super) fn for_run(run: &Run) -> Self {
-        if run.active() || run.steps.iter().any(|step| step.state != State::Done) {
-            Self::Flow
-        } else {
-            Self::Chat
-        }
+    pub(super) fn for_run(_run: &Run) -> Self {
+        Self::Summary
     }
+}
+
+fn decisions_button(ui: &mut Ui, count: usize, active: bool) -> egui::Response {
+    let (title, color) = if count > 0 {
+        (format!("Decisões · {count}"), ui.visuals().warn_fg_color)
+    } else {
+        (
+            "Decisões".to_owned(),
+            style::accent(!ui.visuals().dark_mode),
+        )
+    };
+    ui.add(
+        egui::Button::new(RichText::new(title).strong().color(color))
+            .corner_radius(7)
+            .selected(active),
+    )
+    .on_hover_text("Ver planos, liberações, permissões, bloqueios e revisões desta sala")
 }
 
 pub(super) struct Setup {
@@ -69,7 +86,7 @@ impl App {
                 self.catalog
                     .agents
                     .iter()
-                    .filter(|a| a.family != "opencode" && Adapter::for_agent(a).is_some())
+                    .filter(|a| !a.interactive_only() && Adapter::for_agent(a).is_some())
                     .min_by_key(|a| a.id != self.state.selected_agent)
                     .map_or_else(String::new, |a| a.id.clone())
             },
@@ -126,7 +143,9 @@ impl App {
         e.before_import = None;
         e.show_run = room.is_none();
         e.focus_chat = false;
-        if decision != Some(DecisionKind::Plan) {
+        if decision == Some(DecisionKind::Plan) {
+            e.tab = Tab::Chat;
+        } else {
             e.tab = Tab::Flow;
             e.focus_step = match decision {
                 Some(DecisionKind::Release(i) | DecisionKind::Verdict(i)) => Some(i),
@@ -158,7 +177,7 @@ impl App {
         e.room = chat.then_some(id);
         e.workspace.reset_selection();
         e.focus_step = None;
-        e.tab = Tab::Chat;
+        e.tab = e.workspace.last_tab(e.room);
         e.library = false;
         e.project = Some(index);
         e.focus_chat = true;
@@ -233,6 +252,108 @@ impl App {
         }
     }
 
+    fn room_fields(&self, ui: &mut Ui, e: &mut Editor, s: &mut Setup) {
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            style::eyebrow(ui, "EQUIPE");
+            egui::ComboBox::from_id_salt("setup-team")
+                .width(ui.available_width())
+                .truncate()
+                .selected_text(format!("{}  ·  {} {}", e.template.name, e.template.steps.len(), if e.template.steps.len() == 1 {
+                        "etapa"
+                    } else {
+                        "etapas"
+                    }))
+                .show_ui(ui, |ui| {
+                    for (i, t) in self.state.teams.iter().enumerate() {
+                        if ui.selectable_label(e.selected == Some(i), &t.name).clicked() {
+                            if s.chat && t.runs_skill() {
+                                s.coordinator.clone_from(&t.steps[0].agent);
+                            }
+                            e.load(Some(i), t.clone());
+                            s.selected = 0;
+                        }
+                    }
+                    if self.state.teams.is_empty() {
+                        ui.weak("Use o editor para salvar outras equipes.");
+                    }
+                });
+            ui.add_space(6.);
+            ui.strong("Nome da conversa");
+            ui.add(TextEdit::singleline(&mut s.name).desired_width(f32::INFINITY).hint_text(&e.template.name).char_limit(96));
+            ui.add_space(6.);
+            ui.strong("Projeto");
+            egui::ComboBox::from_id_salt("setup-folder")
+                .width(ui.available_width())
+                .truncate()
+                .selected_text(s.folder.as_ref().map_or_else(|| "Sem projeto".to_owned(), |p| p.display().to_string()))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut s.folder, None, "Sem projeto");
+                    for p in self.state.projects.iter().filter(|p| !p.standalone) {
+                        ui.selectable_value(&mut s.folder, Some(p.dir.clone()), p.name()).on_hover_text(p.dir.display().to_string());
+                    }
+                });
+            if s.folder.is_none() {
+                ui.weak("Esta conversa terá uma pasta própria. Você pode vinculá-la a um projeto mais tarde.");
+            }
+            ui.add_space(6.);
+            ui.strong(if s.chat { "Orquestrador" } else { "Perfil da conversa principal" });
+            let caption = self.catalog.agents.iter().find(|a| a.id == s.coordinator).map_or_else(|| "Escolher perfil".into(), Agent::caption);
+            egui::ComboBox::from_id_salt("setup-coordinator").width(ui.available_width()).truncate().selected_text(caption).show_ui(ui, |ui| {
+                for a in self.catalog.agents.iter().filter(|a| Adapter::for_agent(a).is_some() && !a.interactive_only()) {
+                    ui.selectable_value(&mut s.coordinator, a.id.clone(), a.caption());
+                }
+            });
+        });
+    }
+
+    fn role_preview(&self, ui: &mut Ui, e: &Editor, s: &mut Setup) -> bool {
+        if let Err(reason) = e.template.validate() {
+            ui.colored_label(ui.visuals().error_fg_color, reason);
+            return false;
+        }
+        let steps = &e.template.steps;
+        s.selected = s.selected.min(steps.len() - 1);
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            style::section_title(ui, style::Icon::Team, "Papéis da equipe");
+            ui.add_space(4.);
+            egui::ScrollArea::vertical()
+                .id_salt("room-step-choices")
+                .max_height(185.)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for (index, step) in steps.iter().enumerate() {
+                        ui.push_id(index, |ui| {
+                            if style::list_row(ui, &format!("{:02}    {}", index + 1, step.role), None, index == s.selected).clicked() {
+                                s.selected = index;
+                            }
+                        });
+                    }
+                });
+            ui.separator();
+            let step = &steps[s.selected];
+            ui.horizontal_wrapped(|ui| {
+                let label = if step.after.is_empty() { "Sem dependências".into() } else { dependencies(&step.after) };
+                ui.colored_label(style::accent(!ui.visuals().dark_mode), label);
+                if step.requires_approval {
+                    ui.weak("Requer liberação");
+                }
+                if step.requires_verdict {
+                    ui.weak("Requer parecer");
+                }
+            });
+            if s.chat && step.skill_entry.is_some() && step.agent != s.coordinator {
+                ui.weak("A skill usará o modelo e o esforço padrão do perfil escolhido para esta conversa.");
+            } else if let Some(a) = self.catalog.agents.iter().find(|a| a.id == step.agent) {
+                ui.add(egui::Label::new(executor(step, a)).wrap());
+            } else {
+                ui.colored_label(ui.visuals().warn_fg_color, "Perfil indisponível");
+            }
+        });
+        true
+    }
+
     pub(super) fn room_setup(&mut self, ui: &mut Ui, e: &mut Editor, s: &mut Setup) -> bool {
         let mut close = false;
         ui.horizontal_wrapped(|ui| {
@@ -261,78 +382,17 @@ impl App {
             "Crie a conversa principal e revise o objetivo antes de iniciar as etapas."
         });
         ui.add_space(13.);
-        style::settings_card(ui).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.label("Equipe");
-            egui::ComboBox::from_id_salt("setup-team")
-                .width(ui.available_width())
-                .truncate()
-                .selected_text(format!("{}  ·  {} {}", e.template.name, e.template.steps.len(), if e.template.steps.len() == 1 {
-                        "etapa"
-                    } else {
-                        "etapas"
-                    }))
-                .show_ui(ui, |ui| {
-                    for (i, t) in self.state.teams.iter().enumerate() {
-                        if ui.selectable_label(e.selected == Some(i), &t.name).clicked() {
-                            if s.chat && t.runs_skill() {
-                                s.coordinator.clone_from(&t.steps[0].agent);
-                            }
-                            e.load(Some(i), t.clone());
-                            s.selected = 0;
-                        }
-                    }
-                    if self.state.teams.is_empty() {
-                        ui.weak("Use o editor para salvar outras equipes.");
-                    }
-                });
-            ui.add_space(6.);
-            ui.label("Nome da conversa");
-            ui.add(TextEdit::singleline(&mut s.name).desired_width(f32::INFINITY).hint_text(&e.template.name).char_limit(96));
-            ui.add_space(6.);
-            ui.label("Projeto");
-            egui::ComboBox::from_id_salt("setup-folder")
-                .width(ui.available_width())
-                .truncate()
-                .selected_text(s.folder.as_ref().map_or_else(|| "Sem projeto".to_owned(), |p| p.display().to_string()))
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut s.folder, None, "Sem projeto");
-                    for p in self.state.projects.iter().filter(|p| !p.standalone) {
-                        ui.selectable_value(&mut s.folder, Some(p.dir.clone()), p.name()).on_hover_text(p.dir.display().to_string());
-                    }
-                });
-            if s.folder.is_none() {
-                ui.weak("Esta conversa terá uma pasta própria. Você pode vinculá-la a um projeto mais tarde.");
-            }
-            ui.add_space(6.);
-            ui.label(if s.chat { "Orquestrador" } else { "Perfil da conversa principal" });
-            let caption = self.catalog.agents.iter().find(|a| a.id == s.coordinator).map_or_else(|| "Escolher perfil".into(), Agent::caption);
-            egui::ComboBox::from_id_salt("setup-coordinator").width(ui.available_width()).truncate().selected_text(caption).show_ui(ui, |ui| {
-                for a in self.catalog.agents.iter().filter(|a| Adapter::for_agent(a).is_some() && a.family != "opencode") {
-                    ui.selectable_value(&mut s.coordinator, a.id.clone(), a.caption());
-                }
-            });
-        });
-        ui.add_space(12.);
-        let valid = e.template.validate();
-        if let Err(reason) = &valid {
-            ui.colored_label(ui.visuals().error_fg_color, reason);
+        let valid = if ui.available_width() >= 810. {
+            ui.columns(2, |cols| {
+                self.room_fields(&mut cols[0], e, s);
+                self.role_preview(&mut cols[1], e, s)
+            })
         } else {
-            ui.horizontal_wrapped(|ui| {
-                ui.strong("Papéis");
-                for (i, step) in e.template.steps.iter().enumerate() {
-                    ui.selectable_value(&mut s.selected, i, &step.role);
-                }
-            });
-            let step = &e.template.steps[s.selected.min(e.template.steps.len() - 1)];
-            if s.chat && step.skill_entry.is_some() && step.agent != s.coordinator {
-                ui.weak("A skill usará o modelo e o esforço padrão do perfil escolhido para esta conversa.");
-            } else if let Some(a) = self.catalog.agents.iter().find(|a| a.id == step.agent) {
-                ui.weak(executor(step, a));
-            } else {
-                ui.weak("Perfil indisponível");
-            }
-        }
+            self.room_fields(ui, e, s);
+            ui.add_space(8.);
+            self.role_preview(ui, e, s)
+        };
+        ui.add_space(12.);
         if s.chat && e.template.runs_skill() {
             ui.weak("O orquestrador executa a skill local após sua revisão. A equipe salva permanece igual.");
         } else if s.chat {
@@ -341,7 +401,7 @@ impl App {
         ui.add_space(10.);
         let mut start = false;
         let available = self.catalog.agents.iter().any(|a| {
-            a.id == s.coordinator && a.family != "opencode" && Adapter::for_agent(a).is_some()
+            a.id == s.coordinator && !a.interactive_only() && Adapter::for_agent(a).is_some()
         });
         if !available {
             ui.colored_label(
@@ -357,7 +417,7 @@ impl App {
                 } else {
                     "Preparar execução"
                 },
-                valid.is_ok() && self.scan.is_none() && available,
+                valid && self.scan.is_none() && available,
             )
             .clicked();
             close |= ui.button("Cancelar").clicked();
@@ -418,9 +478,14 @@ impl App {
                         .team_chat = Some(Room::new(e.template.clone(), s.coordinator.clone()));
                 }
                 self.enter_room(e, index, id, s.chat);
-                if s.chat && s.open_board {
-                    e.tab = Tab::Board;
-                    e.focus_chat = false;
+                if s.chat {
+                    if s.open_board {
+                        e.tab = Tab::Board;
+                        e.focus_chat = false;
+                    } else {
+                        e.tab = Tab::Chat;
+                        e.focus_chat = true;
+                    }
                 }
                 if !s.chat {
                     e.library = true;
@@ -476,7 +541,9 @@ impl App {
         }
         let width = ui.available_width();
         let wide_groups = width >= 805.;
-        let wide_round = width >= 1080. && e.tab == Tab::Chat;
+        e.workspace.remember_tab(e.room, e.tab);
+        let wide_round =
+            width >= 1080. && ui.ctx().screen_rect().height() >= 820. && e.tab == Tab::Chat;
         if wide_groups {
             self.group_rail(ui, e, Some(id));
             if changed(self, e) {
@@ -572,55 +639,231 @@ impl App {
                     .is_some_and(|m| m.parent_task == Some(id))
             })
             .unwrap_or(id);
-        let others_have_unread = !wide_groups
-            && self
-                .state
-                .projects
-                .iter()
-                .flat_map(|p| &p.sessions)
-                .any(|(&task, meta)| {
-                    e.room != Some(task)
-                        && meta
-                            .team_chat
-                            .as_ref()
-                            .is_some_and(|room| room.mailbox.unread() > 0)
+        let count = self.room_queue(id, e.room).len();
+        let compact = !wide_groups
+            || ui.available_width() < 805.
+            || ui.ctx().screen_rect().height() < 580.
+            || matches!(e.tab, Tab::Board | Tab::Flow | Tab::Decisions);
+        if compact {
+            let mut exit = false;
+            let mut create = false;
+            let mut manage = false;
+            let mut reopen = false;
+            let mut new_round = false;
+            let mut open_task = None;
+            let mut tab = None;
+            let mut agents = false;
+            let mut link_project = false;
+            ui.horizontal(|ui| {
+                let title_width = (ui.available_width() - 244.).max(64.);
+                ui.allocate_ui_with_layout(
+                    egui::vec2(title_width, 32.),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        if title_width >= 460. && !standalone {
+                            ui.allocate_ui(egui::vec2((title_width * 0.27).min(180.), 26.), |ui| {
+                                ui.add(
+                                    egui::Label::new(RichText::new(&project_name).weak())
+                                        .truncate(),
+                                )
+                                .on_hover_text(&path);
+                            });
+                            ui.weak("/");
+                        }
+                        ui.add(
+                            egui::Label::new(RichText::new(&name).font(style::title_font(19.)))
+                                .truncate(),
+                        )
+                        .on_hover_text(format!("{name} · {description}"));
+                        if closed && ui.available_width() > 130. {
+                            ui.weak("Equipe finalizada");
+                        }
+                    },
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let popup = ui.make_persistent_id(("room-actions", id));
+                    let trigger = ui.button(if wide_groups {
+                        "Ações da sala"
+                    } else {
+                        "Sala e abas…"
+                    });
+                    if trigger.clicked() {
+                        ui.memory_mut(|memory| memory.toggle_popup(popup));
+                    }
+                    egui::popup::popup_below_widget(
+                        ui,
+                        popup,
+                        &trigger,
+                        egui::popup::PopupCloseBehavior::CloseOnClick,
+                        |ui| {
+                            ui.set_min_width(248.);
+                            egui::ScrollArea::vertical()
+                                .max_height((ui.ctx().screen_rect().height() - 110.).max(120.))
+                                .show(ui, |ui| {
+                                    ui.set_width(ui.available_width());
+                                    ui.weak(format!("{project_name} · {description}"));
+                                    ui.separator();
+                                    if !wide_groups {
+                                        for (destination, label) in [
+                                            (Tab::Summary, "Resumo"),
+                                            (Tab::Chat, "Conversa"),
+                                            (Tab::Board, "Quadro"),
+                                            (Tab::Flow, "Fluxo"),
+                                            (Tab::Activity, "Atividade"),
+                                            (Tab::History, "Histórico"),
+                                            (Tab::People, "Pessoas"),
+                                            (Tab::Decisions, "Decisões"),
+                                        ] {
+                                            if ui
+                                                .selectable_label(
+                                                    e.tab == destination
+                                                        && e.workspace.agent.is_none(),
+                                                    label,
+                                                )
+                                                .clicked()
+                                            {
+                                                tab = Some(destination);
+                                                ui.memory_mut(|memory| memory.close_popup());
+                                            }
+                                        }
+                                        if e.room.is_some()
+                                            && ui
+                                                .selectable_label(
+                                                    e.tab == Tab::Messages
+                                                        && e.workspace.agent.is_none(),
+                                                    "Mensagens",
+                                                )
+                                                .clicked()
+                                        {
+                                            tab = Some(Tab::Messages);
+                                            ui.memory_mut(|memory| memory.close_popup());
+                                        }
+                                        if ui
+                                            .selectable_label(
+                                                e.workspace.agent.is_some(),
+                                                "Agentes",
+                                            )
+                                            .clicked()
+                                        {
+                                            agents = true;
+                                            ui.memory_mut(|memory| memory.close_popup());
+                                        }
+                                        ui.separator();
+                                    }
+                                    if ui.button("‹ Biblioteca").clicked() {
+                                        exit = true;
+                                        ui.memory_mut(|memory| memory.close_popup());
+                                    }
+                                    if standalone
+                                        && principal
+                                        && ui.button("Vincular projeto…").clicked()
+                                    {
+                                        link_project = true;
+                                        ui.memory_mut(|memory| memory.close_popup());
+                                    }
+                                    if !wide_groups && ui.button("Grupos e agentes").clicked() {
+                                        e.workspace.groups_open = !e.workspace.groups_open;
+                                        e.workspace.round_expanded = false;
+                                        ui.memory_mut(|memory| memory.close_popup());
+                                    }
+                                    if ui.button("+ Nova conversa").clicked() {
+                                        create = true;
+                                        ui.memory_mut(|memory| memory.close_popup());
+                                    }
+                                    if ui.button("Gerenciar equipes").clicked() {
+                                        manage = true;
+                                        ui.memory_mut(|memory| memory.close_popup());
+                                    }
+                                    e.machines.button(ui);
+                                    if ui.button("Painel da rodada").clicked() {
+                                        e.workspace.round_expanded = !e.workspace.round_expanded;
+                                        e.workspace.groups_open = false;
+                                        ui.memory_mut(|memory| memory.close_popup());
+                                    }
+                                    if principal && ui.button("Abrir orquestrador").clicked() {
+                                        open_task = Some(principal_task);
+                                        ui.memory_mut(|memory| memory.close_popup());
+                                    }
+                                    if closed && ui.button("Reabrir equipe").clicked() {
+                                        reopen = true;
+                                        ui.memory_mut(|memory| memory.close_popup());
+                                    }
+                                    if ready_for_next
+                                        && ui
+                                            .button(if e.room.is_some() {
+                                                "Responder"
+                                            } else {
+                                                "+ Nova execução"
+                                            })
+                                            .clicked()
+                                    {
+                                        new_round = true;
+                                        ui.memory_mut(|memory| memory.close_popup());
+                                    }
+                                });
+                        },
+                    );
+                    if decisions_button(ui, count, e.tab == Tab::Decisions).clicked() {
+                        tab = Some(Tab::Decisions);
+                    }
                 });
+            });
+            if exit {
+                e.room = None;
+                e.error = None;
+                e.library = true;
+                e.tab = Tab::Chat;
+                e.show_run = false;
+                e.focus_step = None;
+                e.workspace.reset_selection();
+                return false;
+            }
+            if link_project {
+                self.dialog = Some(Dialog::LinkProject(project_link::Form::new(id)));
+            }
+            if create {
+                self.setup_group(e, e.room);
+                return false;
+            }
+            if manage {
+                e.managing = true;
+            }
+            if let Some(tab) = tab {
+                e.tab = tab;
+                e.workspace.agent = None;
+                e.error = None;
+            }
+            if agents {
+                e.tab = Tab::Chat;
+                e.workspace.agent = Some(workspace::Member::Coordinator);
+                e.error = None;
+            }
+            if let Some(task) = open_task {
+                self.open_inbox_task(task);
+            }
+            if reopen {
+                match self.team_change(index, id, e.room.is_some()) {
+                    Ok(change) => self.apply_team_change(change),
+                    Err(reason) => self.notice = Some(reason.into()),
+                }
+                return false;
+            }
+            if new_round && e.room.is_none() {
+                self.new_project_run(e);
+                return false;
+            }
+            if new_round {
+                self.prepare_room_round(e, id);
+            }
+            ui.separator();
+            return true;
+        }
         let mut exit = false;
-        let mut create = false;
         ui.horizontal_wrapped(|ui| {
             exit = ui.small_button("‹ Biblioteca").clicked();
             ui.weak(&project_name).on_hover_text(&path);
-            if !wide_groups
-                && ui
-                    .small_button(if others_have_unread {
-                        "Grupos e agentes •"
-                    } else {
-                        "Grupos e agentes"
-                    })
-                    .on_hover_text(if others_have_unread {
-                        "Há novas mensagens em outras salas."
-                    } else {
-                        "Mostrar grupos e agentes"
-                    })
-                    .clicked()
-            {
-                e.workspace.groups_open = !e.workspace.groups_open;
-                e.workspace.round_expanded = false;
-            }
             if standalone && principal && ui.small_button("Vincular projeto…").clicked() {
                 self.dialog = Some(Dialog::LinkProject(project_link::Form::new(id)));
-            }
-            create = ui.small_button("+ Nova conversa").clicked();
-            if ui
-                .small_button(if wide_round {
-                    "Gerenciar"
-                } else {
-                    "Gerenciar equipes"
-                })
-                .on_hover_text("Gerenciar equipes")
-                .clicked()
-            {
-                e.managing = true;
             }
             e.machines.button(ui);
             if ui
@@ -638,6 +881,13 @@ impl App {
                     e.workspace.groups_open = false;
                 }
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if decisions_button(ui, count, false).clicked() {
+                    e.tab = Tab::Decisions;
+                    e.workspace.agent = None;
+                    e.error = None;
+                }
+            });
         });
         if exit {
             e.room = None;
@@ -647,10 +897,6 @@ impl App {
             e.show_run = false;
             e.focus_step = None;
             e.workspace.reset_selection();
-            return false;
-        }
-        if create {
-            self.setup_group(e, e.room);
             return false;
         }
         ui.add_space(7.);
@@ -684,67 +930,8 @@ impl App {
                 };
             }
         });
-        let unread = room.map(|room| room.mailbox.unread());
-        let principal_above = principal && room.is_some() && ui.available_width() < 765.;
-        if principal_above {
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(description);
-                if ui.small_button("Abrir orquestrador").clicked() {
-                    self.open_inbox_task(principal_task);
-                }
-            });
-        } else {
-            ui.weak(description);
-        }
+        ui.weak(description);
         ui.add_space(5.);
-        let compact_action = ui.available_width() < 650.;
-        ui.horizontal_wrapped(|ui| {
-            for (tab, label) in [
-                (Tab::Chat, "Conversa"),
-                (Tab::Flow, "Fluxo"),
-                (Tab::Activity, "Atividade"),
-                (Tab::History, "Histórico"),
-                (Tab::Board, "Quadro"),
-                (Tab::People, "Pessoas"),
-            ] {
-                let selected = e.tab == tab && e.workspace.agent.is_none();
-                if ui.selectable_label(selected, label).clicked() {
-                    e.tab = tab;
-                    e.workspace.agent = None;
-                    e.error = None;
-                }
-            }
-            if let Some(unread) = unread {
-                let label = if unread == 0 {
-                    "Mensagens".into()
-                } else {
-                    format!("Mensagens ({unread})")
-                };
-                let selected = e.tab == Tab::Messages && e.workspace.agent.is_none();
-                if ui.selectable_label(selected, label).clicked() {
-                    e.tab = Tab::Messages;
-                    e.workspace.agent = None;
-                    e.error = None;
-                }
-            }
-            if principal_above {
-                return;
-            }
-            ui.separator();
-            let title = if e.room.is_some() {
-                "Abrir orquestrador"
-            } else {
-                "Conversa principal"
-            };
-            if principal
-                && ui
-                    .small_button(if compact_action { "Principal" } else { title })
-                    .on_hover_text(title)
-                    .clicked()
-            {
-                self.open_inbox_task(principal_task);
-            }
-        });
         if reopen {
             match self.team_change(index, id, e.room.is_some()) {
                 Ok(change) => self.apply_team_change(change),
@@ -757,25 +944,34 @@ impl App {
             return false;
         }
         if new_round {
-            let room = self.room_data_mut(index, id).unwrap();
-            if !room.team.runs_skill() && room.draft.trim().is_empty() {
-                room.draft = "@todos ".into();
-                self.dirty = true;
-            }
-            e.tab = Tab::Chat;
-            e.workspace.agent = None;
-            e.focus_chat = true;
-            e.focus_step = None;
-            e.error = None;
+            self.prepare_room_round(e, id);
         }
         ui.separator();
         true
+    }
+
+    pub(super) fn prepare_room_round(&mut self, e: &mut Editor, id: u64) {
+        let index = self.state.current;
+        let Some(room) = self.room_data_mut(index, id) else {
+            return;
+        };
+        if !room.team.runs_skill() && room.draft.trim().is_empty() {
+            room.draft = "@todos ".into();
+            self.dirty = true;
+        }
+        e.tab = Tab::Chat;
+        e.workspace.agent = None;
+        e.focus_chat = true;
+        e.focus_step = None;
+        e.error = None;
     }
 
     fn workspace_body(&mut self, ui: &mut Ui, e: &mut Editor, id: u64, review: bool) {
         let index = self.state.current;
         let has_run = self.state.projects[index].team_view(e.room).is_some();
         match e.tab {
+            Tab::Decisions => self.room_decisions(ui, e, id),
+            Tab::Summary => self.room_summary(ui, e, id),
             Tab::People => self.people_page(ui, e, id),
             Tab::Messages if e.room.is_some() => self.messages_page(ui, e, id),
             Tab::Messages => self.project_conversation(ui, e, id),
@@ -799,7 +995,20 @@ impl App {
             Tab::Flow if has_run => self.room_receipt(ui, e),
             Tab::Activity if has_run => self.team_activity(ui, e),
             Tab::Activity => {
-                ui.weak("As operações dos agentes aparecem aqui quando a rodada começa.");
+                style::settings_card(ui).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    style::section_title(ui, style::Icon::Clock, "Atividade da rodada");
+                    ui.add_space(6.);
+                    ui.strong("Nenhuma operação registrada");
+                    ui.weak(
+                        "Quando a rodada começar, acompanhe aqui o que cada agente está fazendo.",
+                    );
+                    ui.add_space(8.);
+                    if style::primary(ui, "Ver conversa", true).clicked() {
+                        e.workspace.agent = None;
+                        e.tab = Tab::Chat;
+                    }
+                });
             }
             Tab::Flow => {
                 let team = &self.room_data(index, id).unwrap().team;

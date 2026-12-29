@@ -16,6 +16,13 @@ pub enum Rpc {
     Acp,
 }
 
+/// ACP clients that negotiate session loading and cancellation.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum SessionAcp {
+    OpenCode,
+    Grok,
+}
+
 pub trait Wire {
     fn cancel_frames(&mut self) -> Vec<Value> {
         Vec::new()
@@ -48,7 +55,7 @@ pub trait Wire {
 }
 
 pub struct Exchange {
-    pub(super) opencode: bool,
+    pub(super) session_acp: Option<SessionAcp>,
     initialized: bool,
     load_session: bool,
     opening_commands: Option<Value>,
@@ -144,7 +151,7 @@ impl Exchange {
     }
     pub fn new(adapter: Rpc, cwd: &Path, first: String) -> io::Result<Self> {
         Ok(Self {
-            opencode: false,
+            session_acp: None,
             initialized: false,
             load_session: false,
             opening_commands: None,
@@ -263,27 +270,36 @@ impl Exchange {
                 p["threadId"].as_str().unwrap_or(&self.session).to_owned(),
                 choices.iter().map(|(key, _)| key.clone()).collect(),
             ));
-            step.events.push(Event::Approval(Approval {
-                id: id.clone(),
-                remote_id: Approval::remote_id(),
-                description: match self.adapter {
-                    Rpc::Codex if file_request => {
-                        format!(
-                            "Alterar arquivos em {}. Veja a lista de mudanças no pedido completo.",
-                            self.cwd
-                        )
-                    }
-                    Rpc::Codex => format!(
-                        "{}\n{}\n{}",
-                        child.unwrap_or("Agente principal"),
-                        p["cwd"].as_str().unwrap_or(&self.cwd),
-                        p["command"].as_str().unwrap_or("")
+            let (description, execution) = match self.adapter {
+                Rpc::Codex if file_request => (
+                    format!(
+                        "Alterar arquivos em {}. Veja a lista de mudanças no pedido completo.",
+                        self.cwd
                     ),
-                    Rpc::Acp => p["toolCall"]["title"]
+                    None,
+                ),
+                Rpc::Codex => {
+                    let cmd = super::ApprovalCommand {
+                        source: child.unwrap_or("Agente principal").to_owned(),
+                        directory: p["cwd"].as_str().unwrap_or(&self.cwd).to_owned(),
+                        command: p["command"].as_str().unwrap_or_default().to_owned(),
+                    };
+                    let text = format!("{}\n{}\n{}", cmd.source, cmd.directory, cmd.command);
+                    (text, Some(Box::new(cmd)))
+                }
+                Rpc::Acp => (
+                    p["toolCall"]["title"]
                         .as_str()
                         .unwrap_or("A ferramenta solicita autorização. Confira o pedido.")
                         .into(),
-                },
+                    None,
+                ),
+            };
+            step.events.push(Event::Approval(Approval {
+                id: id.clone(),
+                remote_id: Approval::remote_id(),
+                description,
+                execution,
                 detail,
                 choices,
             }));
@@ -300,7 +316,7 @@ impl Exchange {
 }
 impl Wire for Exchange {
     fn cancel_frames(&mut self) -> Vec<Value> {
-        if !self.opencode || self.turn.is_none() || self.session.is_empty() {
+        if self.session_acp.is_none() || self.turn.is_none() || self.session.is_empty() {
             return Vec::new();
         }
         let mut frames = vec![
@@ -450,7 +466,7 @@ impl Wire for Exchange {
         })
     }
     fn selected_prompt(&mut self, text: String, skill: Option<&Skill>) -> io::Result<Value> {
-        let text = if self.opencode {
+        let text = if self.session_acp.is_some() {
             skill.map_or(text.clone(), |command| command.invocation(&text))
         } else {
             text
@@ -537,7 +553,7 @@ impl Wire for Exchange {
         let control = if let Some(key) = &self.config_model_key {
             if requested.is_some() && !self.model_page.iter().any(|item| item.id == target) {
                 return Err(error(
-                    "O modelo escolhido não foi oferecido pelo OpenCode nesta sessão.",
+                    "O modelo escolhido não foi oferecido pela CLI nesta sessão.",
                 ));
             }
             self.verify_config_value = Some(target.to_owned());
@@ -564,7 +580,7 @@ impl Wire for Exchange {
     }
     fn receive(&mut self, v: Value) -> io::Result<Step> {
         let mut step = Step::new();
-        if self.opencode && v["jsonrpc"] != "2.0" {
+        if self.session_acp.is_some() && v["jsonrpc"] != "2.0" {
             return Err(error(
                 "Resposta JSON-RPC incompatível. Use o terminal oficial.",
             ));
@@ -702,7 +718,7 @@ impl Wire for Exchange {
                 self.approval(&mut step, &v["id"], method, p);
                 return Ok(step);
             }
-            if self.opencode
+            if self.session_acp.is_some()
                 && self.initialized
                 && self.session.is_empty()
                 && method == "session/update"
@@ -812,7 +828,7 @@ impl Wire for Exchange {
                             .is_some_and(|commands| {
                                 commands.iter().any(|command| command["name"] == "compact")
                             });
-                    if self.opencode {
+                    if self.session_acp.is_some() {
                         let list = update["availableCommands"]
                             .as_array()
                             .into_iter()
@@ -976,7 +992,7 @@ impl Wire for Exchange {
                     match u["sessionUpdate"].as_str() {
                         Some("agent_message_chunk")
                             if !self.compacting
-                                && (!self.opencode || self.turn.is_some())
+                                && (self.session_acp.is_none() || self.turn.is_some())
                                 && u["content"]["type"] == "text" =>
                         {
                             if let Some(t) = u["content"]["text"].as_str() {
@@ -1074,7 +1090,7 @@ impl Wire for Exchange {
             }
             return Ok(step);
         }
-        if self.opencode
+        if self.session_acp.is_some()
             && ((id == 1 && self.initialized)
                 || (id == 2 && (!self.initialized || !self.session.is_empty())))
         {
@@ -1082,10 +1098,14 @@ impl Wire for Exchange {
                 "Resposta ACP fora de sequência. Use o terminal oficial.",
             ));
         }
-        if self.opencode
+        if self.session_acp.is_some()
             && let Some(err) = v.get("error")
             && err["code"] == -32000
         {
+            if self.session_acp == Some(SessionAcp::Grok) {
+                step.fail("O Grok Build requer autenticação. Execute grok login no terminal e retome a tarefa.", false);
+                return Ok(step);
+            }
             step.fail("O OpenCode requer autenticação. Abra Terminal e digite /connect, ou execute opencode auth login no seu shell. Depois, retome a tarefa.", false);
             return Ok(step);
         }
@@ -1103,12 +1123,12 @@ impl Wire for Exchange {
             ));
             return Ok(step);
         }
-        if self.opencode
+        if self.session_acp.is_some()
             && id == 2
             && self.resume.is_some()
             && (matches!(v["error"]["code"].as_i64(), Some(-32002 | -32601 | -32602))
                 // OpenCode 1.19.6 reports an unavailable saved ID as a session-service failure.
-                || (v["error"]["code"] == -32603 && v["error"]["data"]["service"] == "session"))
+                || (self.session_acp == Some(SessionAcp::OpenCode) && v["error"]["code"] == -32603 && v["error"]["data"]["service"] == "session"))
         {
             self.resume = None;
             step.events.push(Event::ResumeUnavailable);
@@ -1130,10 +1150,10 @@ impl Wire for Exchange {
             if self.adapter == Rpc::Acp && result["protocolVersion"] != 1 {
                 return Err(error("Versão ACP incompatível. Use o terminal oficial."));
             }
-            if self.opencode {
+            if self.session_acp.is_some() {
                 if !result["agentCapabilities"].is_object() {
                     return Err(error(
-                        "O OpenCode não anunciou as capacidades ACP. Use o terminal oficial.",
+                        "A CLI não anunciou as capacidades ACP. Use o terminal oficial.",
                     ));
                 }
                 self.initialized = true;
@@ -1141,9 +1161,7 @@ impl Wire for Exchange {
                     step.events.push(if self.query == Some(Query::Skills) {
                         Event::Skills(Vec::new())
                     } else {
-                        Event::Usage(Err(
-                            "O OpenCode não anunciou limites de conta via ACP.".into()
-                        ))
+                        Event::Usage(Err("A CLI não anunciou limites de conta via ACP.".into()))
                     });
                     step.stop = true;
                     return Ok(step);
@@ -1204,7 +1222,7 @@ impl Wire for Exchange {
         } else if id == 2 {
             if self.adapter == Rpc::Acp {
                 self.model_page = super::models::acp(result);
-                if self.opencode
+                if self.session_acp.is_some()
                     && let Some((key, current, models)) = super::models::acp_model_config(result)
                 {
                     self.config_model_key = Some(key.into());
@@ -1231,7 +1249,7 @@ impl Wire for Exchange {
             }
             let sid = match self.adapter {
                 Rpc::Codex => result["thread"]["id"].as_str(),
-                Rpc::Acp if self.opencode && self.resume.is_some() => {
+                Rpc::Acp if self.session_acp.is_some() && self.resume.is_some() => {
                     let saved = &self.resume.as_ref().unwrap().id;
                     if !result.is_object()
                         || result
@@ -1239,7 +1257,7 @@ impl Wire for Exchange {
                             .is_some_and(|id| id != saved.as_str())
                     {
                         return Err(error(
-                            "O OpenCode não confirmou a sessão solicitada. Use o terminal oficial.",
+                            "A CLI não confirmou a sessão solicitada. Use o terminal oficial.",
                         ));
                     }
                     Some(saved.as_str())
@@ -1291,7 +1309,7 @@ impl Wire for Exchange {
                     step.events.push(Event::WorkLocation(location));
                 }
             }
-            if self.opencode && self.load_session {
+            if self.session_acp.is_some() && self.load_session {
                 let resume = self.resume.take();
                 let resumed = resume.is_some();
                 if let Some(resume) = resume {

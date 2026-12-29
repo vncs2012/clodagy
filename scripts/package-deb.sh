@@ -44,6 +44,20 @@ install -Dm0644 -- "$stage/README.md" "$doc/README.md"
 install -m 0644 -- "$stage/LICENSE.md" "$stage/LICENSE-MIT" "$stage/LICENSE-APACHE" \
     "$stage/THIRD_PARTY_NOTICES.md" "$doc/"
 cp -R -- "$stage/licenses" "$doc/licenses"
+# O Ubuntu Base pode descartar os demais arquivos em /usr/share/doc.
+# Mantenha os termos completos também no arquivo que o dpkg preserva.
+(
+    cd "$doc"
+    printf '%s\n' LICENSE.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md \
+        ai-memory.LICENSE > "$tmp/notices"
+    find licenses -type f -print > "$tmp/licenses"
+    sort "$tmp/licenses" >> "$tmp/notices"
+    while IFS= read -r notice; do
+        printf '=== %s ===\n\n' "$notice"
+        cat -- "$notice"
+        printf '\n\n'
+    done < "$tmp/notices" > copyright
+)
 install -Dm0644 -- "$stage/assets/agentes/README.md" "$doc/assets/agentes/README.md"
 cp -R -- "$stage/docs" "$doc/docs"
 find "$doc/docs" -type d -exec chmod 0755 {} +
@@ -61,7 +75,7 @@ Priority: optional
 Maintainer: Clodagy <clodagy@clodagy.invalid>
 Installed-Size: $installed_size
 Depends: libc6 (>= ${glibc#GLIBC_}), libgcc-s1, libegl1, libgl1, libwayland-client0, libwayland-egl1, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libxrender1, zlib1g
-Recommends: git
+Recommends: git, wl-clipboard
 Suggests: tmux, curl, ca-certificates
 Description: Área de trabalho para agentes de terminal
  Interface gráfica para organizar projetos e tarefas e acompanhar

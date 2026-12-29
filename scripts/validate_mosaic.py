@@ -25,7 +25,7 @@ NAMES = {
     6: "Testar relatorio",
 }
 FOLDERS = ("Cadastro", "Financeiro", "Operacoes")
-CARD_FILL = (27, 29, 34)
+CARD_FILL = (21, 31, 40)
 WIDE_PROBES = (558, 1096)
 LAYOUT_BUTTONS = {"two": (69, 178), "four": (150, 178)}
 
@@ -108,7 +108,12 @@ class Mosaic(TeamChat):
 
     def action(self, slot, action):
         row, col = divmod(slot, 2)
-        top, bottom = card_bands(self.canvas(), WIDE_PROBES[col])[row]
+        def current_bands():
+            found = card_bands(self.canvas(), WIDE_PROBES[col])
+            return found if len(found) > row else None
+
+        bands = wait(current_bands, seconds=4)
+        top, bottom = bands[row]
         x, y = {
             "pin": (95, top + 65),
             "open": (94, bottom - 27),
@@ -202,7 +207,7 @@ def validate(gui):
         colors = gui.canvas().crop((730, 469, 780, 480)).getcolors(maxcolors=1)
         return colors[0][1] if colors else None
 
-    wait(lambda: result_fill() == (33, 36, 43), seconds=4)
+    wait(lambda: result_fill() == (28, 41, 52), seconds=4)
     gui.click(592, 434)
     gui.capture("01-seletor-de-projetos")
     gui.click(397, 542)  # Financeiro has no match for this Cadastro query.
@@ -263,6 +268,46 @@ def validate(gui):
     top, bottom = card_bands(gui.canvas(), gui.width - 44)[-1]
     assert bottom - top >= 195 and bottom < gui.height - 25
     gui.capture("06-coluna-rolada")
+
+    gui.width, gui.height = 1130, 740
+    gui.x("windowsize", gui.window, gui.width, gui.height)
+    time.sleep(0.35)
+    gui.capture("07-largo-baixo")
+    assert len(card_bands(gui.canvas(), gui.width - 44)) == 2
+    gui.click(78, 130)
+    time.sleep(0.35)
+    gui.capture("08-visao-geral-largo-baixo")
+    assert gui.canvas().size == (gui.width, gui.height)
+    gui.click(185, 130)
+    time.sleep(0.35)
+    gui.capture("09-relatorios-largo-baixo")
+    assert gui.canvas().size == (gui.width, gui.height)
+
+    gui.width, gui.height = 500, 430
+    gui.x("windowsize", gui.window, gui.width, gui.height)
+    time.sleep(0.35)
+    gui.click(78, 118)
+    time.sleep(0.35)
+    gui.capture("10-visao-geral-compacto")
+    assert gui.canvas().size == (gui.width, gui.height)
+    gui.click(165, 118)
+    time.sleep(0.35)
+    gui.capture("11-relatorios-compacto")
+    assert gui.canvas().size == (gui.width, gui.height)
+
+    gui.click(260, 118)
+    time.sleep(0.35)
+    gui.capture("12-compacto")
+    visible = card_bands(gui.canvas(), gui.width - 44)
+    assert visible, "Nenhum cartão do mosaico ficou acessível a 500×430."
+    gui.x("mousemove", gui.width // 2, gui.height - 80, "click", "--repeat", 2, 5)
+    time.sleep(0.35)
+    gui.capture("13-compacto-rolado")
+    assert card_bands(gui.canvas(), gui.width - 44), "A lista não rolou a 500×430."
+    gui.click(380, 118)
+    time.sleep(0.35)
+    gui.capture("14-agendamentos-compacto")
+    assert gui.canvas().size == (gui.width, gui.height)
     return dict(
         fixture=dict(projects=len(FOLDERS), tasks=len(NAMES), agent_turns=0),
         graphics="Xvfb 1280x1024, LIBGL_ALWAYS_SOFTWARE=1",

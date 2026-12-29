@@ -130,7 +130,7 @@ def dialog_button_position(*, destructive=False, display=None, bottom=560):
             r, g, b = pixels[x, y]
             # Require a solid patch of the action's hue across seven rows.
             # The light and dark themes reverse brightness, but preserve hue.
-            filled = r - max(g, b) > 12 if destructive else b - r > 45 and b > g > r
+            filled = r - max(g, b) > 12 if destructive else g - r > 65 and g > b > r
             hit = filled and pixels[x, y + 6] == (r, g, b)
             run = run + 1 if hit else 0
             if run >= 24:
@@ -182,7 +182,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
     def start():
         proc = subprocess.Popen([binary, "--barra-do-sistema", work], env=env)
         win = x("search", "--sync", "--onlyvisible", "--pid", proc.pid).splitlines()[0]
-        x("windowmove", win, 0, 0, "windowsize", win, 1130, 740, "windowfocus", win)
+        x("windowmove", win, 0, 0, "windowsize", win, 1130, 850 if task_list else 740, "windowfocus", win)
         time.sleep(1.2)
         return proc
 
@@ -216,7 +216,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
                 return tabs["ids"][tabs["selected"]]
 
             def submit(text):
-                click(430, 627)
+                click(430, 737)
                 x("type", text)
                 key("ctrl+Return")
 
@@ -234,10 +234,10 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             wait(lambda: tasks()["3"]["chat"].get("outcome") == "Completed")
             assert not tasks()["3"]["finished"]
             frames = logs()
-            context_action(270)
+            context_action(481)
             wait(lambda: tasks()["3"]["finished"])
             assert logs() == frames
-            click(118, 270)
+            click(118, 481)
             submit("examinar lote A")
             wait(lambda: tasks()["2"]["chat"]["messages"])
             assert tasks()["2"]["chat"].get("outcome") is None
@@ -245,12 +245,12 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             time.sleep(.5)
             if screenshot:
                 from PIL import ImageGrab
-                ImageGrab.grab(bbox=(0, 48, 248, 460)).save(screenshot)
+                ImageGrab.grab(bbox=(0, 48, 248, 705)).save(screenshot)
             # A consulta encontra a tarefa finalizada mesmo com a seção recolhida.
-            click(118, 385)  # Recolher Finalizadas.
+            click(118, 596)  # Recolher Finalizadas.
             assert active_task() == 2
             frames = logs()
-            click(875, 24)  # Busca global.
+            click(936, 24)  # Busca global na barra de título.
             x("type", "Oficina Revisar")
             key("Return")
             wait(lambda: active_task() == 3)
@@ -258,15 +258,15 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             # Reabrir desmarca a tarefa e preserva a sessão da CLI.
             # A seleção via busca já expande a seção da tarefa ativa.
             time.sleep(.25)
-            context_action(422)
+            context_action(633)
             wait(lambda: not tasks()["3"]["finished"])
             assert logs() == frames
-            context_action(341)
+            context_action(552)
             wait(lambda: tasks()["3"]["finished"])
             submit("testar modelo novamente")
             wait(lambda: len(tasks()["3"]["chat"]["messages"]) == 4)
             assert not tasks()["3"]["finished"]
-            context_action(341)
+            context_action(552)
             wait(lambda: tasks()["3"]["finished"])
             key("ctrl+alt+q")
             time.sleep(.3)
@@ -295,7 +295,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             wait(lambda: history().get("outcome") == "Completed")
             parent_turn = turns()[0]
 
-            click(1031, 209)  # Delegar.
+            click(1080, 111)  # Delegar.
             time.sleep(.5)
             click(500, 409)
             x("type", "testar modelo delegado")
@@ -344,7 +344,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             wait(lambda: (dialog_button_position() or (0, 0))[1] > 520)
             key("Return")
             wait(lambda: history().get("agent") == selected)
-            click(1040,209)  # Delegar
+            click(1080,111)  # Delegar
             time.sleep(.5)  # A consulta Git assíncrona ajusta o tamanho do diálogo.
             click(560,305)  # Pedir proposta ao principal
             click(512,420)
@@ -530,7 +530,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             assert not logs()
 
         if models:
-            click(693, 666)
+            click(880, 666)
             wait(lambda: any(f.get("method")=="model/list" for _,_,f in logs()))
             time.sleep(.4)
             x("type", "sem-correspondencia")
@@ -541,21 +541,21 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             key("Return")
             wait(lambda: (history().get("model") or {}).get("id")=="modelo-local")
             assert not history()["messages"] and not any(f.get("method")=="turn/start" for _,_,f in logs())
-            click(795, 666)
+            click(982, 666)
             wait(lambda: sum(f.get("method")=="model/list" for _,_,f in logs())==2)
             time.sleep(.4)
-            click(811, 613)  # Última marca da barra.
+            click(1000, 613)  # Última marca da barra.
             wait(lambda: history().get("effort")=="high")
             key("Left")
             wait(lambda: history().get("effort")=="low")
-            click(807, 570)  # Restaurar esforço automático.
+            click(996, 570)  # Restaurar esforço automático.
             wait(lambda: history().get("effort") is None)
-            x("mousemove", 573, 613, "mousedown", 1)
-            x("mousemove", 695, 613)
+            x("mousemove", 762, 613, "mousedown", 1)
+            x("mousemove", 884, 613)
             wait(lambda: history().get("effort")=="low")
-            x("mousemove", 812, 613, "mouseup", 1)
+            x("mousemove", 1001, 613, "mouseup", 1)
             wait(lambda: history().get("effort")=="high")
-            click(689, 581)  # Abrir a busca pelo nome do modelo dentro do cartão.
+            click(878, 581)  # Abrir a busca pelo nome do modelo dentro do cartão.
             wait(lambda: sum(f.get("method")=="model/list" for _,_,f in logs())==3)
             time.sleep(.3)
             x("type", "modelo-local")
@@ -579,7 +579,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             submit("testar modelo escolhido")
             wait(lambda: history().get("outcome")=="Completed")
             assert history()["messages"][-1]["text"]=="modelo-local"
-            click(693, 666)
+            click(880, 666)
             wait(lambda: sum(f.get("method")=="model/list" for _,_,f in logs())==5)
             time.sleep(.4)
             key("Up")  # Do modelo escolhido para Padrão do perfil.
@@ -590,7 +590,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             turns = [(pid,f["params"]["model"]) for _,pid,f in logs() if f.get("method")=="turn/start"]
             assert [f["params"].get("effort") for _,_,f in logs() if f.get("method")=="turn/start"]==["high","medium"]
             assert [model for _,model in turns] == ["modelo-local","padrao-local"] and turns[0][0]==turns[1][0]
-            click(693, 666)
+            click(880, 666)
             wait(lambda: sum(f.get("method")=="model/list" for _,_,f in logs())==6)
             time.sleep(.4)
             x("type", "modelo-local")
@@ -636,11 +636,11 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             assert Path(f"/proc/{pid_a}").exists()
             assert chat(1).get("outcome") is None
             key("ctrl+alt+n")  # Voltar a A.
-            click(852,660)
+            click(819,660)
             time.sleep(.35)
             key("Escape")
             assert Path(f"/proc/{pid_a}").exists()
-            click(852,660)
+            click(819,660)
             time.sleep(.35)
             click_confirmation(destructive=True)
             wait(lambda: chat(1).get("outcome")=="Interrupted")
@@ -676,7 +676,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
             click_confirmation()
             wait(lambda: any(f.get("type") == "user" for _, _, f in logs()))
             time.sleep(0.3)
-            click(465, 562)
+            click(484, 554)
             wait(lambda: any(m["text"] == "Etapa do Claude registrada" for m in history()["messages"]))
             if out:
                 sample_idle(proc.pid, logs()[0][1], out, "Chat em repouso com CLI de teste no protocolo Claude Code")
@@ -710,7 +710,7 @@ def validate(base, binary, out, claude_source=False, experience=False, models=Fa
         wait(lambda: any(f.get("method") == "turn/start" for _, _, f in logs()))
         time.sleep(0.3)
         assert not any(f.get("id") == 41 for _, _, f in logs())
-        click(465, 562)
+        click(484, 554)
         wait(lambda: any(m["text"] == "Decisão recebida" for m in history()["messages"]))
         before, original = logs(), history()
         click(394, 665)  # Perfil de execução em uma conversa sem aviso de limite.

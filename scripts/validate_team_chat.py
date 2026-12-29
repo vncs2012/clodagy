@@ -231,6 +231,7 @@ class TeamChat:
 
     width = 1140
     height = 900
+    screen = "1280x1024x24"
 
     def __init__(self, home, options):
         self.home = home
@@ -316,7 +317,7 @@ class TeamChat:
         read_fd, write_fd = os.pipe()
         try:
             self.server = subprocess.Popen([
-                xvfb, "-displayfd", str(write_fd), "-screen", "0", "1280x1024x24",
+                xvfb, "-displayfd", str(write_fd), "-screen", "0", self.screen,
                 "-nolisten", "tcp",
             ], pass_fds=(write_fd,), stdout=subprocess.DEVNULL)
             if not select.select([read_fd], [], [], 10)[0]:
@@ -382,7 +383,7 @@ class TeamChat:
     def unchecked_support(self, header_y, start_y, expected):
         from PIL import ImageGrab
 
-        fill = (209, 213, 220) if self.options.light else (33, 36, 43)
+        fill = (233, 240, 243) if self.options.light else (28, 41, 52)
         top = header_y + 20
         shot = ImageGrab.grab(bbox=(270, top, 278, start_y - 20), xdisplay=self.display).convert("RGB")
         rows = [y for y in range(shot.height) if all(shot.getpixel((x, y)) == fill
@@ -392,18 +393,19 @@ class TeamChat:
         return [top + y + 5 for y in first_rows]
 
     def team_tab(self, x):
-        from PIL import ImageGrab
-
-        # A barra de ferramentas quebra uma linha quando o painel lateral está visível.
-        line = (174, 179, 189) if self.options.light else (55, 61, 72)
-
-        def tab_row():
-            shot = ImageGrab.grab(bbox=(750, 188, 835, 236), xdisplay=self.display).convert("RGB")
-            return next((188 + y - 25 for y in range(shot.height) if all(
-                shot.getpixel((i, y)) == line for i in range(0, shot.width, 8)
-            )), None)
-
-        self.click(x, wait(tab_row))
+        # Keep the old call coordinates as semantic aliases while tabs live in
+        # the fixed room rail. Summary, chat, board, flow, activity, history,
+        # people and messages retain a stable vertical order there.
+        index = (
+            1 if x < 325 else
+            3 if x < 410 else
+            4 if x < 490 else
+            5 if x < 575 else
+            2 if x < 650 else
+            6 if x < 750 else
+            7
+        )
+        self.click(70, 152 + index * 36)
 
     def read(self):
         return json.loads(self.cfg.read_text(encoding="utf-8"))
@@ -480,9 +482,9 @@ def validate_verdict(gui, primary, prompt):
 
     def qa_node():
         if gui.options.light:
-            fills = {(193, 204, 218), (244, 246, 249)}
+            fills = {(217, 242, 236), (244, 246, 249)}
         else:
-            fills = {(34, 47, 66), (32, 35, 42)}
+            fills = {(21, 56, 52), (32, 35, 42)}
         # A cadeia tem um nó por coluna. Procure a área preenchida no
         # lado direito do nó central, sem depender da altura do cabeçalho.
         left = 735
@@ -748,7 +750,7 @@ def validate(gui):
     from PIL import ImageGrab
 
     def primary(left=240):
-        color = (34, 77, 126) if gui.options.light else (169, 205, 251)
+        color = (0, 108, 98) if gui.options.light else (118, 225, 205)
         shot = ImageGrab.grab(bbox=(left, 450, left + 210, 870), xdisplay=gui.display).convert("RGB")
         pixels = shot.load()
         for y in range(0, shot.height - 16, 2):
@@ -827,6 +829,10 @@ def validate(gui):
     gui.release_fixture()
     wait(lambda: gui.states() == ["Done", "AwaitingApproval"])
     gui.capture("liberacao")
+    gui.click(904, 79)
+    gui.capture("decisoes")
+    assert gui.states() == ["Done", "AwaitingApproval"]
+    gui.team_tab(FLOW_TAB)
     assert len(gui.turns()) == 2
     release = wait(lambda: primary(675))
     gui.click(850, release[1] - 86)

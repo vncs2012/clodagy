@@ -149,7 +149,7 @@ def validate(base, binary, screenshot, case):
         left, top = 80, 300
         screen = ImageGrab.grab(bbox=(left, top, 515, 865), xdisplay=env["DISPLAY"]).convert("RGB")
         pixels = screen.load()
-        accent = (169, 205, 251)
+        accent = (118, 225, 205)
         for y in range(0, screen.height - 16, 2):
             for offset in range(0, screen.width - 40, 4):
                 if all(pixels[offset + dx, y] == accent and pixels[offset + dx, y + 4] == accent
@@ -207,7 +207,7 @@ def validate(base, binary, screenshot, case):
             wait(lambda: workspace()["current"] == 0 and workspace()["projects"][0]["dock"][1] == task)
             x("windowsize", window, 1130, 740)
             time.sleep(.4)
-            click(852, 660)  # Interromper a tarefa no compositor.
+            click(1008, 660)  # Interromper a tarefa no compositor.
             click(*wait(lambda: dialog_button_position(destructive=True, display=env["DISPLAY"])))
             wait(lambda: not Path(f"/proc/{arrivals[0]['pid']}").exists())
             assert record(directories[0], "BASE-A", "finished") is None

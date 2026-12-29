@@ -251,14 +251,14 @@ impl Wizard {
     }
 
     fn pick(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("Escolher skill").font(style::title_font(25.)));
-        ui.weak("Busque nas skills do computador e do projeto ou cole o caminho de uma pasta ou de um SKILL.md.");
+        ui.label(RichText::new("Escolher uma skill").font(style::title_font(25.)));
+        ui.weak("Abra uma skill para revisar as instruções e os perfis. A equipe só será salva no editor.");
         ui.add_space(12.);
         let mut enter = false;
         ui.horizontal(|ui| {
             let field = ui.add(
                 TextEdit::singleline(&mut self.filter)
-                    .hint_text("Buscar por nome ou caminho…")
+                    .hint_text("Buscar por nome ou colar o caminho de uma pasta ou SKILL.md…")
                     .margin(egui::Margin::symmetric(10, 8))
                     .desired_width((ui.available_width() - 154.).max(100.)),
             );
@@ -302,12 +302,22 @@ impl Wizard {
                 Some("Escolha uma das skills abaixo ou informe o caminho da pasta.".into());
         }
         ui.add_space(10.);
-        ui.horizontal(|ui| {
-            style::eyebrow(ui, "SKILLS LOCAIS");
-            ui.weak(paths.len().to_string());
+        ui.horizontal_wrapped(|ui| {
+            style::section_title(ui, style::Icon::Folder, "Skills locais");
+            ui.weak(format!("{} de {}", paths.len(), self.list.len()));
+            if !q.is_empty() && ui.small_button("Limpar busca").clicked() {
+                self.filter.clear();
+                self.focus = true;
+                ui.ctx().request_repaint();
+            }
         });
         if paths.is_empty() {
-            ui.label("Nenhuma skill encontrada. Cole o caminho completo e clique em Abrir.");
+            ui.add_space(6.);
+            ui.label(if q.is_empty() {
+                "Nenhuma skill encontrada. Cole o caminho completo e clique em Abrir."
+            } else {
+                "Nenhum resultado na lista. Tente outro nome ou abra o arquivo pelo caminho completo."
+            });
             return;
         }
         ui.add_space(5.);
@@ -325,6 +335,7 @@ impl Wizard {
                             egui::Sense::click(),
                         );
                         let name = label(path);
+                        let relative = path.strip_prefix(&self.project).ok();
                         res.widget_info(|| {
                             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name)
                         });
@@ -343,7 +354,11 @@ impl Wizard {
                         style::draw_icon(
                             &p,
                             rect.left_center() + egui::vec2(23., 0.),
-                            style::Icon::Effort,
+                            if relative.is_some() {
+                                style::Icon::Workspace
+                            } else {
+                                style::Icon::Folder
+                            },
                             style::accent(light),
                         );
                         for (text, y, font, ink) in [
@@ -354,7 +369,10 @@ impl Wizard {
                                 ui.visuals().strong_text_color(),
                             ),
                             (
-                                path.display().to_string(),
+                                match relative {
+                                    Some(p) => format!("Projeto  ·  {}", p.display()),
+                                    None => format!("Computador  ·  {}", path.display()),
+                                },
                                 10.,
                                 egui::FontId::proportional(13.),
                                 style::muted(light),

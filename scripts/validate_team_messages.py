@@ -23,7 +23,8 @@ GUEST_COMMENT = "A pessoa convidada confirmou a reunião."
 DRAFT = "Rascunho da conversa: decisão às 14h."
 OUTGOING = "@todos Atenção à atualização em São Luís.\nConfiram o relatório de amanhã."
 REPLY = "@todos Recebido. Revisão concluída em João Pessoa."
-SEND_AREA = (245, 363, 560, 535)
+# Exclui Nova conversa de equipe, acima do formulário de envio.
+SEND_AREA = (245, 390, 560, 535)
 
 
 def simulated_codex():
@@ -88,7 +89,7 @@ class MessagesChat(TeamChat):
                                        env=self.env, timeout=4, text=True)
 
     def open_room(self, room):
-        self.click(90, {SOURCE: 207, DESTINATION: 173, OUTSIDE: 267}[room])
+        self.click(90, {SOURCE: 717, DESTINATION: 681, OUTSIDE: 777}[room])
         project = 1 if room == OUTSIDE else 0
 
         def active():
@@ -112,12 +113,13 @@ class MessagesChat(TeamChat):
             conn.close()
 
     def invite_guest(self):
-        self.click(685, 179)  # Pessoas
-        self.click(345, 443)  # Ativar acesso remoto
-        self.click(330, 406)
+        self.click(72, 368)  # Pessoas
+        self.click(*wait(lambda: self.primary((260, 338, 580, 580))))  # Ativar acesso remoto
+        self.capture("acesso")
+        self.click(330, 427)
         self.type("Bruna")
-        self.click(457, 475)  # Pode comentar
-        self.click(*wait(lambda: self.primary((260, 497, 431, 535)), seconds=4))
+        self.click(457, 496)  # Pode comentar
+        self.click(*wait(lambda: self.primary((260, 515, 458, 563)), seconds=4))
         self.guest = urlsplit(self.clipboard())
         assert (self.guest.scheme, self.guest.hostname, self.guest.path) == ("http", "127.0.0.1", "/sala")
         assert self.guest.fragment and self.guest.port
@@ -128,8 +130,7 @@ class MessagesChat(TeamChat):
         self.capture("01-comentarios-convidados")
 
     def messages_tab(self, room):
-        # The longer project name wraps the title bar in the Chat tab.
-        self.click(775, 203 if room == OUTSIDE else 179)
+        self.click(72, 404)  # Mensagens na lateral da sala.
 
     def set_message(self, message):
         self.click(410, 369)
@@ -164,6 +165,7 @@ def assert_isolation(gui):
 
 def validate(gui):
     gui.key("ctrl+alt+e")
+    gui.click(70, 187)  # Conversa
     gui.click(393, 775)
     gui.paste(DRAFT)
     wait(lambda: gui.team_rooms()[SOURCE].get("draft") == DRAFT)
@@ -181,7 +183,7 @@ def validate(gui):
     assert not gui.primary(SEND_AREA), "O botão aceitou uma mensagem sem destino"
     gui.click(396, 308)  # Sala de destino
     gui.capture("03-selecionar-sala-do-mesmo-projeto")
-    gui.click(309, 336)  # Única outra sala deste projeto, também chamada Atendimento
+    gui.click(309, 353)  # Única outra sala deste projeto, também chamada Atendimento
     gui.set_message("   ")
     assert not gui.primary(SEND_AREA), "O botão aceitou uma mensagem em branco"
     assert all(not gui.entries(room) for room in NAMES)
@@ -202,7 +204,7 @@ def validate(gui):
     gui.messages_tab(DESTINATION)
     wait(lambda: not gui.entries(DESTINATION)[0].get("unread"))
     gui.capture("06-mensagem-recebida")
-    gui.click(305, 579)  # Responder
+    gui.click(756, 350)  # Responder no histórico à direita.
     gui.paste(REPLY)
     gui.send_message()
     wait(lambda: len(gui.entries(SOURCE)) == 2)
@@ -222,6 +224,7 @@ def validate(gui):
     gui.key("ctrl+alt+e")
     gui.open_room(SOURCE)
     wait(lambda: all(gui.entries(room) == entries for room, entries in persisted.items()))
+    gui.click(70, 187)  # Conversa
     gui.capture("08-conversa-e-rascunho-apos-reabrir")
     gui.click(393, 775)
     gui.key("ctrl+a")

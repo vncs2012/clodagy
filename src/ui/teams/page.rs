@@ -252,23 +252,44 @@ impl Editor {
         trusted: &mut std::collections::HashSet<Folder>,
     ) {
         let mut index = self.step;
-        ui.horizontal_wrapped(|ui| {
-            for (i, step) in self.template.steps.iter().enumerate() {
-                let label = if step.role.is_empty() {
-                    "Nova etapa"
-                } else {
-                    step.role.as_str()
-                };
-                ui.selectable_value(&mut index, i, format!("{}  {}", i + 1, label));
-            }
-            if !self.template.runs_skill()
-                && self.template.steps.len() < MAX_STEPS
-                && ui.button("+ Etapa").clicked()
-            {
-                index = self.template.steps.len();
-                self.add_step("", index.checked_sub(1));
-            }
+        let mut add = false;
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Etapas").strong());
+                ui.weak(format!("{} de {MAX_STEPS}", self.template.steps.len()));
+                if !self.template.runs_skill() {
+                    add = ui
+                        .add_enabled(
+                            self.template.steps.len() < MAX_STEPS,
+                            style::secondary("+ Adicionar etapa"),
+                        )
+                        .on_disabled_hover_text("O fluxo já tem o máximo de oito etapas.")
+                        .clicked();
+                }
+            });
+            ui.add_space(5.);
+            ui.horizontal_wrapped(|ui| {
+                for (i, step) in self.template.steps.iter().enumerate() {
+                    let label = if step.role.trim().is_empty() {
+                        "Nova etapa"
+                    } else {
+                        step.role.as_str()
+                    };
+                    let gates = match (step.requires_verdict, step.requires_approval) {
+                        (true, true) => "  ·  Parecer + liberação",
+                        (true, false) => "  ·  Parecer",
+                        (false, true) => "  ·  Liberação",
+                        (false, false) => "",
+                    };
+                    ui.selectable_value(&mut index, i, format!("{:02}  {}{}", i + 1, label, gates));
+                }
+            });
         });
+        if add {
+            index = self.template.steps.len();
+            self.add_step("", index.checked_sub(1));
+        }
         if self.step != index {
             self.select_step(index);
         }
@@ -303,30 +324,38 @@ impl Editor {
                 ui.horizontal_wrapped(|ui| {
                     if visual {
                         egui::ComboBox::from_id_salt("choose-step")
-                            .selected_text(format!("Etapa {:02} de {count}", index + 1))
-                            .width(125.)
+                            .selected_text(excerpt(&step.role, 28))
+                            .width(160.)
                             .show_ui(ui, |ui| {
                                 for (n, s) in before.iter().chain(std::iter::once(&*step)).chain(later.iter()).enumerate() {
                                     ui.selectable_value(&mut pick, n, format!("{}  {}", n+1, excerpt(&s.role, 28)));
                                 }
                             });
                     } else {
-                        ui.strong(format!("Etapa {} de {}", index + 1, count));
+                        ui.weak(format!("Etapa {} de {}", index + 1, count));
                     }
                     if count > 1 {
                         let required = later.iter().any(|other| other.after.contains(&index));
-                        remove = ui
-                            .add_enabled(!required, egui::Button::new("Remover etapa").small())
-                            .on_disabled_hover_text(
-                                "Retire esta dependência das etapas seguintes antes de remover.",
-                            )
-                            .clicked();
-                    }
-                    if !visual {
-                        gates(ui,step);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            remove = ui
+                                .add_enabled(!required, egui::Button::new("Remover etapa").small())
+                                .on_disabled_hover_text(
+                                    "Retire esta dependência das etapas seguintes antes de remover.",
+                                )
+                                .clicked();
+                        });
                     }
                 });
-                self.fields.edit(ui, "Função", &mut step.role, "Ex. Revisão", 1, 48);
+                if !visual {
+                    ui.horizontal_wrapped(|ui| gates(ui, step));
+                }
+                ui.horizontal(|ui| {
+                    ui.label("Nome");
+                    let field_width = (ui.available_width() - 52.).max(100.);
+                    ui.allocate_ui(egui::vec2(field_width, 30.), |ui| {
+                        self.fields.edit(ui, "", &mut step.role, "Nome da etapa", 1, 48)
+                    });
+                });
                 ui.label("Perfil local");
                 let agent = |id: &str| {
                     catalog
@@ -391,6 +420,8 @@ impl Editor {
                     ui.checkbox(&mut step.omit_dependency_results,"Ocultar respostas anteriores")
                         .on_hover_text("Aguarda as dependências sem incluir suas respostas no pedido deste agente.");
                 } else if !before.is_empty() {
+                    ui.separator();
+                    style::eyebrow(ui, "DEPENDÊNCIAS");
                     ui.strong("Aguardar conclusão com sucesso");
                     ui.horizontal_wrapped(|ui| {
                         for (i, prior) in before.iter().enumerate() {
@@ -466,15 +497,31 @@ fn state_color(ui: &Ui, state: State) -> egui::Color32 {
     }
 }
 
+fn section_badge(ui: &mut Ui, icon: style::Icon, size: f32) {
+    let light = !ui.visuals().dark_mode;
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+    ui.painter().rect_filled(
+        rect,
+        9.,
+        if light {
+            style::rail(true)
+        } else {
+            ui.visuals().selection.bg_fill
+        },
+    );
+    style::draw_icon(ui.painter(), rect.center(), icon, style::accent(light));
+}
+
 impl App {
     fn manage_teams(&mut self, ctx: &egui::Context, e: &mut Editor) {
         let mut remove = None;
         let mut create = false;
         let mut close = false;
+        let mut edit = None;
         let modal = style::modal(ctx, "manage-saved-teams").show(ctx, |ui| {
-            style::dialog_width(ui, 560.);
+            style::dialog_width(ui, 660.);
             style::dialog_title(ui, "Gerenciar equipes", style::Icon::Subagents);
-            ui.weak("Modelos locais para criar novas conversas e execuções.");
+            ui.weak("Modelos locais para criar conversas e execuções. Abra uma equipe para editar a cópia salva.");
             ui.add_space(8.);
             if let Some((i, team)) = e
                 .deleting
@@ -498,17 +545,40 @@ impl App {
                 ui.label("Nenhuma equipe salva.");
             }
             egui::ScrollArea::vertical()
-                .max_height((ctx.screen_rect().height() * 0.46).max(95.))
+                .max_height((ctx.screen_rect().height() * 0.56).clamp(112., 520.))
                 .show(ui, |ui| {
                     for (i, team) in self.state.teams.iter().enumerate() {
                         ui.push_id(i, |ui| {
                             style::settings_card(ui).show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.horizontal_wrapped(|ui| {
-                                    ui.strong(&team.name);
-                                    if ui.small_button("Excluir…").clicked() {
-                                        e.deleting = Some(i);
-                                    }
+                                    section_badge(ui, style::Icon::Team, 34.);
+                                    ui.vertical(|ui| {
+                                        ui.label(RichText::new(&team.name).strong());
+                                        let gate_count = team.steps.iter().filter(|step| {
+                                            step.requires_approval || step.requires_verdict
+                                        }).count();
+                                        let mut detail = format!(
+                                            "{} {}",
+                                            team.steps.len(),
+                                            if team.steps.len() == 1 { "etapa" } else { "etapas" }
+                                        );
+                                        if gate_count > 0 {
+                                            detail.push_str(&format!(" · {gate_count} com aprovação"));
+                                        }
+                                        if team.skill_path.is_some() {
+                                            detail.push_str(" · skill vinculada");
+                                        }
+                                        ui.weak(detail);
+                                    });
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        if ui.small_button("Excluir…").clicked() {
+                                            e.deleting = Some(i);
+                                        }
+                                        if ui.small_button("Editar").clicked() {
+                                            edit = Some(i);
+                                        }
+                                    });
                                 });
                             });
                         });
@@ -525,6 +595,13 @@ impl App {
             e.deleting = None;
             self.dirty = true;
             self.notice = Some(format!("Equipe «{}» excluída da lista.", team.name));
+        }
+        if let Some(i) = edit
+            && let Some(team) = self.state.teams.get(i).cloned()
+        {
+            e.load(Some(i), team);
+            e.managing = false;
+            e.deleting = None;
         }
         if create {
             e.new_team(self.default_member());
@@ -653,10 +730,14 @@ impl App {
             editor.workspace.reset_selection();
             editor.room = room;
             editor.show_run = has_run && room.is_none();
-            editor.tab = project
-                .filter(|_| editor.show_run)
-                .and_then(|p| p.team_run.as_ref())
-                .map_or(rooms::Tab::Chat, rooms::Tab::for_run);
+            editor.tab = if editor.room.is_some() {
+                editor.workspace.last_tab(editor.room)
+            } else {
+                project
+                    .filter(|_| editor.show_run)
+                    .and_then(|p| p.team_run.as_ref())
+                    .map_or(rooms::Tab::Chat, rooms::Tab::for_run)
+            };
         }
         if editor.template.steps.is_empty() {
             if let Some(team) = self.state.teams.first() {
@@ -803,78 +884,43 @@ impl App {
                 }
                 let wide = editor.visual.enabled && editor.review.is_none() && !editor.show_run;
                 style::page_column(ui, if wide { 1350. } else { 960. }, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new("Equipes").font(style::title_font(24.)));
-                        ui.weak(crate::chat::excerpt(&title, 35));
+                    let compact = ui.available_width() < 740.;
+                    let title_line = |ui: &mut Ui| {
+                        ui.weak("Biblioteca de equipes");
+                        ui.weak("›");
+                        ui.add(egui::Label::new(RichText::new(&title).strong()).truncate())
+                            .on_hover_text(&title);
+                    };
+                    let mut actions = |ui: &mut Ui| {
                         if editor.review.is_none() {
-                            if ui
-                                .button("Executar fluxo")
-                                .on_hover_text("Preparar uma nova conversa para o fluxo")
-                                .clicked()
-                            {
-                                self.setup_room(&mut editor, false);
-                            }
-                            if ui
-                                .button(
-                                    RichText::new("Chat de equipe")
-                                        .color(style::accent(!ui.visuals().dark_mode)),
-                                )
-                                .clicked()
-                            {
-                                self.setup_group(&mut editor, None);
-                            }
-                            self.room_picker(ui, &mut editor);
+                            self.team_header_actions(
+                                ui,
+                                &mut editor,
+                                parent,
+                                has_history,
+                                has_run,
+                                running,
+                            );
                         }
-                        if has_history
-                            && editor.review.is_none()
-                            && ui.button("Histórico").clicked()
-                        {
-                            editor.show_history = true;
-                        }
-                        if has_run
-                            && !editor.show_run
-                            && editor.review.is_none()
-                            && ui
-                                .button(if running {
-                                    "Execução atual"
-                                } else {
-                                    "Última execução"
-                                })
-                                .clicked()
-                        {
-                            editor.show_run = true;
-                            editor.library = false;
-                            editor.workspace.reset_selection();
-                            editor.tab = rooms::Tab::Flow;
-                        }
-                        if editor.review.is_none()
-                            && ui
-                                .button("Compartilhar…")
-                                .on_hover_text("Importar ou exportar uma equipe em JSON")
-                                .clicked()
-                        {
-                            let dir = self
-                                .state
-                                .projects
-                                .get(self.state.current)
-                                .map(|p| {
-                                    parent
-                                        .and_then(|id| p.sessions.get(&id))
-                                        .map_or(p.dir.as_path(), |m| m.directory(&p.dir))
-                                })
-                                .unwrap_or(&self.store.root);
-                            editor.exchange = Some(exchange::Panel::new(
-                                dir.to_owned(),
-                                &editor.template,
-                                &self.catalog,
-                            ));
-                        }
-                        if editor.review.is_none() && ui.button("Voltar às conversas").clicked() {
-                            editor.library = false;
-                            editor.project = None;
-                        }
-                    });
-                    ui.add_space(10.);
+                    };
+                    if compact {
+                        ui.horizontal(title_line);
+                        ui.horizontal_wrapped(actions);
+                    } else {
+                        ui.horizontal(|ui| {
+                            let width = ui.available_width() - 425.;
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(width, 28.),
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    ui.set_width(width);
+                                    title_line(ui);
+                                },
+                            );
+                            actions(ui);
+                        });
+                    }
+                    ui.add_space(6.);
                     if self.scan.is_some() && editor.template.steps.is_empty() {
                         ui.spinner();
                         ui.label("Verificando perfis locais…");
@@ -903,6 +949,76 @@ impl App {
             .map_or("", |a| a.id.as_str())
     }
 
+    fn team_header_actions(
+        &mut self,
+        ui: &mut Ui,
+        editor: &mut Editor,
+        parent: Option<u64>,
+        has_history: bool,
+        has_run: bool,
+        running: bool,
+    ) {
+        ui.menu_button("Mais", |ui| {
+            if has_history && ui.button("Histórico de execuções").clicked() {
+                editor.show_history = true;
+                ui.close_menu();
+            }
+            if has_run
+                && !editor.show_run
+                && ui
+                    .button(if running {
+                        "Execução atual"
+                    } else {
+                        "Última execução"
+                    })
+                    .clicked()
+            {
+                editor.show_run = true;
+                editor.library = false;
+                editor.workspace.reset_selection();
+                editor.tab = rooms::Tab::Flow;
+                ui.close_menu();
+            }
+            if ui.button("Compartilhar equipe…").clicked() {
+                let dir = self
+                    .state
+                    .projects
+                    .get(self.state.current)
+                    .map(|p| {
+                        parent
+                            .and_then(|id| p.sessions.get(&id))
+                            .map_or(p.dir.as_path(), |m| m.directory(&p.dir))
+                    })
+                    .unwrap_or(&self.store.root);
+                editor.exchange = Some(exchange::Panel::new(
+                    dir.to_owned(),
+                    &editor.template,
+                    &self.catalog,
+                ));
+                ui.close_menu();
+            }
+            if ui.button("Voltar às conversas").clicked() {
+                editor.library = false;
+                editor.project = None;
+                ui.close_menu();
+            }
+        });
+        self.room_picker(ui, editor);
+        if ui
+            .button(RichText::new("Chat").color(style::accent(!ui.visuals().dark_mode)))
+            .on_hover_text("Preparar uma conversa com a equipe")
+            .clicked()
+        {
+            self.setup_group(editor, None);
+        }
+        if style::primary(ui, "Executar", self.scan.is_none())
+            .on_hover_text("Preparar a execução do fluxo")
+            .clicked()
+        {
+            self.setup_room(editor, false);
+        }
+    }
+
     fn team_form(&mut self, ui: &mut Ui, parent: Option<u64>, e: &mut Editor) {
         let project = self.state.projects.get(self.state.current);
         let meta = project.and_then(|p| p.sessions.get(&parent?));
@@ -910,109 +1026,166 @@ impl App {
             .map(|p| meta.map_or(p.dir.as_path(), |m| m.directory(&p.dir)))
             .unwrap_or(&self.store.root)
             .to_owned();
-        ui.horizontal_wrapped(|ui| {
-            let teams = &self.state.teams;
-            if !teams.is_empty() {
-                egui::ComboBox::from_id_salt("team-presets")
-                    .width(190.)
-                    .truncate()
-                    .selected_text(
-                        e.selected
-                            .and_then(|i| teams.get(i))
-                            .map_or("Equipes salvas", |t| t.name.as_str()),
-                    )
-                    .show_ui(ui, |ui| {
-                        for (i, t) in teams.iter().enumerate() {
-                            if ui
-                                .selectable_label(e.selected == Some(i), &t.name)
-                                .clicked()
-                            {
-                                e.load(Some(i), t.clone());
+        let visual = e.visual.enabled && !e.template.runs_skill();
+        let compact_tools = ui.available_width() < 760.;
+        let mut save = false;
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                if !e.template.runs_skill() {
+                    e.visual.toggle(ui);
+                }
+                let teams = &self.state.teams;
+                if !teams.is_empty() {
+                    egui::ComboBox::from_id_salt("team-presets")
+                        .width(
+                            (ui.available_width() - if compact_tools { 235. } else { 390. }).clamp(
+                                if compact_tools { 125. } else { 180. },
+                                if compact_tools { 200. } else { 280. },
+                            ),
+                        )
+                        .truncate()
+                        .selected_text(
+                            e.selected
+                                .and_then(|i| teams.get(i))
+                                .map_or("Equipes salvas", |t| t.name.as_str()),
+                        )
+                        .show_ui(ui, |ui| {
+                            ui.set_max_width(
+                                (ui.ctx().screen_rect().width() - 48.).clamp(180., 420.),
+                            );
+                            for (i, t) in teams.iter().enumerate() {
+                                if ui
+                                    .selectable_label(e.selected == Some(i), &t.name)
+                                    .clicked()
+                                {
+                                    e.load(Some(i), t.clone());
+                                }
                             }
+                        });
+                }
+                ui.menu_button(if compact_tools { "Criar" } else { "Modelos" }, |ui| {
+                    if ui.button("Nova equipe vazia").clicked() {
+                        e.new_team(self.default_member());
+                        ui.close_menu();
+                    }
+                    if ui.button("Exemplo · entrega de código").clicked() {
+                        e.load(None, starter(self.default_member()));
+                        ui.close_menu();
+                    }
+                    if ui.button("Exemplo · pipeline de documentação").clicked() {
+                        e.load(None, pipeline_starter(self.default_member()));
+                        ui.close_menu();
+                    }
+                    if compact_tools {
+                        ui.separator();
+                        if ui.button("Importar skill…").clicked() {
+                            e.import =
+                                Some(import::Wizard::new(ui.ctx(), &dir, self.default_member()));
+                            ui.close_menu();
                         }
-                    });
-            }
-            if ui.button("Nova equipe").clicked() {
-                e.new_team(self.default_member());
-            }
-            if ui.button("Usar exemplo").clicked() {
-                e.load(None, starter(self.default_member()));
-            }
-            if ui.button("Exemplo de pipeline").clicked() {
-                e.load(None, pipeline_starter(self.default_member()));
-            }
-            if ui
-                .button(
-                    RichText::new("Importar skill…").color(style::accent(!ui.visuals().dark_mode)),
-                )
-                .clicked()
-            {
-                e.import = Some(import::Wizard::new(ui.ctx(), &dir, self.default_member()));
-            }
-            if ui.button("Gerenciar equipes").clicked() {
-                e.managing = true;
-            }
-            e.machines.button(ui);
-            if !e.template.runs_skill() {
-                e.visual.toggle(ui);
-            }
+                    }
+                });
+                if !compact_tools
+                    && ui
+                        .button(
+                            RichText::new("Importar skill…")
+                                .color(style::accent(!ui.visuals().dark_mode)),
+                        )
+                        .on_hover_text("Ler uma skill local como cópia editável")
+                        .clicked()
+                {
+                    e.import = Some(import::Wizard::new(ui.ctx(), &dir, self.default_member()));
+                }
+                ui.menu_button(if compact_tools { "Mais" } else { "Gerenciar" }, |ui| {
+                    if ui.button("Gerenciar equipes salvas").clicked() {
+                        e.managing = true;
+                        ui.close_menu();
+                    }
+                    e.machines.button(ui);
+                });
+            });
+            ui.add_space(4.);
+            ui.horizontal(|ui| {
+                ui.label("Nome");
+                let field_width = (ui.available_width() - 132.).max(110.);
+                ui.allocate_ui(egui::vec2(field_width, 30.), |ui| {
+                    e.fields
+                        .edit(ui, "", &mut e.template.name, "Nome da equipe", 1, 64)
+                });
+                save = style::primary(ui, "Salvar", !e.fields.pending()).clicked();
+            });
         });
         if let Some(path) = e.template.skill_path.clone() {
-            ui.horizontal_wrapped(|ui| {
-                let source = if e.template.runs_skill() {
-                    "Instalação local de"
-                } else {
-                    "Cópia local de"
-                };
-                ui.weak(format!("{source} {}", import::label(&path)))
-                    .on_hover_text(path.display().to_string());
-                if ui
-                    .small_button("Reimportar…")
-                    .on_hover_text("Ler a versão atual como uma nova equipe.")
-                    .clicked()
-                {
-                    let mut wizard = import::Wizard::new(ui.ctx(), &dir, self.default_member());
-                    wizard.read(ui.ctx(), path.clone());
-                    e.import = Some(wizard);
-                }
-                if e.before_import.is_some() && ui.small_button("Desfazer importação").clicked() {
-                    *e = *e.before_import.take().unwrap();
-                }
+            style::settings_card(ui).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal_wrapped(|ui| {
+                    section_badge(ui, style::Icon::Folder, 30.);
+                    let source = if e.template.runs_skill() {
+                        "Instalação local"
+                    } else {
+                        "Cópia importada"
+                    };
+                    ui.vertical(|ui| {
+                        ui.strong(source);
+                        ui.weak(import::label(&path))
+                            .on_hover_text(path.display().to_string());
+                    });
+                    if ui
+                        .small_button("Reimportar…")
+                        .on_hover_text("Ler a versão atual como uma nova equipe.")
+                        .clicked()
+                    {
+                        let mut wizard = import::Wizard::new(ui.ctx(), &dir, self.default_member());
+                        wizard.read(ui.ctx(), path.clone());
+                        e.import = Some(wizard);
+                    }
+                    if e.before_import.is_some() && ui.small_button("Desfazer importação").clicked()
+                    {
+                        *e = *e.before_import.take().unwrap();
+                    }
+                });
             });
         }
-        ui.add_space(5.);
-        let mut save = false;
-        let visual = e.visual.enabled && !e.template.runs_skill();
         if visual {
             let default_member = self.default_member().to_owned();
-            save = e.visual_editor(
+            e.visual_editor(
                 ui,
                 &self.catalog,
                 &dir,
                 &mut self.claude_trusted,
                 &default_member,
-                e.selected.and_then(|i| self.state.teams.get(i)) != Some(&e.template),
             );
         } else {
-            e.fields.edit(
-                ui,
-                "Nome da equipe",
-                &mut e.template.name,
-                "Ex. Entrega de código",
-                1,
-                64,
-            );
-            ui.add_space(6.);
             e.edit_step(ui, &self.catalog, &dir, &mut self.claude_trusted);
         }
-        ui.horizontal_wrapped(|ui| {
-            if !visual {
-                save = ui
-                    .add_enabled(!e.fields.pending(), style::secondary("Salvar equipe"))
-                    .clicked();
+        ui.add_space(5.);
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.strong("Objetivo e regras");
+                ui.toggle_value(&mut e.edit_pipeline_goal, "Objetivo reutilizável");
+                ui.toggle_value(&mut e.edit_rules, "Regras e critérios");
+            });
+            if e.edit_pipeline_goal || e.edit_rules {
+                ui.separator();
             }
-            ui.toggle_value(&mut e.edit_pipeline_goal, "Editar objetivo reutilizável");
-            ui.toggle_value(&mut e.edit_rules, "Regras e critérios");
+            if e.edit_rules {
+                ui.push_id("team-global-rules", |ui| {
+                    review::rules(ui, &mut e.template, &mut e.fields)
+                });
+            }
+            if e.edit_pipeline_goal {
+                e.fields.edit(
+                    ui,
+                    "Objetivo reutilizável da equipe",
+                    &mut e.template.pipeline_goal,
+                    "Ex. Documentar {{componente}}",
+                    2,
+                    MAX_TEXT,
+                );
+                ui.weak("Use {{nome}} para um parâmetro desta execução ou deixe vazio para definir o objetivo ao preparar.");
+            }
         });
         if save {
             match e.save(&mut self.state.teams) {
@@ -1022,20 +1195,6 @@ impl App {
                 }
                 Err(error) => e.error = Some(error),
             }
-        }
-        if e.edit_rules {
-            review::rules(ui, &mut e.template, &mut e.fields);
-        }
-        if e.edit_pipeline_goal {
-            e.fields.edit(
-                ui,
-                "Objetivo reutilizável da equipe",
-                &mut e.template.pipeline_goal,
-                "Ex. Documentar {{componente}}",
-                2,
-                MAX_TEXT,
-            );
-            ui.weak("Use {{nome}} para um parâmetro desta execução ou deixe vazio para definir o objetivo ao preparar.");
         }
         ui.add_space(8.);
         let Some(parent) = parent.filter(|_| meta.is_some_and(|m| m.team_chat.is_none())) else {

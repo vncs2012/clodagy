@@ -24,13 +24,16 @@ impl App {
             Dialog::Source(_) => ("Código da tarefa", Some(Icon::Folder), 970.),
             Dialog::AttachmentImage(_) => ("Imagem anexada", Some(Icon::Preview), 990.),
             Dialog::Attachment { .. } => ("Anexar arquivo", Some(Icon::Folder), 530.),
+            Dialog::TerminalFile { .. } => {
+                ("Inserir caminho no terminal", Some(Icon::Folder), 530.)
+            }
             Dialog::Close(_) => ("Fechar esta aba?", Some(Icon::Alert), 420.),
             Dialog::Quit => ("Encerrar o Clodagy?", Some(Icon::Alert), 420.),
             Dialog::Recipes(_) => ("Receitas do projeto", Some(Icon::Agents), 540.),
             Dialog::Ports(_) => ("Portas do servidor", Some(Icon::Preview), 440.),
             Dialog::Switch(_) => ("Trocar agente", Some(Icon::Agents), 478.),
             Dialog::New(_) => ("Nova tarefa", None, 482.),
-            Dialog::RegisterCli(form) => (form.title(), None, 460.),
+            Dialog::RegisterCli(form) => (form.title(), Some(Icon::Agents), 520.),
             Dialog::Aside(_) => ("Conversa lateral", None, 520.),
             Dialog::Delegate(_) => ("Delegar subtarefa", None, 460.),
             Dialog::Note(_, _) => ("Resumo da tarefa", Some(Icon::Chat), 420.),
@@ -153,6 +156,26 @@ impl App {
                     true
                 }
                 Some(folder::Choice::Cancel) => true,
+                None => false,
+            },
+            Dialog::TerminalFile { task, run, picker } => match picker.show_for(
+                ui,
+                "Selecione um arquivo para inserir o caminho no terminal.",
+                "Inserir caminho",
+            ) {
+                Some(folder::Choice::Open(path)) => {
+                    if let Some(session) = self.sessions.get(run)
+                        && let Err(error) = crate::terminal::insert_paths(session, &[path])
+                    {
+                        self.notice = Some(error.into());
+                    }
+                    self.focus = Some(*task);
+                    true
+                }
+                Some(folder::Choice::Cancel) => {
+                    self.focus = Some(*task);
+                    true
+                }
                 None => false,
             },
             Dialog::Rename { id, name, focus } => {

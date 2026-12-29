@@ -110,7 +110,7 @@ def validate(base, binary, out, light, scenario):
                 out / f"{name}-{'claro' if light else 'escuro'}.png")
 
     def primary_button(area):
-        color = (34, 77, 126) if light else (169, 205, 251)
+        color = (0, 108, 98) if light else (118, 225, 205)
         screenshot = ImageGrab.grab(bbox=area, xdisplay=env["DISPLAY"]).convert("RGB")
         pixels = screenshot.load()
         for y in range(0, screenshot.height - 16, 2):
@@ -131,10 +131,10 @@ def validate(base, binary, out, light, scenario):
         capture("equipe-500", 500, 430)
         x("windowsize", window, 1140, 900)
         time.sleep(.45)
-        click(260, 202)
+        click(520, 198)  # Campo Nome da equipe na barra compacta do editor.
         key("ctrl+a")
         x("type", "Entrega local")
-        click(143, 635)
+        click(995, 198)  # Salvar equipe, ao lado do nome.
         wait(lambda: read()["teams"][0]["name"] == "Entrega local")
         if pipeline:
             template = read()["teams"][0]
@@ -179,14 +179,15 @@ def validate(base, binary, out, light, scenario):
             assert read()["teams"][0] == template
             print("Pipeline reutilizável com liberação por etapa", states(), flush=True)
             return
-        click(202, 708)
+        click(450, 817)  # Objetivo comum na edição da equipe da conversa ativa.
         x("type", "Validar o cadastro")
-        click(152, 757)
+        click(*primary_button((80, 670, 520, 890)))
         capture("revisar")
         assert not inputs()
+        launch_x, launch_y = primary_button((80, 490, 520, 860))
         if share:
-            click(98, 630)
-        click(139, 687)
+            click(110, launch_y - 57)
+        click(launch_x, launch_y)
         wait(lambda: len(inputs()) == 1)
         capture("aguardando")
         assert inputs()[0]["model"] == "modelo-local" and inputs()[0]["effort"] == "medium"
@@ -236,9 +237,10 @@ def validate(base, binary, out, light, scenario):
         capture("resultado")
         if not failure:
             # Select the review node, then enter its conversation from the step list.
-            click(648, 311)
+            click(70, 260)  # Fluxo na lateral da sala
+            click(648, 275)
             capture("etapa")
-            click(728, 598)  # Abrir a conversa na linha da revisão.
+            click(728, 563)  # Abrir a conversa na linha da revisão.
             selected = read()["projects"][0]["team_run"]["steps"][1]["task"]
             wait(lambda: read()["projects"][0]["dock"][1] == selected)
             assert inputs() == items

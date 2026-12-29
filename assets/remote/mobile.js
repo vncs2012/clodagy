@@ -39,6 +39,7 @@ let selectedStep = null;
 let teamControl = null;
 let decisionSummaries = [];
 let teamReview = null;
+let suspendedReviewDraft = null;
 let pendingDecisionFocus = null;
 const confirmedVersions = new Set();
 const teamDrafts = new Map();
@@ -392,9 +393,17 @@ ui.teamComposer.addEventListener("submit", async (e) => {
     if (teamId === id) {
       if (ui.teamMessage.value === text) ui.teamMessage.value = "";
       teamFeedback = "Pedido enviado.";
+      // A resized keyboard can leave the previous messages above the fold.
+      // Follow the reply only in the conversation where the user just sent.
+      if (activeTeam() === id && teamArea === "chat") {
+        ui.teamMessages.scrollTop = ui.teamMessages.scrollHeight;
+      }
     }
   } catch (err) {
-    if (teamId === id) teamFeedback = err.status ? err.message : "Confira a sala antes de reenviar.";
+    if (err.staleSession) return;
+    if (err.status === 401) forgetLink();
+    else if (err.status === 403) privateAccessRefused();
+    else if (teamId === id) teamFeedback = err.status ? err.message : "Confira a sala antes de reenviar.";
   } finally {
     posting = false;
     updateActions();
@@ -435,7 +444,10 @@ ui.roomForm.addEventListener("submit", async (e) => {
     ui.roomDialog.close();
     openTeam(result.id);
   } catch (err) {
-    ui.roomError.textContent = err.status ? err.message : "Confira a lista de salas antes de repetir.";
+    if (err.staleSession) return;
+    if (err.status === 401) forgetLink();
+    else if (err.status === 403) privateAccessRefused();
+    else ui.roomError.textContent = err.status ? err.message : "Confira a lista de salas antes de repetir.";
   } finally {
     posting = false;
     updateActions();
@@ -722,10 +734,13 @@ function openTeamReview(action, source) {
   const review = {team:activeTeam(), action, source};
   if (!online || posting || ui.teamDecisionDialog.open || !currentReviewAction(review)) return;
   teamReview = review;
+  const resumeEvidence = suspendedReviewDraft?.team === review.team &&
+      suspendedReviewDraft.version === action.version ? suspendedReviewDraft.evidence : "";
+  suspendedReviewDraft = null;
   ui.teamDecisionStatus.textContent = "";
   ui.teamDecisionError.textContent = "";
   ui.teamReviewBody.hidden = false;
-  ui.teamEvidence.value = "";
+  ui.teamEvidence.value = resumeEvidence;
   ui.teamEvidenceField.hidden = ui.teamEvidence.disabled = action.kind !== "verdict";
   ui.closeTeamDecision.textContent = "Voltar";
   const [title, choices] = reviewSpec(action);
@@ -826,8 +841,9 @@ ui.teamDecisionForm.addEventListener("submit", async (event) => {
     if (teamReview === review) closeTeamReview();
     if (activeTeam() === review.team && team && teamArea === "flow") renderTeamControls();
   } catch (error) {
-    if (session !== token || teamReview !== review || review.expired) return;
-    if (error.status === 401 || error.status === 403) forgetLink();
+    if (error.staleSession || session !== token || teamReview !== review || review.expired) return;
+    if (error.status === 401) forgetLink();
+    else if (error.status === 403) privateAccessRefused();
     else if (error.status >= 500) expireTeamReview(error.message);
     else if (error.status) {
       review.awaitingRefresh = true;
@@ -1009,34 +1025,154 @@ function renderFlow(steps) {
   });
 }
 
-// Only device preferences persist. The private link stays in this tab's session.
+// Device preferences are separate from explicitly remembered links.
 let eco = pref("eco");
 let alertsOn = pref("alerts") && "Notification" in window && Notification.permission === "granted";
+let notificationPermission = "Notification" in window ? Notification.permission : "unsupported";
+let permissionStatus;
 let previousEvents = null;
 let previousDecisions = new Set();
 let installPrompt;
 const notificationTargets = new Map();
+const notificationTestTarget = "test";
+const notificationKey = "clodagy-notification-targets";
+// Keep routing data only in this tab, like the minimized conversation IDs.
+// A fresh private link starts a new session, including in a reused tab.
+function saveNotificationTargets() {
+  try {
+    if (notificationTargets.size) sessionStorage.setItem(notificationKey, JSON.stringify([...notificationTargets]));
+    else sessionStorage.removeItem(notificationKey);
+  } catch {}
+}
+function clearNotificationTargets() {
+  notificationTargets.clear();
+  saveNotificationTargets();
+}
+function trackNotification(tag, target) {
+  if (notificationTargets.size >= 24) notificationTargets.delete(notificationTargets.keys().next().value);
+  notificationTargets.set(tag, target);
+  saveNotificationTargets();
+}
+function consumeNotification(tag) {
+  const target = notificationTargets.get(tag);
+  if (notificationTargets.delete(tag)) saveNotificationTargets();
+  return target;
+}
+if (token && !fragment && pref("alerts")) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(notificationKey) || "[]");
+    for (const [tag, target] of saved.slice(-24)) {
+      if (typeof tag === "string" && /^clodagy-(?:test-)?[0-9-]{1,90}$/.test(tag) &&
+          (target === null || target === notificationTestTarget || Number.isSafeInteger(target) && target > 0)) {
+        notificationTargets.set(tag, target);
+      }
+    }
+  } catch { clearNotificationTargets(); }
+} else clearNotificationTargets();
 const service = window.isSecureContext && "serviceWorker" in navigator
   ? navigator.serviceWorker.register("/sw.js", {scope:"/"}).then(() => navigator.serviceWorker.ready).catch(() => null)
   : Promise.resolve(null);
+function isFirefoxAndroid() {
+  return /Android/i.test(navigator.userAgent) && /Firefox/i.test(navigator.userAgent);
+}
+const installedWindow = appLaunch || matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+function showLocalNotification(body, tag) {
+  return service.then(async (registration) => {
+    if (!registration) throw new Error("worker-unavailable");
+    if (typeof MessageChannel !== "function") throw new Error("message-channel-unavailable");
+    const workers = [registration.active, registration.waiting]
+      .filter((worker, index, list) => worker && worker.state !== "redundant" && list.indexOf(worker) === index);
+    for (const worker of workers) {
+      const acknowledged = await new Promise((resolve) => {
+        const channel = new MessageChannel();
+        let settled = false;
+        const finish = (ok) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          channel.port1.close();
+          resolve(ok);
+        };
+        // Android may display the notification before the worker replies.
+        // A missing reply is not a refusal. Do not issue a second notice.
+        const timer = setTimeout(() => finish(null), 1000);
+        channel.port1.onmessage = (event) => finish(event.data?.ok === true);
+        channel.port1.onmessageerror = () => finish(null);
+        try { worker.postMessage({type:"show-notification", body, tag}, [channel.port2]); }
+        catch { finish(false); }
+      });
+      if (acknowledged !== false) return;
+    }
+    // Do not create an ownerless notification from the page. Its click could
+    // otherwise be routed to a different tab or a different session.
+    throw new Error("notification-unavailable");
+  });
+}
 function pollDelay() {
   if (document.hidden) return eco ? 60000 : 15000;
   if (!online) return eco ? 15000 : 4000;
   return eco ? 6000 : 1000;
 }
 function preferences() {
+  const supported = "Notification" in window && "serviceWorker" in navigator;
+  if (alertsOn && (!supported || !window.isSecureContext || notificationPermission !== "granted")) {
+    alertsOn = false;
+    remember("alerts", false);
+    clearNotificationTargets();
+  }
   ui.eco.setAttribute("aria-checked", String(eco));
   ui.ecoHint.textContent = eco ? "Atualiza a cada 6 segundos. Toque em atualizar para consultar agora."
     : "Reduzir a frequência de atualização para poupar bateria e dados.";
   ui.alerts.setAttribute("aria-checked", String(alertsOn));
-  if (!("Notification" in window) || !("serviceWorker" in navigator) || !window.isSecureContext) {
+  ui.testAlert.hidden = !alertsOn;
+  ui.testAlert.disabled = !alertsOn;
+  if (!alertsOn) ui.testAlertHint.hidden = true;
+  if (!supported) {
     ui.alerts.disabled = true;
-    ui.alertHint.textContent = "Indisponíveis neste navegador. Tente instalar pelo link privado HTTPS.";
-  } else if (!alertsOn && Notification.permission === "denied") {
-    ui.alertHint.textContent = "Permita as notificações nas configurações do navegador.";
+    ui.alertHint.textContent = "Notificações não estão disponíveis neste navegador.";
+  } else if (!window.isSecureContext) {
+    ui.alerts.disabled = true;
+    ui.alertHint.textContent = "Notificações exigem uma conexão HTTPS segura.";
+  } else if (!alertsOn && notificationPermission === "denied") {
+    ui.alertHint.textContent = "Permissão bloqueada. Reative as notificações nas configurações do navegador.";
+  } else if (alertsOn) {
+    ui.alertHint.textContent = "Mantenha o painel aberto para receber avisos. Em segundo plano, podem atrasar. O app fechado não recebe avisos.";
   } else {
-    ui.alertHint.textContent = "Conclusões, falhas e aprovações enquanto o painel estiver ativo.";
+    ui.alerts.disabled = false;
+    ui.alertHint.textContent = "Receba avisos de conclusões, falhas e aprovações com o painel aberto.";
   }
+}
+function applyNotificationPermission(state) {
+  notificationPermission = state;
+  const revoked = state !== "granted" && alertsOn;
+  if (state !== "granted" && alertsOn) {
+    alertsOn = false;
+    remember("alerts", false);
+    clearNotificationTargets();
+  } else if (state === "granted" && pref("alerts")) {
+    alertsOn = true;
+  }
+  preferences();
+  if (revoked) ui.alertHint.textContent = "A permissão mudou nas configurações do dispositivo. Ative as notificações novamente para continuar.";
+}
+function syncNotificationPermission() {
+  if (!("Notification" in window)) return applyNotificationPermission("unsupported");
+  applyNotificationPermission(permissionStatus?.state ?? Notification.permission);
+}
+async function initializeNotificationPermission() {
+  if (!("Notification" in window)) return applyNotificationPermission("unsupported");
+  if (navigator.permissions && typeof navigator.permissions.query === "function") {
+    try {
+      const status = await navigator.permissions.query({name:"notifications"});
+      permissionStatus = status;
+      const changed = () => applyNotificationPermission(status.state);
+      if (typeof status.addEventListener === "function") status.addEventListener("change", changed);
+      else status.onchange = changed;
+      applyNotificationPermission(status.state);
+      return;
+    } catch {}
+  }
+  applyNotificationPermission(Notification.permission);
 }
 ui.eco.addEventListener("click", () => {
   eco = !eco;
@@ -1045,12 +1181,22 @@ ui.eco.addEventListener("click", () => {
   refresh();
 });
 ui.alerts.addEventListener("click", async () => {
+  syncNotificationPermission();
+  const enable = !alertsOn;
+  let permissionRequest;
+  if (enable) {
+    try { permissionRequest = Notification.requestPermission(); }
+    catch { permissionRequest = Promise.resolve("denied"); }
+  }
   ui.alerts.disabled = true;
   try {
-    const enable = !alertsOn;
-    if (enable && await Notification.requestPermission() !== "granted") {
-      ui.alertHint.textContent = "Permita as notificações nas configurações do navegador.";
-      return;
+    if (enable) {
+      notificationPermission = await permissionRequest;
+      if (notificationPermission !== "granted") {
+        preferences();
+        ui.alertHint.textContent = "Permita as notificações nas configurações do navegador.";
+        return;
+      }
     }
     if (enable && !await service) {
       ui.alertHint.textContent = "As notificações não estão disponíveis nesta sessão.";
@@ -1060,13 +1206,79 @@ ui.alerts.addEventListener("click", async () => {
     remember("alerts", alertsOn);
     preferences();
     if (!alertsOn) {
-      notificationTargets.clear();
+      clearNotificationTargets();
       const worker = await service;
-      if (worker) for (const note of await worker.getNotifications()) note.close();
+      if (typeof worker?.getNotifications === "function") {
+        try {
+          for (const note of await worker.getNotifications()) {
+            if (note.tag?.startsWith("clodagy-")) note.close();
+          }
+        } catch {}
+      }
     }
   } catch {
     ui.alertHint.textContent = "Este navegador não permitiu as notificações.";
   } finally { ui.alerts.disabled = false; }
+});
+ui.testAlert.addEventListener("click", async () => {
+  ui.testAlert.disabled = true;
+  ui.testAlertHint.hidden = false;
+  ui.testAlertHint.textContent = "Enviando o aviso de teste…";
+  try {
+    const wasOn = alertsOn;
+    syncNotificationPermission();
+    if (!alertsOn) {
+      if (wasOn) ui.alertHint.textContent = "A permissão mudou nas configurações do dispositivo. Ative as notificações novamente para continuar.";
+      return;
+    }
+    if (!("Notification" in window) || notificationPermission !== "granted") {
+      alertsOn = false;
+      remember("alerts", false);
+      preferences();
+      ui.alertHint.textContent = "A permissão mudou nas configurações do dispositivo. Ative as notificações novamente para continuar.";
+      return;
+    }
+    const worker = await service;
+    if (!worker?.active || typeof MessageChannel !== "function") {
+      ui.testAlertHint.textContent = "Este navegador não conseguiu enviar o aviso de teste. Confira a permissão e tente novamente.";
+      return;
+    }
+    const tag = "clodagy-test-" + crypto.getRandomValues(new Uint32Array(3)).join("-");
+    trackNotification(tag, notificationTestTarget);
+    const androidApp = installedWindow && isFirefoxAndroid();
+    try {
+      await showLocalNotification(androidApp
+        ? "Notificação de teste local. Se outra aba abrir, volte ao Clodagy pelos apps recentes."
+        : "Notificação de teste local. Toque para voltar ao painel.", tag);
+    } catch (error) {
+      consumeNotification(tag);
+      throw error;
+    }
+    if (!notificationTargets.has(tag)) return;
+    let shown;
+    try {
+      if (typeof worker.getNotifications === "function") {
+        shown = (await worker.getNotifications({tag})).some((note) => note.tag === tag);
+      }
+    } catch {}
+    if (!notificationTargets.has(tag)) return;
+    if (shown === true) {
+      ui.testAlertHint.textContent = androidApp
+        ? "Teste enviado. Se o Firefox abrir outra aba, volte ao Clodagy pelos apps recentes."
+        : "Notificação de teste enviada neste dispositivo. O painel continua aberto.";
+    } else {
+      ui.testAlertHint.textContent = "Pedido de teste enviado. Este navegador não permite confirmar se o aviso apareceu.";
+    }
+  } catch {
+    if ("Notification" in window && notificationPermission !== "granted") {
+      alertsOn = false;
+      remember("alerts", false);
+      preferences();
+      ui.alertHint.textContent = "A permissão mudou nas configurações do dispositivo. Ative as notificações novamente para continuar.";
+    } else {
+      ui.testAlertHint.textContent = "Não foi possível enviar o aviso de teste. Confira a permissão e tente novamente.";
+    }
+  } finally { ui.testAlert.disabled = !alertsOn; }
 });
 function notifyChanges(items, decisions) {
   const current = new Map(items.map((t) => [t.id, t]));
@@ -1094,21 +1306,45 @@ function notifyChanges(items, decisions) {
   if (!events.length) return;
   const [text, task] = events.length === 1 ? events[0] : [events.length + " atualizações no Clodagy", null];
   const tag = "clodagy-" + crypto.getRandomValues(new Uint32Array(4)).join("-");
-  if (notificationTargets.size >= 24) notificationTargets.delete(notificationTargets.keys().next().value);
-  notificationTargets.set(tag, task);
-  service.then((worker) => {
-    if (!worker || !alertsOn || !token) return;
-    return worker.showNotification("Clodagy", {body: text, icon: "/icon-192.png", tag});
-  }).catch(() => {
-    alertsOn = false;
-    remember("alerts", false);
-    preferences();
-    ui.alertHint.textContent = "Não foi possível mostrar o alerta. Confira as permissões.";
+  if (!token) return;
+  trackNotification(tag, task);
+  showLocalNotification(text, tag).catch(() => {
+    // A pending send may fail after permission was revoked or the user
+    // disconnected. Keep the newer state and its explanation in that case.
+    if (!alertsOn || !notificationTargets.has(tag)) return;
+    if (Notification.permission !== "granted") {
+      applyNotificationPermission(Notification.permission);
+      return;
+    }
+    // A failed delivery affects only this notice. Other clicks still have
+    // valid destinations and permission to show future notices is unchanged.
+    consumeNotification(tag);
+    ui.alertHint.textContent = "Este aviso não foi enviado. As notificações continuam ativas. Você pode enviar um teste.";
   });
 }
 navigator.serviceWorker?.addEventListener("message", (event) => {
-  if (!token || event.data?.type !== "notification") return;
-  const id = notificationTargets.get(event.data.tag);
+  if (event.data?.type === "notification-query") {
+    const active = token && linkVerified && !connectionRejected && alertsOn;
+    event.ports[0]?.postMessage(active ? [...notificationTargets.keys()] : []);
+    return;
+  }
+  if (event.data?.type === "notification-handoff") {
+    if (!token && !ui.pair.hidden) {
+      ui.pairFeedback.textContent = "O aviso do Clodagy foi aberto em outra janela. Volte à sessão original pelo seletor de aplicativos.";
+    }
+    return;
+  }
+  if (!token || !linkVerified || connectionRejected || !alertsOn || event.data?.type !== "notification") return;
+  const id = consumeNotification(event.data.tag);
+  if (id === undefined) return;
+  if (id === notificationTestTarget) {
+    const stayed = section === "dashboard" && selected === null;
+    if (!stayed) switchPage("dashboard");
+    ui.testAlertHint.hidden = false;
+    ui.testAlertHint.textContent = stayed ? "Notificação de teste aberta. Você continua no painel."
+      : "Notificação de teste aberta. Você voltou ao painel.";
+    return;
+  }
   if (id && taskIndex.has(id)) {
     switchPage("tasks");
     selectTask(id);
@@ -1116,7 +1352,9 @@ navigator.serviceWorker?.addEventListener("message", (event) => {
 });
 document.addEventListener("visibilitychange", () => {
   clearTimeout(refresh.next);
-  if (!document.hidden) refresh();
+  if (!document.hidden) syncNotificationPermission();
+  if (!document.hidden && !ui.pair.hidden) renderRecentLinks();
+  else if (!document.hidden) refresh();
   else if (alertsOn) refresh.next = setTimeout(refresh, pollDelay());
 });
 window.addEventListener("online", refresh);
@@ -1125,28 +1363,226 @@ window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   installPrompt = event;
 });
-if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) ui.install.hidden = true;
-window.addEventListener("appinstalled", () => { ui.install.hidden = ui.installHint.hidden = true; });
+if (installedWindow) ui.install.hidden = true;
+let appInstalled = false;
+window.addEventListener("appinstalled", () => {
+  appInstalled = true;
+  installPrompt = null;
+  ui.install.hidden = ui.installHint.hidden = true;
+});
+function manualInstallHint() {
+  const ua = navigator.userAgent;
+  const appleMobile = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (appleMobile) {
+    return "No Safari do iPhone ou iPad, toque em Compartilhar e escolha Adicionar à Tela de Início. Se a opção não aparecer, continue usando o link privado no navegador.";
+  }
+  if (isFirefoxAndroid()) {
+    return "No Firefox para Android, abra o menu ⋮ e escolha Instalar ou Adicionar à tela inicial. Se a opção não aparecer, continue usando o link privado no navegador.";
+  }
+  if (/Android/i.test(ua) && /Chrome|Chromium/i.test(ua)) {
+    return "No Chrome para Android, abra o menu ⋮ e escolha Instalar app ou Adicionar à tela inicial. Se a opção não aparecer, continue usando o link privado no navegador.";
+  }
+  return "Abra o menu do navegador e procure Instalar aplicativo ou Adicionar à tela inicial. No iPhone ou iPad, use Compartilhar e Adicionar à Tela de Início. Se a opção não aparecer, continue usando o link privado no navegador.";
+}
 ui.install.addEventListener("click", async () => {
   const prompt = installPrompt;
   installPrompt = null;
   if (prompt) {
-    try { await prompt.prompt(); return; } catch {}
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      if (choice?.outcome === "accepted") {
+        if (!appInstalled) {
+          ui.installHint.hidden = false;
+          ui.installHint.textContent = "Solicitação aceita pelo navegador. Aguarde a confirmação de instalação.";
+        }
+        return;
+      }
+    } catch {}
   }
   ui.installHint.hidden = false;
-  ui.installHint.textContent = "No Safari, toque em Compartilhar e Adicionar à Tela de Início. No Chrome, use o menu e Instalar aplicativo ou Adicionar à tela inicial. Ao abrir, conecte com o link privado deste computador.";
+  ui.installHint.textContent = manualInstallHint();
 });
-function pairScreen(message) {
+
+// Each origin has its own list. Keep bearer tokens out of localStorage, the
+// manifest and the DOM. A saved link still grants access to anyone using this profile.
+const maxRecentLinks = 3;
+const rememberHint = ui.rememberHint.textContent;
+const saveHint = ui.saveLinkHint.textContent;
+const storageUnavailable = "Não foi possível acessar os links recentes neste navegador.";
+let pairingAttempt = 0;
+
+function recentLinks(edit) {
+  return new Promise((resolve, reject) => {
+    if (!crypto.subtle) return reject();
+    const open = indexedDB.open("clodagy-mobile", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("links", {keyPath:"id"});
+    open.onerror = open.onblocked = () => reject();
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction("links", edit ? "readwrite" : "readonly");
+      db.close();
+      const store = tx.objectStore("links");
+      const read = store.getAll();
+      let result;
+      read.onsuccess = () => {
+        const links = read.result.sort((a, b) => b.used - a.used);
+        result = edit ? edit(store, links) : links;
+      };
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject();
+    };
+  });
+}
+
+async function linkId(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return btoa(String.fromCharCode(...new Uint8Array(digest)));
+}
+
+async function updateSavedLink(session, action) {
+  ui.saveLink.disabled = true;
+  try {
+    const bytes = new TextEncoder().encode(session);
+    const id = await linkId(bytes);
+    let entry;
+    if (action === "save") {
+      const key = await crypto.subtle.generateKey({name:"AES-GCM", length:256}, false, ["encrypt", "decrypt"]);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encrypted = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, bytes);
+      entry = {id, key, iv, encrypted};
+    }
+    const saved = await recentLinks((store, links) => {
+      if (action === "forget") {
+        store.delete(id);
+        return false;
+      }
+      if (token !== session) return false;
+      const known = links.find(link => link.id === id);
+      if (!known && !entry) return false;
+      store.put({...(entry || known), used:Date.now()});
+      if (!known && links.length >= maxRecentLinks) store.delete(links.at(-1).id);
+      return true;
+    });
+    if (token !== session) return;
+    ui.saveLink.setAttribute("aria-checked", String(saved));
+    ui.saveLinkHint.textContent = saveHint;
+    ui.saveLink.disabled = false;
+  } catch {
+    if (token !== session) return;
+    ui.saveLinkHint.textContent = storageUnavailable;
+    ui.saveLink.disabled = action === "touch";
+    if (action === "save" && section === "tasks") {
+      feedback = {fromList:true, error:true, text:"Conectado, mas não foi possível lembrar o link neste aparelho."};
+      updateActions();
+    }
+  }
+}
+
+ui.saveLink.addEventListener("click", () => {
+  updateSavedLink(token, ui.saveLink.getAttribute("aria-checked") === "true" ? "forget" : "save");
+});
+
+function connectLink(value, saveLink = false) {
+  pairingAttempt++;
+  const replacingSession = !!token && token !== value;
+  sessionGeneration++;
+  if (replacingSession) {
+    clearNotificationTargets();
+    clearWorkspaceView();
+  }
+  try { sessionStorage.setItem("clodagy-link", value); }
+  catch {}
+  token = value;
+  linkVerified = false;
+  connectionRejected = false;
+  pairingPending = true;
+  saveAfterPairing = saveLink;
+  try { history.replaceState(appLaunch ? {appLaunch} : null, "", location.pathname); } catch {}
+  ui.link.value = "";
+  showPairScreen("Verificando o link…", "Conectando…");
+  refresh();
+}
+
+async function reopenLink(id) {
+  const attempt = ++pairingAttempt;
+  try {
+    const link = (await recentLinks()).find(item => item.id === id);
+    if (attempt !== pairingAttempt || ui.pair.hidden) return;
+    if (!link) return renderRecentLinks();
+    const bytes = await crypto.subtle.decrypt({name:"AES-GCM", iv:link.iv}, link.key, link.encrypted);
+    const value = new TextDecoder().decode(bytes);
+    if (attempt !== pairingAttempt || ui.pair.hidden) return;
+    if (!/^[a-f0-9]{32}$/.test(value) || await linkId(bytes) !== link.id) throw new Error();
+    if (attempt !== pairingAttempt || ui.pair.hidden) return;
+    connectLink(value);
+  } catch {
+    if (attempt === pairingAttempt && !ui.pair.hidden) {
+      ui.pairFeedback.textContent = "Não foi possível abrir este link. Cole o link privado novamente.";
+    }
+  }
+}
+
+async function renderRecentLinks() {
+  const attempt = pairingAttempt;
+  try {
+    const links = await recentLinks();
+    if (attempt !== pairingAttempt || ui.pair.hidden) return;
+    ui.rememberLink.disabled = false;
+    ui.rememberHint.textContent = rememberHint;
+    ui.recentHost.textContent = location.host;
+    ui.recentList.replaceChildren();
+    for (const {id, used} of links) {
+      const when = new Date(used).toLocaleString("pt-BR", {dateStyle:"short", timeStyle:links.length > 1 ? "medium" : "short"});
+      const open = button(null, () => reopenLink(id), "line-button");
+      const copy = element("span");
+      copy.append(element("strong", "Reconectar"), element("small", when));
+      open.append(icon("link"), copy);
+      open.setAttribute("aria-label", "Reconectar a " + location.host + ", último uso em " + when);
+      const forget = button("Esquecer", async () => {
+        try {
+          await recentLinks(store => store.delete(id));
+          await renderRecentLinks();
+          (ui.recentList.querySelector("button") || ui.link).focus();
+        } catch { ui.pairFeedback.textContent = storageUnavailable; }
+      }, "forget-link");
+      forget.setAttribute("aria-label", "Esquecer link de " + when);
+      const row = element("div");
+      row.append(open, forget);
+      ui.recentList.append(row);
+    }
+    ui.recentLinks.hidden = !links.length;
+  } catch {
+    if (attempt !== pairingAttempt || ui.pair.hidden) return;
+    ui.recentLinks.hidden = true;
+    ui.rememberLink.checked = false;
+    ui.rememberLink.disabled = true;
+    ui.rememberHint.textContent = storageUnavailable;
+  }
+}
+
+function showPairScreen(message, status = "Desconectado") {
+  document.title = "Clodagy · Acesso remoto";
+  document.body.classList.remove("show-detail");
   ui.pair.hidden = false;
   document.querySelector("main").hidden = true;
   ui.mainNav.hidden = ui.refresh.hidden = true;
+  ui.retryConnection.hidden = !connectionRejected || !token;
+  ui.retryConnection.disabled = false;
   ui.pairFeedback.textContent = message;
-  connected("error", "Link necessário");
+  connected("error", status);
 }
-function forgetLink() {
-  token = null;
-  try { sessionStorage.removeItem("clodagy-link"); } catch {}
+function pairingFailed(message) {
+  pairingPending = false;
+  connectionRejected = true;
+  sessionGeneration++;
+  showPairScreen(message);
+  ui.retryConnection.focus();
+}
+function clearWorkspaceView() {
   closeTeamReview(false);
+  suspendedReviewDraft = null;
+  clearTeamBoard();
   teamControl = null;
   decisionSummaries = [];
   confirmedVersions.clear();
@@ -1156,38 +1592,109 @@ function forgetLink() {
   drafts.clear();
   minimized.clear();
   taskIndex.clear();
-  notificationTargets.clear();
   saveMinimized();
   for (const dialog of [ui.newDialog, ui.roomDialog]) dialog.close();
   for (const node of [ui.taskList,ui.teamList,ui.teamHead,ui.teamMessages,ui.steps,ui.graph,ui.pendingList,
-    ui.teamDecisions,ui.teamBatchDetail,ui.teamBatchAction,
-    ui.messages,ui.stream,ui.children,ui.child,ui.activities,ui.approval,ui.computer,ui.taskName,ui.taskMeta,
+    ui.teamDecisions,ui.teamBatchDetail,ui.teamBatchAction,ui.teamDecisionTitle,
+    ui.teamDecisionContent,ui.teamDecisionChoices,ui.teamDecisionError,ui.teamEvidenceCount,
+    ui.messages,ui.stream,ui.children,ui.child,ui.activities,ui.approval,ui.computer,ui.taskName,ui.taskMeta,ui.taskStatus,
     ui.newProject,ui.newAgent,ui.template,ui.coordinator,ui.roomProject,ui.roles]) {
     node.replaceChildren();
     views.delete(node);
   }
   ui.message.value = ui.teamMessage.value = ui.filter.value = ui.roomName.value = ui.newName.value = "";
+  ui.teamEvidence.value = "";
+  ui.teamControlJump.hidden = true;
+  teamFeedback = createError = "";
+  pendingDecisionFocus = selectedStep = null;
+  teamArea = "chat";
+  ui.createFeedback.textContent = "";
+  ui.testAlertHint.hidden = true;
+  ui.testAlertHint.textContent = "";
+  ui.empty.textContent = "Selecione uma tarefa para acompanhar a conversa.";
   teamDrafts.clear();
   ui.conversation.hidden = true;
+  ui.listFeedback.textContent = "";
+  ui.actionFeedback.textContent = "";
+  ui.taskFeedback.textContent = "";
+  ui.teamFeedback.textContent = "";
+  ui.roomError.textContent = "";
+  ui.runningTotal.textContent = "0";
+  ui.pendingCount.textContent = "0";
+  ui.pendingCount.hidden = true;
+  ui.attentionTotal.textContent = "0";
+  ui.runningFilter.hidden = true;
+  runningOnly = false;
+  section = "tasks";
+  ui.recentHost.textContent = "";
+  ui.recentList.replaceChildren();
+  ui.recentLinks.hidden = true;
   document.body.classList.remove("show-detail");
-  pairScreen("Link indisponível. Copie o link atual no computador.");
 }
+function privateAccessRefused() {
+  if (!token) return;
+  pairingAttempt++;
+  linkVerified = false;
+  clearTimeout(refresh.next);
+  if (teamFeedback === "Enviando…") teamFeedback = "Confira a sala antes de reenviar.";
+  if (teamReview && ui.teamDecisionDialog.open) {
+    suspendedReviewDraft = {
+      team: teamReview.team,
+      version: teamReview.action.version,
+      evidence: ui.teamEvidence.value,
+    };
+    closeTeamReview(false);
+  }
+  ui.newDialog.close();
+  ui.roomDialog.close();
+  pairingFailed("Acesso à rede privada recusado. Confira o Tailscale e tente novamente.");
+}
+async function forgetLink(message = "Este link não foi aceito. Copie o link atual no Clodagy e tente novamente.") {
+  const attempt = ++pairingAttempt;
+  sessionGeneration++;
+  const rejected = token;
+  token = null;
+  linkVerified = false;
+  saveAfterPairing = false;
+  connectionRejected = false;
+  pairingPending = false;
+  try { sessionStorage.removeItem("clodagy-link"); } catch {}
+  clearNotificationTargets();
+  clearWorkspaceView();
+  showPairScreen(message);
+  await updateSavedLink(rejected, "forget");
+  if (attempt === pairingAttempt && !ui.pair.hidden) renderRecentLinks();
+}
+ui.retryConnection.addEventListener("click", () => {
+  if (!token || !connectionRejected) return;
+  pairingAttempt++;
+  sessionGeneration++;
+  connectionRejected = false;
+  pairingPending = true;
+  ui.retryConnection.disabled = true;
+  ui.pairFeedback.textContent = "Verificando a conexão privada…";
+  refresh();
+});
 ui.pair.addEventListener("submit", (event) => {
   event.preventDefault();
+  pairingAttempt++;
   let url;
   try { url = new URL(ui.link.value.trim()); } catch {}
   ui.link.value = "";
   if (!url || url.origin !== location.origin || url.pathname !== "/" || url.username || url.password || url.search ||
       !/^#[a-f0-9]{32}$/.test(url.hash)) {
     ui.pairFeedback.textContent = "Use o link privado completo deste mesmo computador.";
+    renderRecentLinks();
     return;
   }
-  // Reload to discard the entire previous session, including dismissed dialogs and inputs.
-  history.replaceState(null, "", "/" + url.hash);
-  location.reload();
+  connectLink(url.hash.slice(1), ui.rememberLink.checked);
 });
 preferences();
+initializeNotificationPermission();
 if (token) {
   renderShell();
   refresh();
-} else pairScreen("");
+} else {
+  showPairScreen("");
+  renderRecentLinks();
+}

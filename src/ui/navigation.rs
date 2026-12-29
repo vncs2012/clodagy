@@ -22,7 +22,68 @@ fn orchestration_task(project: &Project, parent: u64) -> Option<u64> {
     .then_some(task)
 }
 
+fn rail_fits(page: Page, size: egui::Vec2) -> bool {
+    // Teams already has a dedicated room rail. Preserve the width needed
+    // for dense tables and the height needed for the project/task lists.
+    page != Page::Teams && size.y >= 680. && size.x >= if page == Page::Work { 850. } else { 1300. }
+}
+
 impl App {
+    pub(super) fn supports_rail(&self, ctx: &egui::Context) -> bool {
+        rail_fits(self.page, ctx.screen_rect().size())
+    }
+
+    pub(super) fn rail_navigation(&self, ctx: &egui::Context) -> bool {
+        !self.sidebar_hidden && self.supports_rail(ctx)
+    }
+
+    pub(super) fn destinations(
+        &self,
+        pending: usize,
+        validations: usize,
+    ) -> [(Page, Icon, &'static str, usize); 6] {
+        [
+            (Page::Work, Icon::Task, "Tarefas", 0),
+            (Page::Inbox, Icon::Inbox, "Pendências", pending),
+            (Page::Validations, Icon::Queue, "Fila", validations),
+            (Page::Compare, Icon::Compare, "Comparar", 0),
+            (Page::Teams, Icon::Team, "Equipes", 0),
+            (
+                Page::Dashboard,
+                Icon::Dashboard,
+                "Painel",
+                self.pending_schedules(),
+            ),
+        ]
+    }
+
+    fn rail_links(&mut self, ui: &mut egui::Ui, pending: usize, validations: usize) {
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 3.;
+            for (page, icon, label, count) in self.destinations(pending, validations) {
+                if style::counted_row(ui, label, Some(icon), self.page == page, count).clicked() {
+                    self.page = page;
+                    self.compact_nav = false;
+                }
+            }
+        });
+        ui.separator();
+    }
+
+    fn rail_footer(&mut self, ui: &mut egui::Ui) {
+        ui.spacing_mut().item_spacing.y = 3.;
+        ui.separator();
+        for (page, icon, label) in [
+            (Page::Agents, Icon::Agents, "Agentes locais"),
+            (Page::Preferences, Icon::Settings, "Preferências"),
+        ] {
+            if style::list_row(ui, label, Some(icon), self.page == page).clicked() {
+                self.page = page;
+                self.compact_nav = false;
+            }
+        }
+    }
+
     pub(super) fn open_search(&mut self, ctx: &egui::Context) {
         self.compact_nav = false;
         ctx.memory_mut(|m| m.close_popup());
@@ -58,13 +119,13 @@ impl App {
         }
     }
 
-    pub(super) fn sidebar(&mut self, ctx: &egui::Context, counts: &[usize]) {
+    pub(super) fn sidebar(&mut self, ctx: &egui::Context, counts: &[usize], validations: usize) {
         if ctx.screen_rect().width() < 850. {
             if self.compact_nav {
                 let modal = style::modal(ctx, "compact-projects").show(ctx, |ui| {
                     style::dialog_width(ui, 330.);
                     ui.set_height((ctx.screen_rect().height() - 100.).clamp(180., 590.));
-                    self.project_navigation(ui, counts, true);
+                    self.project_navigation(ui, counts, true, validations);
                 });
                 if modal.should_close() {
                     self.compact_nav = false;
@@ -81,26 +142,60 @@ impl App {
                             .fill(style::rail(ctx.theme() == egui::Theme::Light))
                             .inner_margin(10),
                     )
-                    .show(ctx, |ui| self.project_navigation(ui, counts, false));
+                    .show(ctx, |ui| {
+                        self.project_navigation(ui, counts, false, validations)
+                    });
             }
         }
     }
 
-    fn project_navigation(&mut self, ui: &mut egui::Ui, counts: &[usize], compact: bool) {
+    fn project_navigation(
+        &mut self,
+        ui: &mut egui::Ui,
+        counts: &[usize],
+        compact: bool,
+        validations: usize,
+    ) {
+        let rail = self.rail_navigation(ui.ctx());
         let light = !ui.visuals().dark_mode;
         ui.horizontal(|ui| {
             let width = ui.available_width() - if compact { 40. } else { 0. };
-            if ui
-                .add_sized(
-                    [width, 36.],
-                    egui::Button::new(RichText::new("+   Nova tarefa").strong().color(if light {
-                        egui::Color32::WHITE
-                    } else {
-                        egui::Color32::from_gray(18)
-                    }))
-                    .corner_radius(7)
-                    .fill(style::accent(light)),
-                )
+            let (rect, action) =
+                ui.allocate_exact_size(egui::vec2(width, 36.), egui::Sense::click());
+            action.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), "Nova tarefa")
+            });
+            let visual = ui.style().interact(&action);
+            let border = if action.has_focus() || action.hovered() {
+                style::accent(light)
+            } else {
+                style::line(light)
+            };
+            let painter = ui.painter();
+            painter.rect(
+                rect,
+                8.,
+                visual.bg_fill,
+                (1., border),
+                egui::StrokeKind::Inside,
+            );
+            let ink = visual.text_color();
+            style::draw_icon(
+                painter,
+                rect.left_center() + egui::vec2(19., 0.),
+                Icon::Edit,
+                ink,
+            );
+            painter.text(
+                rect.left_center() + egui::vec2(38., 0.),
+                egui::Align2::LEFT_CENTER,
+                "Nova tarefa",
+                style::title_font(14.),
+                ink,
+            );
+            if action
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Escolher uma pasta, um perfil e abrir uma conversa ou terminal")
                 .clicked()
             {
                 self.open_new_task();
@@ -110,9 +205,35 @@ impl App {
                 self.compact_nav = false;
             }
         });
-        ui.add_space(6.);
+        if rail {
+            self.rail_links(ui, counts.iter().sum(), validations);
+            let footer = ui.max_rect().bottom() - 74.;
+            let mut actions =
+                ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(
+                    egui::pos2(ui.min_rect().left(), footer),
+                    ui.max_rect().max,
+                )));
+            self.rail_footer(&mut actions);
+            let mut body = ui.available_rect_before_wrap();
+            body.max.y = footer - 6.;
+            ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
+                ui.set_clip_rect(body.intersect(ui.clip_rect()));
+                self.project_lists(ui, counts, compact);
+            });
+        } else {
+            ui.add_space(6.);
+            self.project_lists(ui, counts, compact);
+        }
+    }
+
+    fn project_lists(&mut self, ui: &mut egui::Ui, counts: &[usize], compact: bool) {
+        let light = !ui.visuals().dark_mode;
         ui.horizontal(|ui| {
-            style::eyebrow(ui, "PROJETOS");
+            ui.label(
+                RichText::new("Projetos")
+                    .color(style::muted(light))
+                    .font(style::title_font(13.)),
+            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if style::icon_button(ui, Icon::Plus, "Abrir pasta de projeto", false).clicked() {
                     self.compact_nav = false;
@@ -176,6 +297,7 @@ impl App {
             });
         if let Some(i) = selected_project {
             self.state.select_project(i);
+            self.page = Page::Work;
             self.dirty = true;
             if compact && self.state.projects[i].sessions.is_empty() {
                 self.compact_nav = false;
@@ -307,6 +429,7 @@ impl App {
             self.open_team_notice(id);
         } else if let Some((id, false)) = next {
             self.state.projects[self.state.current].select(id);
+            self.page = Page::Work;
             self.focus = Some(id);
             self.compact_nav = false;
             self.dirty = true;
@@ -324,6 +447,16 @@ mod tests {
         team::{Run, Step, Template, room::Room},
         workspace::{AgentRun, Meta},
     };
+
+    #[test]
+    fn keep_room_navigation_and_small_windows_clear() {
+        assert!(!rail_fits(Page::Teams, egui::vec2(1920., 1080.)));
+        assert!(rail_fits(Page::Work, egui::vec2(1130., 740.)));
+        assert!(rail_fits(Page::Dashboard, egui::vec2(1366., 768.)));
+        assert!(!rail_fits(Page::Work, egui::vec2(500., 430.)));
+        assert!(!rail_fits(Page::Inbox, egui::vec2(1130., 740.)));
+        assert!(!rail_fits(Page::Work, egui::vec2(1280., 600.)));
+    }
 
     #[test]
     fn groups_only_the_linked_orchestration_task_in_a_project_or_room() {

@@ -34,9 +34,8 @@ OLD_THREAD = "fixture-conversa-anterior"
 DRAFT = "Rascunho privado da sala 4703"
 TOKENS = {"inputTokens": 81, "outputTokens": 19, "totalTokens": 100}
 SCENARIOS = ("standard", "stop", "budget", "failure", "restart", "unmetered", "selection",
-             "waiting", "narrow")
+             "waiting", "narrow", "filtered")
 CONFIRM_QUIT = (104, 42, 39)
-BUTTON = (33, 36, 43)
 BATCH_RESULTS = {
     "standard": (3, 300, "Lote concluído."),
     "stop": (1, 100, "Parada solicitada."),
@@ -46,6 +45,7 @@ BATCH_RESULTS = {
     "failure": (0, 100, "não foi concluído."),
     "unmetered": (3, 0, "Lote concluído."),
     "selection": (1, 100, "Lote concluído."),
+    "filtered": (1, 100, "Lote concluído."),
 }
 
 
@@ -151,7 +151,7 @@ class AutonomyChat(BoardChat):
             name="Sala de validação", agent="codex", tool="Codex CLI",
             chat=dict(agent="codex", caption="Codex CLI", messages=[]), team_chat=dict(
                 team=team, coordinator="codex", draft=DRAFT,
-                board=dict(cards=cards, last_id=len(cards), active=None),
+                board=dict(cards=cards, last_id=len(cards), active=None, mode="Manual"),
                 posts=[dict(speaker="Notice", name="Equipe", text=OLD_CONTEXT, time=None)],
             ),
         )
@@ -178,6 +178,20 @@ class AutonomyChat(BoardChat):
         simulated.unlink()
         simulated.symlink_to(Path(__file__).resolve())
 
+    def primary(self, box):
+        left, top, right, bottom = box
+        image = ImageGrab.grab(bbox=box, xdisplay=self.display).convert("RGB")
+        pixels = image.load()
+        accent = (0, 108, 98) if self.options.light else (118, 225, 205)
+        for y in range(0, bottom - top - 13, 2):
+            for x in range(0, right - left - 40, 4):
+                if pixels[x, y] == accent and all(
+                    pixels[x + dx, y + dy] == accent
+                    for dx in range(0, 41, 4) for dy in (0, 3)
+                ):
+                    return left + x + 20, top + y + 12
+        return None
+
     def open_room(self):
         self.key("ctrl+alt+e")
         assert [step["role"] for step in self.room()["team"]["steps"]] == [
@@ -188,19 +202,47 @@ class AutonomyChat(BoardChat):
         super().open_board()
         wait(self.new_card_action)
 
-    def new_card_action(self):
-        return self.primary((260, 230, 1120, 322))
-
     def start_batch_action(self):
-        return self.primary((285, 365, 905, 835))
+        point = self.primary((285, 365, 905, 835))
+        # The pixel scan returns near the left edge of the accent fill. Keep
+        # clicks in the center after the compact footer moved with the modal.
+        return (point[0] + 20, point[1] + 4) if point else None
+
+    def select_room(self, name):
+        sessions = self.read()["projects"][0]["sessions"]
+        ordered = [
+            session["name"]
+            for task, session in sorted(sessions.items(), key=lambda item: int(item[0]), reverse=True)
+            if session.get("team_chat") and not session.get("finished")
+        ]
+        assert name in ordered, (name, ordered)
+        index = ordered.index(name)
+        # The room entries are listed below the team rail's fixed controls,
+        # newest first. Each two-line row is 36 pixels including spacing.
+        self.click(100, 681 + index * 36)
 
     def open_preview(self):
         x, y = wait(self.new_card_action)
-        self.click(x + 122, y)
-        return wait(self.start_batch_action)
+        self.click(x + 410, y)  # Autonomia, após Importar issues e Lote com validação.
 
-    def close_preview(self, confirm):
-        self.click(confirm[0] - 66, confirm[1])
+        def stable_action():
+            first = self.start_batch_action()
+            if first is None:
+                return None
+            time.sleep(.25)
+            second = self.start_batch_action()
+            return second if second == first else None
+
+        # The dialog can move after egui's first sizing pass. Confirm the
+        # action at the same screen position across two settled frames.
+        wait(stable_action, seconds=8)
+        # Recheck the footer after moving the cursor away from the board.
+        # The modal can finish centering while a busy X server catches up.
+        self.x("mousemove", 1, self.height - 1)
+        return wait(stable_action, seconds=8)
+
+    def close_preview(self):
+        self.key("Escape")
         wait(self.new_card_action)
         assert self.start_batch_action() is None
 
@@ -210,19 +252,19 @@ class AutonomyChat(BoardChat):
         self.type(str(cap))
 
     def stop_after_card(self):
-        self.click(*wait(lambda: self.filled_action((261, 390, 430, 470), BUTTON, 80)))
+        self.click(*wait(lambda: self.filled_action((261, 248, 450, 420), self.button_fill(), 80)))
 
     def close_result(self):
-        box = (261, 360, 395, 406)
-        self.click(*wait(lambda: self.filled_action(box, BUTTON, 80)))
+        box = (261, 240, 410, 375)
+        self.click(*wait(lambda: self.filled_action(box, self.button_fill(), 80)))
         self.x("mousemove", 1, self.height - 1)
-        wait(lambda: self.filled_action(box, BUTTON, 80) is None)
+        wait(lambda: self.filled_action(box, self.button_fill(), 80) is None)
 
     def override_selection(self):
-        self.click(269, 434)  # Desmarque o primeiro cartão pré-selecionado.
-        self.click(663, 589)  # Abra os papéis do cartão Pesquisa de origem.
+        self.click(269, 478)  # Desmarque o primeiro cartão pré-selecionado.
+        self.click(663, 633)  # Abra os papéis do cartão Pesquisa de origem.
         self.capture("selection-03-papeis")
-        self.click(427, 616)  # Selecione Triagem.
+        self.click(427, 660)  # Selecione Triagem.
 
     def release(self, title):
         (self.home / f"release-{title[-2:]}").touch()
@@ -246,6 +288,9 @@ class AutonomyChat(BoardChat):
                        for dx in range(0, min_width, 4) for dy in (0, 3)):
                     return left + x + 20, top + y + 12
         return None
+
+    def button_fill(self):
+        return (233, 240, 243) if self.options.light else (28, 41, 52)
 
 
 def assert_running(gui, titles, baseline_cards):
@@ -312,7 +357,7 @@ def assert_finished(gui, titles, baseline, status="Done"):
 def assert_result(gui):
     scenario = gui.options.scenario
     completed, tokens, message = BATCH_RESULTS[scenario]
-    total = 1 if scenario == "selection" else len(DEFAULT_BATCH)
+    total = 1 if scenario in ("selection", "filtered") else len(DEFAULT_BATCH)
     prefix = f"Autonomia · {completed} de {total} concluídos · {tokens} tokens"
 
     def result_notice():
@@ -336,12 +381,12 @@ def validate_waiting(gui):
 
     original = second_room()["board"]
     gui.open_room()
-    gui.click(90, 211)  # A conversa mais recente aparece primeiro na barra lateral.
+    gui.select_room("Sala de validação")
     gui.open_board()
     gui.click(*gui.open_preview())
     wait(lambda: len(gui.turns()) == 1)
     assert gui.turns()[0]["title"] == FIRST
-    gui.click(90, 172)
+    gui.select_room("Segunda sala")
     gui.open_board()
     gui.click(*gui.open_preview())
     wait(lambda: second_room().get("run"))
@@ -367,27 +412,62 @@ def validate(gui):
     gui.open_room()
     gui.open_board()
     gui.capture(f"{scenario}-01-quadro")
+    if scenario == "narrow":
+        gui.x("windowsize", gui.window, 1130, 740)
+        gui.width, gui.height = 1130, 740
+        time.sleep(.6)
+        gui.capture("narrow-02-quadro-notebook")
+        gui.x("windowsize", gui.window, 1140, 900)
+        gui.width, gui.height = 1140, 900
+        time.sleep(.4)
 
+    if scenario == "filtered":
+        def drag_title(start, end):
+            gui.x("mousemove", start, 264, "sleep", .2, "mousedown", 1, "sleep", .15,
+                  "mousemove", start + 20, 264, "sleep", .2, "mousemove", end, 350,
+                  "sleep", .3, "mouseup", 1)
+            time.sleep(.4)
+
+        # Soltar em Sua decisão bloqueia. O arraste nunca cria uma revisão.
+        drag_title(290, 785)
+        wait(lambda: gui.cards()[APPROVAL_CARD]["status"] == "Blocked")
+        assert not gui.turns()
+        drag_title(737, 315)
+        wait(lambda: gui.cards() == baseline[0])
+        drag_title(290, 540)
+        wait(lambda: gui.cards()[APPROVAL_CARD]["status"] == "Doing")
+        assert not gui.turns() and not gui.room()["board"]["active"]
+        drag_title(540, 315)
+        wait(lambda: gui.cards() == baseline[0])
+        gui.click(920, 136)  # Filtros
+        gui.click(325, 177)
+        gui.type("protocolo")
+        gui.capture("filtered-01-busca")
     confirm = gui.open_preview()
     gui.capture(f"{scenario}-02-revisao")
     assert gui.cards() == baseline[0] and set(gui.sessions()) == set(baseline[1])
     assert not gui.turns() and not gui.room()["board"]["active"]
     if scenario == "narrow":
+        gui.x("windowsize", gui.window, 1130, 740)
+        gui.width, gui.height = 1130, 740
+        time.sleep(.6)
+        gui.capture("narrow-03-notebook")
+        wait(gui.start_batch_action)
         gui.x("windowsize", gui.window, 500, 430)
         gui.width, gui.height = 500, 430
         time.sleep(.6)
-        gui.capture("narrow-03-janela-minima")
+        gui.capture("narrow-04-janela-minima")
         wait(lambda: gui.primary((260, 315, 485, 429)))
         gui.x("mousemove", 260, 220, "click", "--repeat", 12, "5")
         time.sleep(.5)
-        gui.capture("narrow-04-rolagem")
+        gui.capture("narrow-05-rolagem")
         wait(lambda: gui.primary((260, 315, 485, 429)))
         gui.key("Escape")
         assert_no_more_work(gui, [])
         assert gui.cards() == baseline[0] and gui.room()["draft"] == DRAFT
         return
     if scenario == "standard":
-        gui.close_preview(confirm)
+        gui.close_preview()
         assert_no_more_work(gui, [])
         assert gui.cards() == baseline[0] and set(gui.sessions()) == set(baseline[1])
         confirm = gui.open_preview()
@@ -458,12 +538,13 @@ def main():
     parser.add_argument("--binary", type=Path, default=ROOT / "target/release/clodagy")
     parser.add_argument("--out", type=Path, help="Pasta das capturas")
     parser.add_argument("--scenario", choices=SCENARIOS, default="standard")
+    parser.add_argument("--light", action="store_true", help="Usar o tema claro")
     options = parser.parse_args()
     options.binary = options.binary.resolve()
     if not options.binary.is_file() or not os.access(options.binary, os.X_OK):
         parser.error(f"Binário executável não encontrado em {options.binary}")
     options.project = True
-    options.light = options.parallel = False
+    options.parallel = False
     options.verdict = None
     if options.out:
         options.out = options.out.resolve()

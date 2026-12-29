@@ -41,7 +41,7 @@ mod validations;
 use crate::chat::{Adapter, History};
 use crate::{
     agents::{self, Agent, Catalog},
-    session::{FRAME_DELAY, Launch, Session},
+    session::{FRAME_DELAY, Launch, PasteInput, Session},
     storage::Store,
     workspace::{AgentRun, Meta, WorkLayout, Workspace},
 };
@@ -113,6 +113,11 @@ enum Dialog {
     AttachmentImage(attachment_image::Viewer),
     Attachment {
         task: u64,
+        picker: folder::Picker,
+    },
+    TerminalFile {
+        task: u64,
+        run: u64,
         picker: folder::Picker,
     },
     Close(u64),
@@ -196,7 +201,7 @@ impl App {
             state,
             system_theme: None,
             memory: crate::chat::memory::Memory::new(store.root.join("ai-memory")),
-            clipboard: clipboard::Clipboard::new(cc),
+            clipboard: clipboard::Clipboard::new(cc, &cc.egui_ctx),
             x11_drop: file_drop::X11::new(cc),
             store,
             catalog: Catalog::default(),
@@ -897,6 +902,80 @@ impl App {
                     self.attach_files(task, files, ctx);
                 }
             }
+            Action::InsertTerminalFiles(run, files) => {
+                if let Some(session) = self.sessions.get_mut(&run)
+                    && let Err(error) = crate::terminal::receive_paste(session, ctx, move || {
+                        files.paths().map(|paths| Some(PasteInput::Paths(paths)))
+                    })
+                {
+                    self.notice = Some(error.into());
+                }
+            }
+            Action::ChooseTerminalFile { task, run } => {
+                if self.dialog.is_none()
+                    && let Some(project) = self.state.projects.get(self.state.current)
+                    && let Some(meta) = project.sessions.get(&task)
+                {
+                    let directory = meta.directory(&project.dir).to_path_buf();
+                    self.dialog = Some(Dialog::TerminalFile {
+                        task,
+                        run,
+                        picker: folder::Picker::file(directory, ctx),
+                    });
+                }
+            }
+            Action::PasteTerminalFiles(run) => {
+                if let Some(session) = self.sessions.get_mut(&run) {
+                    let result = match self.clipboard.request_files() {
+                        Ok(Some(files)) => {
+                            crate::terminal::receive_paste(session, ctx, move || {
+                                files.read().map(|paths| Some(PasteInput::Paths(paths)))
+                            })
+                            .map_err(str::to_owned)
+                        }
+                        Ok(None) => {
+                            Err("A área de transferência não contém arquivos locais.".into())
+                        }
+                        Err(error) => Err(format!(
+                            "Falha ao acessar a área de transferência ({error})."
+                        )),
+                    };
+                    if let Err(error) = result {
+                        self.notice = Some(error);
+                    }
+                }
+            }
+            Action::PasteTerminalClipboard(run) => {
+                if let Some(session) = self.sessions.get_mut(&run) {
+                    match self.clipboard.request_paste(true) {
+                        Ok(Some(read)) => {
+                            let storage = self.store.root.clone();
+                            let number = session.clipboard_images.len() + 1;
+                            let result = crate::terminal::receive_paste(session, ctx, move || {
+                                use clipboard::Pasted;
+                                Ok(match read.read()? {
+                                    Some(Pasted::Text(text)) => Some(PasteInput::Text(text)),
+                                    Some(Pasted::Png(png)) => Some(PasteInput::Image(
+                                        crate::chat::attachment::DraftFile::png(
+                                            &storage, run, number, &png,
+                                        )?,
+                                    )),
+                                    None => None,
+                                })
+                            });
+                            if let Err(error) = result {
+                                self.notice = Some(error.into());
+                            }
+                        }
+                        Ok(None) => (),
+                        Err(error) => {
+                            self.notice = Some(format!(
+                                "Falha ao acessar a área de transferência ({error})."
+                            ))
+                        }
+                    }
+                }
+            }
             Action::PasteClipboard(task) => {
                 if self.dialog.is_none() {
                     self.paste_clipboard(task, conversation::InputSource::Composer, ctx);
@@ -1204,19 +1283,7 @@ impl App {
     }
     fn work(&mut self, ui: &mut egui::Ui, file_drop: &mut file_drop::Frame) {
         let Some(p) = self.state.projects.get(self.state.current) else {
-            ui.add_space((ui.available_height() * 0.24).max(12.));
-            ui.vertical_centered(|ui| {
-                style::mark(ui, 48.);
-                ui.add_space(10.);
-                ui.heading("Sua área de trabalho");
-                ui.add_space(12.);
-                if style::primary(ui, "Nova tarefa", true).clicked() {
-                    self.open_new_task();
-                }
-                if ui.add(style::secondary("Abrir pasta de projeto")).clicked() {
-                    self.pick_project(ui.ctx());
-                }
-            });
+            self.welcome(ui);
             return;
         };
         let (first_tab, second_tab) = {
@@ -1225,14 +1292,48 @@ impl App {
         };
         let light = !ui.visuals().dark_mode;
         if first_tab.is_none() {
-            ui.heading(p.name());
-            if !p.standalone {
-                ui.weak(p.dir.display().to_string());
-            }
+            let name = p.name();
+            let path = (!p.standalone).then(|| p.dir.display().to_string());
             egui::ScrollArea::vertical().show(ui, |ui| {
-                egui::Frame::new()
-                    .inner_margin(egui::Margin::symmetric(22, 19))
-                    .show(ui, |ui| self.launcher(ui));
+                style::page_column(ui, 820., |ui| {
+                    ui.horizontal(|ui| {
+                        let (rect, _) =
+                            ui.allocate_exact_size(egui::Vec2::splat(26.), egui::Sense::hover());
+                        style::draw_icon(
+                            ui.painter(),
+                            rect.center(),
+                            if path.is_some() {
+                                style::Icon::Folder
+                            } else {
+                                style::Icon::Chat
+                            },
+                            style::accent(light),
+                        );
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(&name).font(style::title_font(25.)),
+                            )
+                            .truncate(),
+                        )
+                        .on_hover_text(&name);
+                    });
+                    if let Some(path) = path {
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(&path).weak().monospace())
+                                .truncate(),
+                        )
+                        .on_hover_text(path);
+                    }
+                    let gap = if ui.ctx().screen_rect().height() < 550. {
+                        0.
+                    } else {
+                        12.
+                    };
+                    ui.add_space(gap);
+                    ui.separator();
+                    ui.add_space(gap);
+                    self.launcher(ui);
+                });
             });
             return;
         }
@@ -1328,8 +1429,11 @@ impl App {
             }
         }
         self.shortcuts(ctx);
-        for s in self.sessions.values() {
+        for s in self.sessions.values_mut() {
             s.visible(false);
+            if let Some(error) = crate::terminal::poll_paste(s) {
+                self.notice = Some(error);
+            }
         }
         let counts = self.pending_counts();
         let (running, waiting) = self.validation_counts(ctx);
@@ -1408,8 +1512,8 @@ impl App {
                 }
             });
         });
-        if self.page == Page::Work {
-            self.sidebar(ctx, &counts);
+        if self.page == Page::Work || self.rail_navigation(ctx) {
+            self.sidebar(ctx, &counts, running + waiting);
         }
         let mut file_drop = self.clipboard.file_drop(ctx).unwrap_or_else(|| {
             self.x11_drop

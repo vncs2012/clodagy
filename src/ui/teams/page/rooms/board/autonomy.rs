@@ -1,4 +1,4 @@
-use super::{Action, RichText, Ui, egui, style};
+use super::{Action, Card, RichText, Ui, egui, style};
 use crate::{
     chat::models::effort_label,
     team::autonomy::{Item, MAX_CARDS, eligible},
@@ -13,6 +13,8 @@ use std::sync::Arc;
 pub(super) struct Dialog {
     pub(super) preview: Arc<Preview>,
     choices: Vec<Choice>,
+    filtered: bool,
+    excluded: Vec<u64>,
     tokens: String,
     validation_step: Option<usize>,
     validation_recipe: Option<usize>,
@@ -29,8 +31,29 @@ pub(super) enum DialogAction {
     Close,
 }
 
+// Keep the reviewed order and role suggestions. Filtering can only remove candidates.
+fn scope_batch(items: &mut Vec<Item>, visible: &[&Card]) -> Result<Vec<u64>, String> {
+    items.retain(|item| visible.iter().any(|card| **card == item.card));
+    if items.is_empty() {
+        return Err("Nenhum cartão apto nos filtros atuais. Limpe os filtros ou confira os responsáveis em A fazer.".into());
+    }
+    Ok(visible
+        .iter()
+        .filter(|card| {
+            card.status == super::Status::Todo && !items.iter().any(|item| item.card.id == card.id)
+        })
+        .map(|card| card.id)
+        .collect())
+}
+
 impl Dialog {
-    pub(super) fn new(preview: Preview) -> Self {
+    pub(super) fn new(
+        mut preview: Preview,
+        visible: &[&Card],
+        filtered: bool,
+    ) -> Result<Self, String> {
+        let excluded = scope_batch(&mut preview.items, visible)?;
+
         let initial = preview.max_cards.min(MAX_CARDS).min(3);
         let choices = preview
             .items
@@ -41,13 +64,15 @@ impl Dialog {
                 member: item.member,
             })
             .collect();
-        Self {
+        Ok(Self {
             preview: Arc::new(preview),
             choices,
+            filtered,
+            excluded,
             tokens: "0".into(),
             validation_step: None,
             validation_recipe: None,
-        }
+        })
     }
 
     pub(super) fn show(
@@ -60,7 +85,7 @@ impl Dialog {
         let mut action = None;
         let modal = style::modal(ctx, ("room-board-autonomy", room_id)).show(ctx, |ui| {
             style::dialog_width(ui, 620.);
-            let title = if self.preview.flow { "Preparar lote" } else { "Autonomia supervisionada" };
+            let title = if self.preview.flow { "Lote com validação" } else { "Autonomia supervisionada" };
             ui.label(RichText::new(title).font(style::title_font(22.)));
             ui.separator();
             let footer_space = if error.is_some() || blocked.is_some() {
@@ -270,9 +295,37 @@ impl Dialog {
         }
 
         ui.separator();
-        ui.strong("Cartões a fazer");
-        if self.choices.is_empty() {
-            ui.weak("Nenhum cartão apto para este lote.");
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(if self.filtered {
+                "A fazer · filtros do quadro"
+            } else {
+                "Cartões a fazer"
+            });
+            let limit = max_cards.min(self.choices.len());
+            let label = if limit == self.choices.len() {
+                "Marcar todos".to_owned()
+            } else {
+                format!("Marcar primeiros {limit}")
+            };
+            if ui.small_button(label).clicked() {
+                for (index, choice) in self.choices.iter_mut().enumerate() {
+                    choice.selected = index < limit;
+                }
+            }
+            if ui.small_button("Desmarcar todos").clicked() {
+                for choice in &mut self.choices {
+                    choice.selected = false;
+                }
+            }
+        });
+        if !self.excluded.is_empty() {
+            let ids = self
+                .excluded
+                .iter()
+                .map(|id| format!("#{id}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            ui.weak(format!("Fora do lote · {ids}. Confira os dados dos cartões e se os responsáveis podem executar este lote."));
         }
         let mut selected = self.choices.iter().filter(|choice| choice.selected).count();
         for (choice, item) in self.choices.iter_mut().zip(&self.preview.items) {
@@ -344,6 +397,19 @@ fn card_choice(
         .changed();
     ui.indent("card-review", |ui| {
         if preview.flow {
+            for &member in item
+                .card
+                .models
+                .0
+                .keys()
+                .filter(|&&i| i < preview.team.steps.len())
+            {
+                ui.weak(format!(
+                    "{} · {}",
+                    preview.team.steps[member].role,
+                    preview.card_profile(item, member)
+                ));
+            }
             egui::CollapsingHeader::new("Revisar cartão").show(ui, |ui| {
                 review_field(ui, "Detalhes", &item.card.details);
             });
@@ -371,10 +437,11 @@ fn card_choice(
         } else {
             ui.label(format!("Responsável · {}", role_text(choice.member)));
         }
-        let step = &preview.team.steps[choice.member];
-        ui.weak(&preview.profiles[choice.member]);
+        ui.weak(preview.card_profile(item, choice.member));
         egui::CollapsingHeader::new("Revisar cartão").show(ui, |ui| {
             review_field(ui, "Detalhes", &item.card.details);
+            let configured = item.card.models.apply(&preview.team);
+            let step = &configured.steps[choice.member];
             review_field(ui, "Instruções", &step.instruction);
             let model = step.model.as_ref().map_or_else(
                 || "Padrão do perfil".into(),
@@ -419,7 +486,7 @@ pub(super) fn show_status(ui: &mut Ui, status: &Status) -> Option<Action> {
                 };
                 ui.label(RichText::new(heading).font(style::title_font(17.)));
                 ui.weak(format!(
-                    "{} de {} concluídos",
+                    "Concluídos · {} de {}",
                     status.completed, status.total
                 ));
             });
@@ -460,7 +527,12 @@ pub(super) fn show_status(ui: &mut Ui, status: &Status) -> Option<Action> {
             if status.stopping {
                 ui.weak("O lote será encerrado assim que o cartão atual terminar.");
             } else if !status.next.is_empty() {
-                ui.label(format!("Próximos · {}", status.next.join(" · ")));
+                egui::CollapsingHeader::new(format!("Próximos cartões ({})", status.next.len()))
+                    .show(ui, |ui| {
+                        for card in &status.next {
+                            ui.label(card);
+                        }
+                    });
             }
             if status.next.is_empty() && !status.stopping && !status.waiting {
                 return None;
@@ -475,4 +547,53 @@ pub(super) fn show_status(ui: &mut Ui, status: &Status) -> Option<Action> {
                 .then_some(Action::StopAutonomy)
         })
         .inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::team::{Step, Template, autonomy, board::Board};
+
+    #[test]
+    fn filtering_only_removes_candidates_and_keeps_the_reviewed_order() {
+        let team = Template {
+            steps: vec![
+                Step {
+                    role: "Pesquisa".into(),
+                    ..Default::default()
+                },
+                Step {
+                    role: "Avaliação".into(),
+                    requires_approval: true,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let mut board = Board::default();
+        for (title, member) in [
+            ("Oculto", 0),
+            ("Primeiro", 0),
+            ("Manual", 1),
+            ("Segundo", 0),
+        ] {
+            board.create(&team, title, "", Some(member)).unwrap();
+        }
+        let visible = [&board.cards[3], &board.cards[2], &board.cards[1]];
+        let mut items = autonomy::suggest_available(&team, &board, |_| true);
+        let expected = items[1..].to_vec();
+        assert_eq!(scope_batch(&mut items, &visible).unwrap(), [3]);
+        assert_eq!(items, expected);
+        let mut full_flow = autonomy::suggest_full_flow(&team, &board);
+        assert!(scope_batch(&mut full_flow, &visible).unwrap().is_empty());
+        assert_eq!(
+            full_flow
+                .iter()
+                .map(|item| item.card.id)
+                .collect::<Vec<_>>(),
+            [2, 3, 4]
+        );
+        assert!(scope_batch(&mut items, &[&board.cards[2]]).is_err());
+        assert!(items.is_empty());
+    }
 }

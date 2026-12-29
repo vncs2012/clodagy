@@ -1,6 +1,12 @@
 use super::*;
 
 const NODE_HEIGHT: f32 = 62.;
+const RUN_NODE_HEIGHT: f32 = 86.;
+const RUN_NODE_MIN_WIDTH: f32 = 128.;
+const RUN_MIN_GAP: f32 = 16.;
+const RUN_MAP_HEIGHT_FRACTION: f32 = 0.57;
+const RUN_MAP_MIN_HEIGHT: f32 = 235.;
+const RUN_MAP_MAX_HEIGHT: f32 = 470.;
 const ROW_GAP: f32 = 18.;
 const MIN_GAP: f32 = 48.;
 
@@ -62,6 +68,66 @@ pub(super) fn path_key(ui: &mut Ui, kind: PathKind) {
     });
 }
 
+fn run_map_height(screen_height: f32) -> f32 {
+    (screen_height * RUN_MAP_HEIGHT_FRACTION).clamp(RUN_MAP_MIN_HEIGHT, RUN_MAP_MAX_HEIGHT)
+}
+
+fn state_key(ui: &mut Ui, stages: &[Stage<'_>]) {
+    let light = !ui.visuals().dark_mode;
+    let states = [
+        (State::Done, "Concluída"),
+        (State::Running, "Em execução"),
+        (State::Waiting, "Aguardando"),
+        (State::AwaitingApproval, "Liberação"),
+        (State::AwaitingVerdict, "Parecer"),
+        (State::Blocked, "Bloqueada"),
+        (State::Interrupted, "Interrompida"),
+        (State::Failed, "Falhou"),
+        (State::Rejected, "Reprovada"),
+        (State::Cancelled, "Cancelada"),
+    ];
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 7.;
+        for (state, label) in states {
+            let visible = stages.iter().any(|stage| stage.state() == state);
+            if visible {
+                let color = state_color(ui, state);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 3.;
+                    key_dot(ui, color);
+                    ui.label(RichText::new(label).small().color(style::muted(light)));
+                });
+            }
+        }
+        if stages.iter().any(|stage| stage.decision) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 3.;
+                key_dot(ui, ui.visuals().warn_fg_color);
+                ui.label(
+                    RichText::new("Sua decisão")
+                        .small()
+                        .color(style::muted(light)),
+                );
+            });
+        }
+    });
+}
+
+fn key_dot(ui: &mut Ui, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(8., 8.), Sense::hover());
+    ui.painter().circle_filled(rect.center(), 3.2, color);
+}
+
+fn compact_state_label(stage: &Stage<'_>) -> String {
+    match stage.label() {
+        "Aguardando liberação" => "Liberação".into(),
+        "Aguardando parecer" => "Parecer".into(),
+        "Bloqueada por dependência" => "Bloqueada".into(),
+        "Verificando versão" => "Verificando".into(),
+        label => label.to_owned(),
+    }
+}
+
 fn levels(stages: &[Stage<'_>]) -> Vec<usize> {
     let mut result = Vec::with_capacity(stages.len());
     for s in stages {
@@ -84,6 +150,17 @@ struct Layout {
 }
 
 fn layout(stages: &[Stage<'_>], width: f32) -> Layout {
+    layout_with_size(stages, width, NODE_HEIGHT, 176., MIN_GAP, 24.)
+}
+
+fn layout_with_size(
+    stages: &[Stage<'_>],
+    width: f32,
+    node_height: f32,
+    min_node_width: f32,
+    min_gap: f32,
+    padding: f32,
+) -> Layout {
     let levels = levels(stages);
     let columns = levels.iter().max().copied().unwrap_or(0) + 1;
     let mut counts = vec![0; columns];
@@ -91,25 +168,25 @@ fn layout(stages: &[Stage<'_>], width: f32) -> Layout {
         counts[level] += 1;
     }
     let n = columns as f32;
-    let w = ((width - 48. - (n - 1.) * MIN_GAP) / n).clamp(176., 226.);
+    let w = ((width - 2. * padding - (n - 1.) * min_gap) / n).clamp(min_node_width, 226.);
     let space = if columns > 1 {
-        ((width - 80. - n * w) / (n - 1.)).clamp(MIN_GAP, 148.)
+        ((width - 2. * padding - n * w) / (n - 1.)).clamp(min_gap, 148.)
     } else {
         0.
     };
     let content = w * n + space * (n - 1.);
-    let width = width.max(content + 48.);
+    let width = width.max(content + 2. * padding);
     let rows = *counts.iter().max().unwrap() as f32;
-    let height = (rows * (NODE_HEIGHT + ROW_GAP) - ROW_GAP + 54.).max(148.);
+    let height = (rows * (node_height + ROW_GAP) - ROW_GAP + 54.).max(148.);
     let mut seen = vec![0; columns];
     let nodes = levels
         .iter()
         .map(|&col| {
             let x = (width - content) * 0.5 + col as f32 * (w + space);
-            let y = (height - NODE_HEIGHT) * 0.5
-                + (seen[col] as f32 - (counts[col] as f32 - 1.) * 0.5) * (NODE_HEIGHT + ROW_GAP);
+            let y = (height - node_height) * 0.5
+                + (seen[col] as f32 - (counts[col] as f32 - 1.) * 0.5) * (node_height + ROW_GAP);
             seen[col] += 1;
-            Rect::from_min_size(pos2(x, y), vec2(w, NODE_HEIGHT))
+            Rect::from_min_size(pos2(x, y), vec2(w, node_height))
         })
         .collect();
     Layout {
@@ -268,14 +345,47 @@ pub(super) fn show(
     panel(ui).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let layout = match view {
+            View::Run => layout_with_size(
+                stages,
+                ui.available_width(),
+                RUN_NODE_HEIGHT,
+                RUN_NODE_MIN_WIDTH,
+                RUN_MIN_GAP,
+                16.,
+            ),
             View::Documented | View::Reported(_) => {
                 documented_layout(stages.len(), ui.available_width())
             }
             _ => layout(stages, ui.available_width()),
         };
+        if matches!(view, View::Run) {
+            let completed = stages
+                .iter()
+                .filter(|stage| stage.item.state == State::Done)
+                .count();
+            ui.horizontal(|ui| {
+                style::eyebrow(ui, "MAPA DA RODADA");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(
+                        RichText::new(format!("{completed} de {} concluídas", stages.len()))
+                            .size(13.)
+                            .color(muted),
+                    );
+                });
+            });
+            ui.add_space(7.);
+            state_key(ui, stages);
+            ui.add_space(5.);
+        }
+        let max_height: f32 = if matches!(view, View::Run) {
+            run_map_height(ui.ctx().screen_rect().height())
+        } else {
+            314.
+        };
         egui::ScrollArea::both()
             .id_salt("team-graph")
-            .max_height(314.)
+            .min_scrolled_height(layout.dimensions.y.min(max_height))
+            .max_height(max_height)
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 let (bounds, _) = ui.allocate_exact_size(layout.dimensions, Sense::hover());
@@ -346,9 +456,10 @@ pub(super) fn show(
                             format!("{}\n{}", s.item.role, s.item.executor)
                         } else {
                             format!(
-                                "{}\n{}\n{}",
+                                "{}\n{}\n{}\n{}",
                                 s.item.role,
                                 s.item.executor,
+                                s.label(),
                                 dependencies(&s.item.after)
                             )
                         });
@@ -391,6 +502,7 @@ pub(super) fn show(
                         egui::StrokeKind::Inside,
                     );
                     let at = rect.left_center();
+                    let compact_run = matches!(view, View::Run) && rect.width() < 170.;
                     if matches!(view, View::Documented | View::Template) {
                         style::draw_icon(
                             &p,
@@ -403,7 +515,7 @@ pub(super) fn show(
                             if chosen { accent } else { muted },
                         );
                     } else {
-                        dot(ui, at + vec2(22., 0.), s);
+                        dot(ui, at + vec2(22., if compact_run { 18. } else { 0. }), s);
                     }
                     let label = rect.left() + 43.;
                     let title = format!("{}  {}", i + 1, s.item.role);
@@ -436,26 +548,80 @@ pub(super) fn show(
                         }
                         continue;
                     }
-                    text(
-                        ui,
-                        pos2(label, at.y - 10.),
-                        rect.width() - 56.,
-                        &title,
-                        style::title_font(15.),
-                        ui.visuals().strong_text_color(),
-                    );
-                    text(
-                        ui,
-                        pos2(label, at.y + 11.),
-                        rect.width() - 56.,
-                        if !matches!(view, View::Run) {
-                            &s.item.executor
+                    let title_color = ui.visuals().strong_text_color();
+                    if compact_run {
+                        let mut job = egui::text::LayoutJob::simple(
+                            title,
+                            style::title_font(15.),
+                            title_color,
+                            rect.width() - 18.,
+                        );
+                        job.wrap.max_rows = 2;
+                        let galley = p.layout_job(job);
+                        p.galley(
+                            pos2(rect.left() + 9., at.y - galley.size().y * 0.5 - 16.),
+                            galley,
+                            title_color,
+                        );
+                    } else {
+                        text(
+                            ui,
+                            pos2(label, at.y - 10.),
+                            rect.width() - 56.,
+                            &title,
+                            style::title_font(15.),
+                            title_color,
+                        );
+                    }
+                    if compact_run {
+                        if let Some(task) = s.item.task {
+                            text(
+                                ui,
+                                pos2(label, at.y + 10.),
+                                rect.width() - 56.,
+                                &format!("#{task}"),
+                                FontId::proportional(12.),
+                                muted,
+                            );
+                            text(
+                                ui,
+                                pos2(label, at.y + 27.),
+                                rect.width() - 56.,
+                                &compact_state_label(s),
+                                FontId::proportional(13.),
+                                s.color(ui),
+                            );
                         } else {
-                            s.label()
-                        },
-                        FontId::proportional(13.),
-                        s.color(ui),
-                    );
+                            text(
+                                ui,
+                                pos2(label, at.y + 19.),
+                                rect.width() - 56.,
+                                &compact_state_label(s),
+                                FontId::proportional(13.),
+                                s.color(ui),
+                            );
+                        }
+                    } else {
+                        let subtitle = if matches!(view, View::Run) {
+                            s.item.task.map_or_else(
+                                || s.label().to_owned(),
+                                |task| format!("#{task} · {}", s.label()),
+                            )
+                        } else {
+                            s.item.executor.clone()
+                        };
+                        text(
+                            ui,
+                            pos2(
+                                label,
+                                at.y + if matches!(view, View::Run) { 17. } else { 11. },
+                            ),
+                            rect.width() - 56.,
+                            &subtitle,
+                            FontId::proportional(13.),
+                            s.color(ui),
+                        );
+                    }
                 }
             });
     });
@@ -517,5 +683,83 @@ mod tests {
                 assert!(plan.nodes[..i].iter().all(|prior| !prior.intersects(*r)));
             }
         }
+    }
+
+    #[test]
+    fn run_map_height_respects_short_and_tall_viewports() {
+        assert!((run_map_height(430.) - 245.1).abs() < 0.1);
+        assert!((run_map_height(740.) - 421.8).abs() < 0.1);
+        assert_eq!(run_map_height(940.), RUN_MAP_MAX_HEIGHT);
+    }
+
+    #[test]
+    fn run_layout_keeps_nodes_inside_its_scrolling_content() {
+        let items = [vec![], vec![0], vec![0], vec![1, 2], vec![3]]
+            .into_iter()
+            .map(|after| Receipt {
+                room_member: None,
+                consultations: Vec::new(),
+                auto_checkpoint: false,
+                checkpoint: None,
+                combine_source: false,
+                combined: false,
+                role: String::new(),
+                executor: String::new(),
+                after,
+                requires_approval: false,
+                requires_verdict: false,
+                validation: None,
+                validation_recipe: None,
+                usage: None,
+                candidate: None,
+                checkout: None,
+                checkout_identity: None,
+                checkout_writer: false,
+                pause: None,
+                verdict: None,
+                omit_dependency_results: false,
+                approved: false,
+                state: State::Waiting,
+                task: None,
+                error: None,
+            })
+            .collect::<Vec<_>>();
+        let stages = items
+            .iter()
+            .map(|item| Stage {
+                item,
+                task: None,
+                decision: false,
+            })
+            .collect::<Vec<_>>();
+        for width in [470., 560., 720., 920.] {
+            let plan = layout_with_size(
+                &stages[..4],
+                width,
+                RUN_NODE_HEIGHT,
+                RUN_NODE_MIN_WIDTH,
+                RUN_MIN_GAP,
+                16.,
+            );
+            let bounds = Rect::from_min_size(Pos2::ZERO, plan.dimensions);
+            assert!(plan.dimensions.x <= width);
+            assert!(plan.nodes.iter().all(|node| bounds.contains_rect(*node)));
+            assert!(
+                plan.nodes
+                    .iter()
+                    .all(|node| node.height() == RUN_NODE_HEIGHT)
+            );
+        }
+        let linear = layout_with_size(
+            &stages,
+            470.,
+            RUN_NODE_HEIGHT,
+            RUN_NODE_MIN_WIDTH,
+            RUN_MIN_GAP,
+            16.,
+        );
+        assert!(linear.dimensions.x > 470.);
+        let bounds = Rect::from_min_size(Pos2::ZERO, linear.dimensions);
+        assert!(linear.nodes.iter().all(|node| bounds.contains_rect(*node)));
     }
 }

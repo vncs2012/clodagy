@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import traceback
 
@@ -52,7 +53,8 @@ def verify_checkpoint(folder, env=None):
     assert state["binding"]["head"].strip() == git(folder, "rev-parse", "HEAD", env=env)
     assert state["binding"]["branch"].strip() == git(folder, "symbolic-ref", "HEAD", env=env)
     checkpoint_files = {
-        name: base64.b64decode(file["Regular"]["bytes"]).decode("utf-8")
+        name: (subprocess.check_output(["git", "cat-file", "blob", f":{name}"], cwd=folder, env=env)
+               if "Indexed" in file else base64.b64decode(file["Regular"]["bytes"])).decode("utf-8")
         for name, file in state["files"].items()
     }
     assert checkpoint_files == FILES

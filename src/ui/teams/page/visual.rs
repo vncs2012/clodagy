@@ -160,65 +160,66 @@ impl Editor {
                 self.undo(redo);
             }
         }
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 5.;
-            if ui
-                .add_enabled(
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                style::eyebrow(ui, "DIAGRAMA");
+                if style::primary(
+                    ui,
+                    "+ Adicionar etapa",
                     self.template.steps.len() < MAX_STEPS,
-                    egui::Button::new("+ Etapa"),
                 )
-                .on_hover_text("Adicionar uma etapa independente")
                 .on_disabled_hover_text("A equipe já tem oito etapas.")
                 .clicked()
-            {
-                self.add_step(default_agent, None);
-            }
-            if ui
-                .add_enabled(
-                    self.visual.history.has_undo(&self.template),
-                    egui::Button::new("Desfazer"),
-                )
-                .on_hover_text("Desfazer edição · Ctrl+Z")
-                .clicked()
-            {
-                self.undo(false);
-            }
-            if ui
-                .add_enabled(
-                    self.visual.history.has_redo(&self.template),
-                    egui::Button::new("Refazer"),
-                )
-                .on_hover_text("Refazer edição · Ctrl+Shift+Z")
-                .clicked()
-            {
-                self.undo(true);
-            }
-            ui.separator();
-            if ui
-                .button("Organizar")
-                .on_hover_text("Redistribuir as etapas pelas dependências")
-                .clicked()
-            {
-                self.visual.remember(&self.template);
-                self.template.diagram.clear();
-                self.visual.remember(&self.template);
-                self.visual.cancel();
-                self.visual.canvas.reset_view();
-            }
-            if ui
-                .button("Ajustar")
-                .on_hover_text("Enquadrar a equipe sem mover as etapas")
-                .clicked()
-            {
-                self.visual.canvas.reset_view();
-            }
-            if ui.button("−").on_hover_text("Reduzir").clicked() {
-                self.visual.canvas.zoom(1. / 1.2);
-            }
-            ui.monospace(format!("{:.0}%", self.visual.canvas.scale() * 100.));
-            if ui.button("+").on_hover_text("Ampliar").clicked() {
-                self.visual.canvas.zoom(1.2);
-            }
+                {
+                    self.add_step(default_agent, None);
+                }
+                if ui
+                    .add_enabled(
+                        self.visual.history.has_undo(&self.template),
+                        egui::Button::new("Desfazer"),
+                    )
+                    .on_hover_text("Desfazer edição · Ctrl+Z")
+                    .clicked()
+                {
+                    self.undo(false);
+                }
+                if ui
+                    .add_enabled(
+                        self.visual.history.has_redo(&self.template),
+                        egui::Button::new("Refazer"),
+                    )
+                    .on_hover_text("Refazer edição · Ctrl+Shift+Z")
+                    .clicked()
+                {
+                    self.undo(true);
+                }
+                ui.menu_button("Organização", |ui| {
+                    if ui.button("Organizar por dependências").clicked() {
+                        self.visual.remember(&self.template);
+                        self.template.diagram.clear();
+                        self.visual.remember(&self.template);
+                        self.visual.cancel();
+                        self.visual.canvas.reset_view();
+                        ui.close_menu();
+                    }
+                    if ui.button("Enquadrar o fluxo").clicked() {
+                        self.visual.canvas.reset_view();
+                        ui.close_menu();
+                    }
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.horizontal(|ui| {
+                        if ui.button("+").on_hover_text("Ampliar").clicked() {
+                            self.visual.canvas.zoom(1.2);
+                        }
+                        ui.monospace(format!("{:.0}%", self.visual.canvas.scale() * 100.));
+                        if ui.button("−").on_hover_text("Reduzir").clicked() {
+                            self.visual.canvas.zoom(1. / 1.2);
+                        }
+                    });
+                });
+            });
         });
     }
 
@@ -329,37 +330,10 @@ impl Editor {
         dir: &Path,
         trusted: &mut HashSet<Folder>,
         default_agent: &str,
-        unsaved: bool,
-    ) -> bool {
+    ) {
         self.visual
             .history
             .feed_state(ui.input(|i| i.time), &self.template);
-        let mut save = false;
-        ui.horizontal_wrapped(|ui| {
-            let width = ui.available_width();
-            ui.spacing_mut().interact_size.y = 34.;
-            let label = ui.label("Nome da equipe");
-            let pending = unsaved && width >= 590.;
-            let reserve = if pending { 247. } else { 126. };
-            ui.allocate_ui(
-                egui::vec2((width - label.rect.width() - reserve).max(135.), 32.),
-                |ui| {
-                    self.fields.edit(
-                        ui,
-                        "",
-                        &mut self.template.name,
-                        "Ex. Entrega de código",
-                        1,
-                        64,
-                    )
-                },
-            );
-            if pending {
-                ui.weak("Ainda não salva");
-            }
-            save = style::primary(ui, "Salvar equipe", !self.fields.pending()).clicked();
-        });
-        ui.add_space(6.);
         let width = ui.available_width();
         if width >= 905. {
             let height = (ui.ctx().screen_rect().height() - 480.).clamp(340., 495.);
@@ -386,7 +360,6 @@ impl Editor {
             self.inspector(ui, catalog, dir, trusted);
         }
         ui.add_space(5.);
-        save
     }
 }
 

@@ -39,7 +39,7 @@ def reply(prompt):
 class EditorChat(TeamChat):
     width = 1140
     height = 900
-    canvas_bounds = (28, 230, 770, 730)
+    canvas_bounds = (28, 305, 770, 715)
 
     def seed_workspace(self):
         steps = [
@@ -74,31 +74,36 @@ class EditorChat(TeamChat):
         return ImageGrab.grab(bbox=bounds, xdisplay=self.display).convert("RGB")
 
     def accent(self):
-        return (34, 77, 126) if self.options.light else (169, 205, 251)
+        return (0, 108, 98) if self.options.light else (118, 225, 205)
 
     def toggle_editor(self):
-        # The mode switch is the last button with accent-colored text on the presets row.
-        left, top = 600, 127
-        image = self.shot((left, top, 1100, 151))
+        # The switch is the first accent label in this toolbar in both modes.
+        # Skill import may also use the accent, so choose the leftmost group.
+        image = self.shot((0, 124, self.width, 190))
         pixels = image.load()
         accent = self.accent()
         columns = [x for x in range(image.width)
                    if any(pixels[x, y] == accent for y in range(image.height))]
-        assert columns, "Controle Editor visual/Formulário ausente."
-        start = columns[0]
-        for previous, current in zip(columns, columns[1:]):
-            if current - previous > 12:
-                start = current
-        self.click(left + (start + columns[-1]) // 2, top + image.height // 2)
+        groups = []
+        for column in columns:
+            if not groups or column - groups[-1][-1] > 80:
+                groups.append([column])
+            else:
+                groups[-1].append(column)
+        assert groups, "O botão Editor visual/Formulário não apareceu no topo."
+        leftmost = groups[0]
+        ys = [y for x in leftmost for y in range(image.height) if pixels[x, y] == accent]
+        self.click((leftmost[0] + leftmost[-1]) // 2, 124 + round(sum(ys) / len(ys)))
 
     def fit(self):
-        self.click(396, 226)
+        self.click(515, 261)  # Organização
+        self.click(540, 319)  # Enquadrar o fluxo
 
     def zoom_out(self):
-        self.click(448, 226)
+        self.click(629, 265)  # −
 
     def save(self):
-        self.click(*wait(lambda: self.primary((730, 152, 1080, 220))))
+        self.click(*wait(lambda: self.primary((30, 165, self.width - 30, 235))))
 
     def undo(self):
         self.key("ctrl+z")
@@ -121,9 +126,11 @@ class EditorChat(TeamChat):
         left, top = self.canvas_bounds[:2]
         image = self.shot(self.canvas_bounds)
         pixels = image.load()
-        fills = {(232, 241, 253), (249, 250, 252)} if self.options.light else {
-            (30, 43, 61), (29, 32, 38),
-        }
+        fills = {(217, 242, 236), (245, 249, 251), (233, 240, 243),
+                 (232, 241, 253), (249, 250, 252)} \
+            if self.options.light else {
+                (21, 56, 52), (21, 31, 40), (33, 45, 56), (30, 43, 61), (29, 32, 38),
+            }
         rows = defaultdict(list)
         for y in range(image.height):
             start = 0
@@ -175,7 +182,7 @@ class EditorChat(TeamChat):
             self.x("windowsize", self.window, width, height)
             time.sleep(.4)
 
-    def primary(self, bounds=(80, 250, 515, 860)):
+    def primary(self, bounds=(80, 250, 515, 890)):
         left, top = bounds[:2]
         image = self.shot(bounds)
         pixels = image.load()
@@ -274,7 +281,7 @@ def validate(gui):
     gui.verify_saved(CONNECTED, positions)
 
     gui.toggle_editor()
-    wait(gui.primary)
+    wait(lambda: gui.primary((930, 165, gui.width - 30, 235)))
     assert gui.cards() is None, "O formulário clássico continuou exibindo o diagrama."
     gui.toggle_editor()
     current = wait(gui.cards)

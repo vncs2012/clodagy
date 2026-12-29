@@ -294,7 +294,7 @@ fn draft(
                     .frame(false)
                     .char_limit(MAX_DRAFT_CHARS)
                     .hint_text(
-                        RichText::new("Escreva uma mensagem ou use / para buscar uma skill")
+                        RichText::new("Escreva uma mensagem…")
                             .color(style::muted(!ui.visuals().dark_mode)),
                     ),
             )
@@ -354,42 +354,6 @@ pub(super) fn insert_paste(
     state.set_undoer(undo);
     state.cursor.set_char_range(Some(cursor));
     state.store(ctx, id);
-}
-
-#[derive(Default)]
-pub(super) struct ClipboardShortcut {
-    v_pressed: bool,
-    pasted_text: bool,
-}
-
-impl ClipboardShortcut {
-    pub(super) fn fallback_requested(&mut self, events: &[egui::Event]) -> bool {
-        let mut requested = false;
-        for event in events {
-            match event {
-                egui::Event::Paste(_) => self.pasted_text = true,
-                egui::Event::Key {
-                    key: egui::Key::V,
-                    pressed: true,
-                    ..
-                } => self.v_pressed = true,
-                egui::Event::Key {
-                    key: egui::Key::V,
-                    pressed: false,
-                    modifiers,
-                    ..
-                } => {
-                    let ordinary_v = std::mem::take(&mut self.v_pressed);
-                    let text = std::mem::take(&mut self.pasted_text);
-                    // The native integration consumes the press on Ctrl+V. Its release can arrive
-                    // after Ctrl has been released. Rich links and images may emit no text event.
-                    requested |= !ordinary_v && !text && !modifiers.alt;
-                }
-                _ => {}
-            }
-        }
-        requested
-    }
 }
 
 fn draw_chevron(p: &egui::Painter, center: egui::Pos2, open: bool, color: Color32) {
@@ -536,6 +500,10 @@ pub(super) fn pickers(
     }
 }
 
+fn can_send(available: bool, ready: bool, importing: bool, waiting_for_permission: bool) -> bool {
+    available && ready && !importing && !waiting_for_permission
+}
+
 fn send_button(
     ui: &mut egui::Ui,
     id: u64,
@@ -545,9 +513,8 @@ fn send_button(
     enter: bool,
     action: &mut Option<Action>,
 ) {
-    if c.busy && style::icon_button(ui, style::Icon::Stop, "Interromper tarefa", false).clicked() {
-        c.stop_confirm = true;
-    }
+    // Keep send on the right throughout a turn. Never replace the widget
+    // under the pointer with a stop action when the CLI starts streaming.
     if !c.busy || c.supports_follow_up() {
         let (ready, hint) = if c.busy {
             (
@@ -570,10 +537,25 @@ fn send_button(
                 "Enviar mensagem · Ctrl+Enter",
             )
         };
-        let ready = available && ready && !c.attachments.importing();
+        let waiting_for_permission = !c.approvals.is_empty();
+        let ready = can_send(
+            available,
+            ready,
+            c.attachments.importing(),
+            waiting_for_permission,
+        );
         let send = ui
             .add_enabled_ui(ready, |ui| {
-                style::icon_button(ui, style::Icon::Send, hint, false)
+                style::icon_button(
+                    ui,
+                    style::Icon::Send,
+                    if waiting_for_permission {
+                        "Responda ao pedido de permissão antes de enviar · Ctrl+Enter"
+                    } else {
+                        hint
+                    },
+                    false,
+                )
             })
             .inner;
         if ready && (send.clicked() || enter) {
@@ -583,6 +565,18 @@ fn send_button(
                 Action::SendChat(id, h.agent.clone(), c.draft.clone())
             });
         }
+    } else {
+        ui.allocate_space(vec2(32., 32.));
+    }
+    if c.busy
+        && ui
+            .push_id(("stop-turn", id), |ui| {
+                style::icon_button(ui, style::Icon::Stop, "Interromper tarefa", false)
+            })
+            .inner
+            .clicked()
+    {
+        c.stop_confirm = true;
     }
 }
 
@@ -620,7 +614,7 @@ pub(super) fn show(
         }
         let focused = ui.memory(|m| m.has_focus(egui::Id::new(("composer", id))));
         let border = if focused {
-            style::focus_line(light)
+            style::accent(light)
         } else {
             style::line(light)
         };
@@ -652,6 +646,8 @@ pub(super) fn show(
                     } else {
                         "Mensagem encaminhada · aguardando confirmação"
                     });
+                } else if !c.approvals.is_empty() {
+                    ui.small("Responda ao pedido de permissão antes de enviar uma nova mensagem.");
                 } else if c.busy && !c.compacting() {
                     if c.supports_follow_up() {
                         ui.horizontal_wrapped(|ui| {
@@ -677,7 +673,7 @@ pub(super) fn show(
                 }
                 let enter = draft(ui, id, c, panel.focus, available, action);
                 let width = ui.available_width();
-                let two_buttons = c.busy && c.supports_follow_up();
+                let two_buttons = c.busy;
                 let stacked = width < if two_buttons { 500. } else { 464. };
                 ui.add_space(2.);
                 ui.spacing_mut().button_padding = vec2(5., 3.);
@@ -798,6 +794,13 @@ pub(super) fn attachment_chips(ui: &mut egui::Ui, draft: &mut files::Draft) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_permission_blocks_send_without_discarding_the_draft() {
+        assert!(!can_send(true, true, false, true));
+        assert!(can_send(true, true, false, false));
+        assert!(!can_send(true, true, true, false));
+    }
 
     #[test]
     fn clipboard_shortcut_distinguishes_plain_v_text_paste_and_images() {

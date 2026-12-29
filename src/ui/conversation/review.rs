@@ -14,6 +14,9 @@ pub(super) fn select(ui: &egui::Ui, c: &mut Conversation, tab: Tab) {
     if c.review == Some(tab) {
         return;
     }
+    if c.review.is_none() {
+        c.expanded_review = false;
+    }
     c.review = Some(tab);
     match tab {
         Tab::Changes => {
@@ -36,10 +39,10 @@ pub(super) fn header(
     c: &mut Conversation,
     panel: &Panel<'_>,
     review_visible: bool,
+    permission_visible: bool,
     action: &mut Option<Action>,
 ) {
     let width = ui.available_width();
-    let light = !ui.visuals().dark_mode;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 5.;
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -57,16 +60,18 @@ pub(super) fn header(
             }
             if !review_visible {
                 inspector::button(ui, c, panel.workers);
-                let changes = if width >= 470. {
-                    ui.add(style::secondary("Alterações"))
-                } else {
-                    style::icon_button(ui, style::Icon::Diff, "Alterações", false)
-                };
-                if changes
-                    .on_hover_text("Revisar a branch e as alterações locais")
-                    .clicked()
-                {
-                    select(ui, c, Tab::Changes);
+                if !permission_visible {
+                    let changes = if width >= 470. {
+                        ui.add(style::secondary("Alterações"))
+                    } else {
+                        style::icon_button(ui, style::Icon::Diff, "Alterações", false)
+                    };
+                    if changes
+                        .on_hover_text("Revisar a branch e as alterações locais")
+                        .clicked()
+                    {
+                        select(ui, c, Tab::Changes);
+                    }
                 }
                 if width >= 320.
                     && let Some(selected) =
@@ -85,33 +90,48 @@ pub(super) fn header(
         });
     });
     ui.horizontal(|ui| {
-        if width >= 410. {
-            let (label, state) = if panel.task_status.group == Group::Finished {
-                ("Finalizada", State::Done)
-            } else {
-                c.status(h)
-            };
-            view::badge(ui, state, label);
-            ui.separator();
-        }
-        let path = panel.dir.display().to_string();
-        let (kind, location, hint) = if let Some(tree) = panel.worktree {
-            (
-                "Pasta própria",
-                tree.branch.as_str(),
-                format!("Branch da tarefa: {}\n{path}", tree.branch),
-            )
-        } else if panel.standalone {
-            ("Pasta local", path.as_str(), path.clone())
+        if !review_visible && side_by_side(width) && !show_summary(h, c, panel.workers) {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                inspector::delegate_button(ui, panel.id, h, action);
+                inspector::jump_to_reply(ui, h, c);
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    location(ui, h, c, panel, width);
+                });
+            });
         } else {
-            ("Pasta do projeto", path.as_str(), path.clone())
-        };
-        ui.label(RichText::new(kind).small().color(style::accent(light)))
-            .on_hover_text(&path);
-        ui.add(egui::Label::new(RichText::new(location).monospace().small().weak()).truncate())
-            .on_hover_text(hint);
+            location(ui, h, c, panel, width);
+        }
     });
     ui.separator();
+}
+
+fn location(ui: &mut egui::Ui, h: &History, c: &Conversation, panel: &Panel<'_>, width: f32) {
+    let light = !ui.visuals().dark_mode;
+    if width >= 410. {
+        let (label, state) = if panel.task_status.group == Group::Finished {
+            ("Finalizada", State::Done)
+        } else {
+            c.status(h)
+        };
+        view::badge(ui, state, label);
+        ui.separator();
+    }
+    let path = panel.dir.display().to_string();
+    let (kind, location, hint) = if let Some(tree) = panel.worktree {
+        (
+            "Pasta própria",
+            tree.branch.as_str(),
+            format!("Branch da tarefa: {}\n{path}", tree.branch),
+        )
+    } else if panel.standalone {
+        ("Pasta local", path.as_str(), path.clone())
+    } else {
+        ("Pasta do projeto", path.as_str(), path.clone())
+    };
+    ui.label(RichText::new(kind).small().color(style::accent(light)))
+        .on_hover_text(&path);
+    ui.add(egui::Label::new(RichText::new(location).monospace().small().weak()).truncate())
+        .on_hover_text(hint);
 }
 
 pub(super) fn show(
@@ -132,6 +152,11 @@ pub(super) fn show(
         format!("Equipe {count}")
     };
     let compact = ui.available_width() < 355.;
+    if ui.available_height() < 430. {
+        ui.spacing_mut().item_spacing.y = 3.;
+    }
+    let has_pending_approval = !c.approvals.is_empty();
+    let mut return_to_permission = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.;
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -140,6 +165,14 @@ pub(super) fn show(
             ui.with_layout(
                 Layout::left_to_right(Align::Center).with_main_wrap(true),
                 |ui| {
+                    if has_pending_approval
+                        && ui
+                            .button("Permissão")
+                            .on_hover_text("Voltar ao pedido da CLI e responder")
+                            .clicked()
+                    {
+                        return_to_permission = true;
+                    }
                     for (tab, label) in [
                         (Tab::Changes, "Alterações"),
                         (Tab::Team, &team),
@@ -168,32 +201,72 @@ pub(super) fn show(
         });
     });
     ui.separator();
+    if return_to_permission {
+        c.review = None;
+        c.expanded_review = false;
+        ui.ctx().request_repaint();
+        return;
+    }
     if close {
         c.review = None;
+        c.expanded_review = false;
+        c.focus_draft = true;
         ui.ctx().request_repaint();
         return;
     }
     if c.compact_review {
-        ui.horizontal_wrapped(|ui| {
-            if !c.approvals.is_empty() && ui.button("Sua decisão · Voltar à conversa").clicked()
+        let can_split = side_by_side(ui.available_width());
+        ui.horizontal(|ui| {
+            let title = if c.approvals.is_empty() {
+                "← Conversa"
+            } else {
+                "← Sua decisão"
+            };
+            if ui
+                .button(title)
+                .on_hover_text("Voltar à conversa (Esc)")
+                .clicked()
             {
                 c.review = None;
+                c.expanded_review = false;
+                c.focus_draft = true;
                 ui.ctx().request_repaint();
             }
-            ui.add(egui::Label::new(RichText::new(panel.name).strong()).truncate());
+            if c.expanded_review && can_split && ui.button("Lado a lado").clicked() {
+                c.expanded_review = false;
+                ui.ctx().request_repaint();
+            }
+            ui.add(egui::Label::new(RichText::new(panel.name).strong()).truncate())
+                .on_hover_text(panel.name);
         });
     }
     match c.review {
         Some(Tab::Changes) => {
-            c.pull_request.row(ui, panel.pull_request_url, true);
-            if let Some(selected) = c.changes.show(
-                ui,
-                panel,
-                c.busy,
-                c.pull_request.base(),
-                c.pull_request.awaiting_linked_branch(),
-                h,
-            ) {
+            let mut body = |ui: &mut egui::Ui| {
+                c.pull_request.row(ui, panel.pull_request_url, true);
+                c.changes.show(
+                    ui,
+                    panel,
+                    c.busy,
+                    c.pull_request.base(),
+                    c.pull_request.awaiting_linked_branch(),
+                    h,
+                    (!c.compact_review).then_some(&mut c.expanded_review),
+                )
+            };
+            // A shared-file warning plus the repository picker can exceed the
+            // height of a small dock. Keep the tabs and return action pinned.
+            let selected = if ui.available_height() < 430. {
+                ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                egui::ScrollArea::vertical()
+                    .id_salt(("changes-body", panel.id))
+                    .auto_shrink([false, false])
+                    .show(ui, body)
+                    .inner
+            } else {
+                body(ui)
+            };
+            if let Some(selected) = selected {
                 *action = Some(selected);
             }
             if let Some(note) =
@@ -205,6 +278,7 @@ pub(super) fn show(
                 c.changes.comment.finish(result);
                 if result.is_ok() && c.compact_review {
                     c.review = None;
+                    c.expanded_review = false;
                 }
                 ui.ctx().request_repaint();
             }
@@ -232,6 +306,7 @@ mod tests {
             ..Default::default()
         };
         c.approvals.push_back(Approval {
+            execution: None,
             id: serde_json::json!(5),
             remote_id: 5,
             description: "Pedido em andamento".into(),
@@ -299,6 +374,16 @@ mod tests {
                 "{label}"
             );
         }
+        // The default CentralPanel takes eight points on either side.
+        for (width, compact) in [(810., true), (812., false)] {
+            let _ = frame(&mut c, width, vec![]);
+            assert_eq!(c.compact_review, compact);
+            assert_eq!(c.draft, "Rascunho em andamento");
+        }
+        c.expanded_review = true;
+        let expanded = frame(&mut c, 1220., vec![]);
+        assert!(position(&expanded, "Lado a lado").is_some());
+        assert!(position(&expanded, "Permitir uma vez").is_none());
         let narrow = frame(&mut c, 520., vec![]);
         assert!(position(&narrow, "Escolher pasta").is_some());
         assert!(position(&narrow, "Permitir uma vez").is_none());
@@ -315,6 +400,7 @@ mod tests {
         );
         let restored = frame(&mut c, 520., vec![]);
         assert_eq!(c.review, None);
+        assert!(!c.expanded_review);
         assert!(position(&restored, "Permitir uma vez").is_some());
         assert_eq!(c.draft, "Rascunho em andamento");
         assert_eq!(c.approval_description(), Some("Pedido em andamento"));

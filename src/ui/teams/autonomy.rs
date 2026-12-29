@@ -35,6 +35,15 @@ pub(super) struct FlowValidation {
 }
 
 impl Preview {
+    pub fn card_profile(&self, item: &Item, member: usize) -> String {
+        if item.card.models.0.contains_key(&member)
+            && let Some(agent) = self.agents[member].as_ref()
+        {
+            return page::executor(&item.card.models.apply(&self.team).steps[member], agent);
+        }
+        self.profiles[member].clone()
+    }
+
     pub fn needs_trust(&self, items: &[Item]) -> bool {
         // Worktrees have fresh directory identities even when the room is trusted.
         (self.flow && self.agents.iter().flatten().any(|a| a.family == "claude"))
@@ -150,7 +159,7 @@ impl Queue {
         }
         self.check_limits(limits)?;
         let item = self.item();
-        if room.team != self.plan.team
+        if room.board.models.apply(&room.team) != self.plan.team
             || room.board.get(item.card.id) != Some(&item.card)
             || settings.card.as_ref().map(|card| card.id) != Some(item.card.id)
             || if self.plan.flow {
@@ -271,8 +280,8 @@ impl App {
         if items.is_empty() {
             return Err("Nenhum cartão apto. Use cartões em A fazer e papéis disponíveis sem dependências, liberação, parecer, revisão independente ou skill.".into());
         }
-        let profiles = room
-            .team
+        let team = room.board.models.apply(&room.team);
+        let profiles = team
             .steps
             .iter()
             .zip(&agents)
@@ -289,7 +298,7 @@ impl App {
             validation_recipes: Vec::new(),
             base: None,
             id,
-            team: room.team.clone(),
+            team,
             items,
             folder: location.display(),
             trusted: self.claude_trusted.contains(&location),
@@ -349,8 +358,8 @@ impl App {
         if items.is_empty() {
             return Err("Nenhum cartão apto em A fazer.".into());
         }
-        let profiles = room
-            .team
+        let team = room.board.models.apply(&room.team);
+        let profiles = team
             .steps
             .iter()
             .zip(&agents)
@@ -369,7 +378,7 @@ impl App {
                 .collect(),
             base: Some(base),
             id,
-            team: room.team.clone(),
+            team,
             items,
             folder: location.display(),
             trusted: self.claude_trusted.contains(&location),
@@ -390,10 +399,11 @@ impl App {
         parallel: Option<super::isolation::Plan>,
         validation: Option<&FlowValidation>,
     ) -> Result<(Launch, Run), String> {
+        let configured = item.card.models.apply(&plan.team);
         let assignment = if plan.flow {
             None
         } else {
-            Some(routing::for_card(&plan.team, item.member)?)
+            Some(routing::for_card(&configured, item.member)?)
         };
         if assignment
             .as_ref()
@@ -403,7 +413,7 @@ impl App {
         }
         let team = assignment
             .as_ref()
-            .map_or(&plan.team, |assignment| &assignment.team);
+            .map_or(&configured, |assignment| &assignment.team);
         let mut launch = self.prepare_team_in(index, plan.id, team, &item.card.goal(), true)?;
         if plan.flow {
             launch.team.steps[0].instruction.push_str("\n\nAo terminar, crie um commit local com todas as alterações do cartão. Deixe a worktree limpa para testes e revisão. Não faça push nem integre a branch.");
@@ -467,10 +477,8 @@ impl App {
         let team = queue.plan.team.clone();
         let source = queue.item().card.source.clone();
         queue.preparing = Some(super::isolation::background(ctx, move || {
-            if let Some(source) = source
-                && !source.belongs_to_repository(folder.path())?
-            {
-                return Err("A issue pertence a outro repositório.".into());
+            if let Some(source) = source {
+                source.verify_repository(folder.path())?;
             }
             base.create(&folder, &storage, &team)
         })?);
@@ -515,7 +523,7 @@ impl App {
                     &room.board,
                     &queue.plan.items[queue.completed..],
                 )?;
-                if room.team != queue.plan.team {
+                if room.board.models.apply(&room.team) != queue.plan.team {
                     return Err("A equipe mudou. Revise o lote novamente.".into());
                 }
                 let trusted = queue.plan.needs_trust(&queue.plan.items);
@@ -585,7 +593,7 @@ impl App {
         }
         let room = self.room_data(index, id).ok_or("Sala indisponível.")?;
         let limits = self.state.team_limits;
-        if preview.team != room.team
+        if preview.team != room.board.models.apply(&room.team)
             || preview.max_cards != card_limit(limits)
             || preview.token_limit != limits.tokens
         {
@@ -609,13 +617,8 @@ impl App {
             }
             autonomy::validate_full_flow(&room.team, &room.board, &items)?;
             for item in &items {
-                if let Some(source) = &item.card.source
-                    && !source.belongs_to_repository(preview.location.path())?
-                {
-                    return Err(
-                        "A issue pertence a outro repositório. Abra o projeto correspondente."
-                            .into(),
-                    );
+                if let Some(source) = &item.card.source {
+                    source.verify_repository(preview.location.path())?;
                 }
             }
         } else {
@@ -707,7 +710,7 @@ impl App {
             return Err(reason.into());
         }
         let room = self.room_data(index, id).ok_or("Sala indisponível.")?;
-        if room.team != queue.plan.team {
+        if room.board.models.apply(&room.team) != queue.plan.team {
             return Err("A equipe mudou. Confira os papéis.".into());
         }
         if queue.plan.flow {

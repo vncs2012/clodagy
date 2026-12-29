@@ -40,7 +40,7 @@ class AgentChat(ProjectFlow):
     def select_chat(self):
         self.key("ctrl+alt+e")
         self.x("mousemove", 1, 880)
-        active = (193, 204, 218) if self.options.light else (34, 47, 66)
+        active = (217, 242, 236) if self.options.light else (21, 56, 52)
         wait(
             lambda: ImageGrab.grab(
                 bbox=(255, 174, 256, 175), xdisplay=self.display

@@ -17,7 +17,7 @@ from validate_chat import wait
 from validate_navigation import ROOT, click, key, project, x
 
 
-def validate(base, binary, out, measure_hidden=False):
+def validate(base, binary, out, measure_hidden=False, light=False):
     requested = threading.Event()
     visits = []
 
@@ -51,7 +51,7 @@ let n=0; setInterval(()=>document.getElementById('counter').textContent=++n, 50)
         case = project(base, "Oficina", 1, "Validar cadastro")
         case["sessions"]["1"]["preview_url"] = f"http://127.0.0.1:{server.server_port}/"
         (config / "workspace.json").write_text(
-            json.dumps(dict(version=3, next=2, selected_agent="codex", projects=[case]))
+            json.dumps(dict(version=3, next=2, light=light, selected_agent="codex", projects=[case]))
         )
         env = {
             k: os.environ[k]
@@ -151,8 +151,9 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, default=ROOT / "target/release/clodagy")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--measure-hidden", action="store_true")
+    parser.add_argument("--light", action="store_true", help="Executa no tema claro.")
     args = parser.parse_args()
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="clodagy-preview-") as tmp:
-        validate(Path(tmp), args.binary.resolve(strict=True), args.out, args.measure_hidden)
+        validate(Path(tmp), args.binary.resolve(strict=True), args.out, args.measure_hidden, args.light)

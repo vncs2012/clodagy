@@ -346,6 +346,7 @@ impl Claude {
             answers,
         });
         step.events.push(Event::Approval(Approval {
+            execution: None,
             id: json!(id),
             remote_id: Approval::remote_id(),
             description,

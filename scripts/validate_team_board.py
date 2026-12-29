@@ -26,7 +26,7 @@ SUPPORT_REPLY = "Data conferida pela Pesquisa."
 FRESH = "Confira somente o protocolo 53."
 FRESH_REPLY = "Protocolo 53 conferido."
 DRAFT = "Rascunho mantido ao descartar a rodada do quadro."
-ACCENT = (169, 205, 251)
+ACCENT = (118, 225, 205)
 FIRST_USAGE = dict(input=81, output=19, cache_read=0, cache_write=0)
 FOLLOWUP_USAGE = dict(input=37, output=11, cache_read=0, cache_write=0)
 FRESH_USAGE = dict(input=45, output=13, cache_read=0, cache_write=0)
@@ -164,8 +164,11 @@ class BoardChat(TeamChat):
     def open_board(self):
         self.team_tab(595)
 
+    def new_card_action(self):
+        return self.primary((300, 108, 735, 175))
+
     def create_card(self, title, details, assign=False):
-        self.click(*wait(lambda: self.primary((260, 230, 1120, 335))))
+        self.click(*wait(self.new_card_action))
         self.click(515, 372)
         self.type(title)
         self.click(520, 456)
@@ -273,10 +276,10 @@ def validate(gui):
     assert reference["id"] != original["id"]
     gui.capture("01-quadro-cartoes")
 
-    gui.click(321, 485)  # Preparar rodada no cartão com responsável.
+    gui.click(321, 369)  # Preparar rodada no cartão com responsável.
     gui.inspect_preview([], initial_sessions)
     gui.capture("02-previa-inicial")
-    gui.click(256, 583)  # A alteração da preferência neste plano só vale se iniciar.
+    gui.click(256, 485)  # A alteração da preferência neste plano só vale se iniciar.
     gui.click(415, wait(gui.start_action)[1])  # Descartar plano.
     wait(lambda: not gui.room().get("pending"))
     assert gui.room()["draft"] == DRAFT
@@ -288,12 +291,14 @@ def validate(gui):
     gui.reopen()
 
     gui.open_board()
-    gui.click(321, 485)
+    gui.click(321, 369)
     gui.inspect_preview([], initial_sessions)
     assert gui.room()["draft"] == DRAFT
     assert gui.cards()[TITLE] == original
-    gui.click(256, 583)  # Continuar conversas por papel.
-    gui.click(470, 583)  # Compartilhar quadro.
+    gui.click(340, 485)  # Continuar conversas por papel.
+    gui.capture("03a-continuar-conversas")
+    gui.click(560, 485)  # Compartilhar quadro.
+    gui.capture("03b-compartilhar-quadro")
     gui.capture("03-previa-com-quadro")
     assert gui.turns() == []
     assert gui.cards()[TITLE]["status"] == "Todo"
@@ -380,9 +385,10 @@ def validate(gui):
 
     gui.reopen()
     assert gui.sessions()[str(first_task)]["chat"]["messages"] == chat["messages"]
+    gui.team_tab(286)  # Conversa após reabrir a sala existente.
     gui.send_mention(FRESH)
     gui.inspect_preview([first_turn, continuation], existing_sessions, second)
-    gui.click(256, 522)  # Desmarque Continuar conversas por papel.
+    gui.click(350, 425)  # Desmarque Continuar conversas por papel.
     gui.capture("08-previa-conversa-nova")
     gui.click(*wait(gui.start_action))
     third = gui.verify_round(3, FRESH_USAGE)

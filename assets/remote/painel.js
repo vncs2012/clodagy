@@ -17,12 +17,24 @@ const ui = Object.fromEntries([
   "teamsBack", "teamThread", "teamMessages", "teamComposer", "teamMessage", "teamFeedback", "teamSend",
   "newRoom", "roomDialog", "roomForm", "template", "roles", "roomProject", "coordinator", "roomName",
   "roomError", "createRoom", "closeRoom", "computer", "eco", "ecoHint", "alerts", "alertHint", "install",
-  "installHint", "pair", "link", "pairFeedback"
+  "testAlert", "testAlertHint", "installHint", "pair", "link", "pairFeedback", "retryConnection", "rememberLink", "rememberHint", "saveLink", "saveLinkHint",
+  "recentLinks", "recentHost", "recentList"
 ].map((id) => [id, byId(id)]));
 
 let token;
+let linkVerified = false;
+let saveAfterPairing = false;
+let connectionRejected = false;
+let pairingPending = false;
+let sessionGeneration = 0;
 const fragment = location.hash.slice(1);
-if (fragment) history.replaceState(null, "", location.pathname);
+saveAfterPairing = history.state?.saveLink === true;
+// Some Android launchers report browser display mode even for an installed app.
+// This marker only controls the install affordance for this history entry.
+const appLaunch = location.search === "?app=1" || history.state?.appLaunch === true;
+if (fragment || saveAfterPairing || appLaunch) {
+  history.replaceState(appLaunch ? {appLaunch} : null, "", location.pathname);
+}
 try {
   if (fragment) {
     if (/^[a-f0-9]{32}$/.test(fragment)) sessionStorage.setItem("clodagy-link", fragment);
@@ -91,27 +103,43 @@ function connected(state, text) {
 let nextAction = 0;
 async function api(request, canSend = null) {
   const change = request.op !== "snapshot";
+  const session = token;
+  const generation = sessionGeneration;
+  const interrupted = () => {
+    const error = new Error("A sessão mudou. Tente novamente.");
+    error.staleSession = true;
+    return error;
+  };
   if (change && nextAction > performance.now()) {
-    const session = token;
     await new Promise(resolve => setTimeout(resolve, nextAction - performance.now()));
-    if (!session || token !== session) throw new Error("Sessão encerrada");
+    if (!session || token !== session || generation !== sessionGeneration) throw interrupted();
   }
   if (canSend && !canSend()) throw new Error("Decisão indisponível");
-  const response = await fetch("/api", {
-    method: "POST",
-    credentials: "omit",
-    cache: "no-store",
-    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-    body: JSON.stringify(request),
-    signal: AbortSignal.timeout(5500)
-  });
+  let response;
+  try {
+    response = await fetch("/api", {
+      method: "POST",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(5500)
+    });
+  } catch (error) {
+    if (token !== session || generation !== sessionGeneration) throw interrupted();
+    throw error;
+  }
   if (change) nextAction = performance.now() + 265;
-  const data = await response.json();
+  let data;
+  try { data = await response.json(); } catch {}
+  if (!session || token !== session || generation !== sessionGeneration) throw interrupted();
   if (!response.ok) {
-    const error = new Error(data.error || "O Clodagy recusou a solicitação.");
+    const error = new Error(data?.error || (response.status === 403
+      ? "A conexão privada foi recusada." : "O Clodagy recusou a solicitação."));
     error.status = response.status;
     throw error;
   }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Resposta inválida do Clodagy.");
   return data;
 }
 
@@ -627,15 +655,16 @@ function updateActions() {
 
 async function refresh() {
   clearTimeout(refresh.next);
-  if (!token) return;
+  if (!token || connectionRejected) return;
   if (polling) { refresh.again = true; return; }
-  if (document.hidden && !alertsOn) return;
+  if (document.hidden && !alertsOn && !pairingPending) return;
   polling = true;
   const task = selected;
   const child = selectedChild;
   const team = activeTeam();
   const page = section;
   const session = token;
+  const generation = sessionGeneration;
   const background = document.hidden;
   try {
     const response = await api(background ? {op:"snapshot"} : {
@@ -643,7 +672,27 @@ async function refresh() {
       teams: page === "teams" && !team && task === null,
       monitor: page === "dashboard" && !document.hidden
     });
-    if (session !== token || !navigator.onLine) return;
+    if (session !== token || generation !== sessionGeneration || connectionRejected) return;
+    if (!navigator.onLine) {
+      if (pairingPending) pairingFailed("Sem conexão. Confira a rede privada e tente novamente.");
+      return;
+    }
+    if (pairingPending) {
+      pairingPending = false;
+      ui.pairFeedback.textContent = "";
+      ui.pair.hidden = true;
+      document.querySelector("main").hidden = false;
+      ui.mainNav.hidden = ui.refresh.hidden = false;
+      ui.retryConnection.hidden = true;
+      ui.retryConnection.disabled = false;
+      renderShell();
+    }
+    if (!linkVerified) {
+      linkVerified = true;
+      const saveLink = saveAfterPairing;
+      saveAfterPairing = false;
+      updateSavedLink(session, saveLink ? "save" : "touch");
+    }
     setTeamControl(response.teamControl);
     if (background) { notifyChanges(response.tasks, response.decisions || []); return; }
     creation = response.creation;
@@ -656,14 +705,16 @@ async function refresh() {
       renderTeams(response);
     }
   } catch (error) {
-    if (session !== token) return;
-    if (error.status === 401 || error.status === 403) forgetLink();
+    if (session !== token || generation !== sessionGeneration || connectionRejected) return;
+    if (error.status === 401) forgetLink();
+    else if (error.status === 403) privateAccessRefused();
+    else if (pairingPending) pairingFailed("Não foi possível verificar o link. Confira a rede privada e tente novamente.");
     else connected("error", "Reconectando…");
   } finally {
     polling = false;
     const again = refresh.again;
     refresh.again = false;
-    if (token && (!document.hidden || alertsOn)) {
+    if (token && !connectionRejected && (!document.hidden || alertsOn)) {
       refresh.next = setTimeout(refresh, again ? 0 : pollDelay());
     }
   }
@@ -685,7 +736,10 @@ async function createConversation(event) {
     ui.newDialog.close();
     selectTask(result.id);
   } catch (error) {
-    createError = error.status ? error.message : "Confira a lista de tarefas antes de tentar criar novamente.";
+    if (error.staleSession) return;
+    if (error.status === 401) forgetLink();
+    else if (error.status === 403) privateAccessRefused();
+    else createError = error.status ? error.message : "Confira a lista de tarefas antes de tentar criar novamente.";
   } finally {
     posting = false;
     updateActions();
@@ -715,7 +769,10 @@ async function submit(request, fromList = false) {
     };
     feedback = {text: status[request.op], forTask, fromList};
   } catch (error) {
-    if (canShowFeedback()) {
+    if (error.staleSession) return;
+    if (error.status === 401) forgetLink();
+    else if (error.status === 403) privateAccessRefused();
+    else if (canShowFeedback()) {
       feedback = {
         text: error.status ? error.message : "Resposta indisponível. Confira a conversa antes de repetir.",
         error: true, forTask, fromList

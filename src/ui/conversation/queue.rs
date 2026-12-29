@@ -510,7 +510,7 @@ pub(super) fn show(
     };
     ui.push_id(("message-queue", id), |ui| {
         ui.horizontal_wrapped(|ui| {
-            if ui.selectable_label(queue.expanded, label)
+            if ui.add(egui::Button::new(label).selected(queue.expanded))
                 .on_hover_text("Guardar e ordenar mensagens para os próximos turnos desta conversa")
                 .clicked() {
                 queue.expanded = !queue.expanded;

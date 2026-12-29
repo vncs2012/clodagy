@@ -352,6 +352,9 @@ pub struct Workspace {
     pub history: usize,
     pub light: bool,
     pub follow_system_theme: bool,
+    // Older workspaces displayed task and project names in notifications.
+    #[serde(default)]
+    pub hide_notification_names: bool,
     pub shortcuts: bool,
     #[serde(skip_serializing_if = "DashboardMosaic::is_default")]
     pub dashboard_mosaic: DashboardMosaic,
@@ -373,6 +376,7 @@ impl Default for Workspace {
             history: 2000,
             light: false,
             follow_system_theme: false,
+            hide_notification_names: true,
             shortcuts: true,
             dashboard_mosaic: DashboardMosaic::default(),
             team_limits: Default::default(),

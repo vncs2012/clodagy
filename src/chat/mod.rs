@@ -37,7 +37,9 @@ impl Adapter {
     pub fn for_agent(a: &Agent) -> Option<Self> {
         match a.family.as_str() {
             "codex" if a.ready && a.structured => Some(Self::Rpc(protocol::Rpc::Codex)),
-            "agy" | "opencode" if a.ready && a.structured => Some(Self::Rpc(protocol::Rpc::Acp)),
+            "agy" | "opencode" | "grok" if a.ready && a.structured => {
+                Some(Self::Rpc(protocol::Rpc::Acp))
+            }
             "claude" if a.ready && a.structured => Some(Self::Claude),
             _ => None,
         }
@@ -692,7 +694,16 @@ impl History {
 pub fn recovery_prompt(context: &str, instruction: &str) -> String {
     format!("Histórico salvo da tarefa (mensagens em JSON):\n{context}\n\n{instruction}")
 }
+/// Structured presentation data. Commands and paths can themselves contain
+/// newlines, so the desktop must never split the plain-text notification.
+pub struct ApprovalCommand {
+    pub source: String,
+    pub directory: String,
+    pub command: String,
+}
+
 pub struct Approval {
+    pub execution: Option<Box<ApprovalCommand>>,
     pub id: Value,
     pub remote_id: u64,
     pub detail: String,

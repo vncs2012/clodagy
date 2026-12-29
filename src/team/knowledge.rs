@@ -84,7 +84,7 @@ impl Source {
     }
 }
 
-fn read(path: &Path, max: u64) -> io::Result<String> {
+pub(crate) fn read(path: &Path, max: u64) -> io::Result<String> {
     let file = fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)

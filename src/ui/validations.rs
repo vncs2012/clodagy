@@ -121,7 +121,12 @@ impl App {
         let mut apply = false;
         let mut action = None;
         style::settings_column(ui, |ui| {
-            ui.label(RichText::new("Fila de validações").font(style::title_font(24.)));
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Fila de validações").font(style::title_font(24.)));
+                if !self.validations.entries.is_empty() {
+                    ui.weak("Todas as tarefas desta janela");
+                }
+            });
             {
                 let queue = &mut self.validations;
                 apply = queue.limit.show(ui, &queue.entries);
@@ -135,22 +140,38 @@ impl App {
                 } else if queue.entries.is_empty() {
                     style::settings_card(ui).show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        ui.strong("Nenhuma validação em andamento");
-                        ui.weak("Os testes iniciados por receitas de validação e os comandos reconhecidos do Claude aparecerão aqui.");
+                        ui.add_space(5.);
+                        style::section_title(ui, style::Icon::Queue, "Fila vazia");
+                        ui.add_space(4.);
+                        ui.label("Inicie uma receita de validação para acompanhar a execução aqui.");
+                        ui.add_space(8.);
+                        if let Some(project) = self.state.projects.get(self.state.current).filter(|p| !p.standalone) {
+                            ui.horizontal_wrapped(|ui| {
+                                if style::primary(ui, "Abrir receitas", true).clicked() {
+                                    action = Some(Action::Recipes);
+                                }
+                                ui.weak(project.name()).on_hover_text(project.dir.display().to_string());
+                            });
+                        } else if style::primary(ui, "Abrir projeto…", true).clicked() {
+                            action = Some(Action::Project);
+                        }
+                        ui.add_space(5.);
                     });
                 } else {
                     action = self.validation_list(ui);
                 }
                 ui.add_space(12.);
                 ui.separator();
-                ui.strong("Comandos externos");
-                ui.weak("A fila reúne receitas de validação e comandos reconhecidos do Claude. Cada ferramenta controla o próprio paralelismo interno.");
+                ui.strong("Como funciona o limite");
+                ui.weak("Receitas de validação e comandos reconhecidos do Claude compartilham as vagas. Cada ferramenta controla o próprio paralelismo interno.");
             });
         });
         if apply {
             self.validations.limit.apply(ui.ctx(), &self.store.root);
         }
         match action {
+            Some(Action::Recipes) => self.open_recipes(None),
+            Some(Action::Project) => self.pick_project(ui.ctx()),
             Some(Action::Cancel(index)) => {
                 if self.validations.entries[index]
                     .validation
@@ -221,6 +242,8 @@ impl App {
 }
 
 enum Action {
+    Recipes,
+    Project,
     Open(u64, Option<u64>),
     Cancel(usize),
 }

@@ -4,7 +4,7 @@ Abra um projeto e selecione o cartão da ferramenta. A lista de perfis mostra ex
 
 | Origem | O que aparece |
 | --- | --- |
-| Instalação principal | Claude Code, Codex CLI, Antigravity CLI (`agy`), OpenCode e cadastros manuais que passaram pela verificação local. |
+| Instalação principal | Claude Code, Codex CLI, Antigravity CLI (`agy`), OpenCode, [Grok Build](GROK-BUILD.md) e cadastros manuais que passaram pela verificação local. |
 | Comando local nomeado | Executáveis com o padrão `ferramenta-nome` nos diretórios pesquisados. Por exemplo, `claude-empresa` e `claude-estagiario`. O primeiro executável válido na ordem do PATH tem precedência. A descoberta verifica o arquivo e suas permissões. O comando é iniciado quando o usuário pede uma sessão. |
 | Perfil do Codex | Para versões cuja ajuda anuncia `--profile`, o Clodagy identifica o formato indicado pela CLI. A versão 0.172.0 usa arquivos `$CODEX_HOME/<nome>.config.toml`. Para o formato anterior, o aplicativo lê os nomes das tabelas em `[profiles]` no config.toml. A execução passa `--profile` e o nome como argumentos separados. |
 | Diretório de configuração | Uma pasta `~/.claude-<nome>` com settings.json ou `~/.codex-<nome>` com config.toml também pode identificar um perfil. O processo recebe respectivamente `CLAUDE_CONFIG_DIR` ou `CODEX_HOME`. Um comando local com o mesmo nome tem prioridade, preservando o comportamento do lançador do usuário. |

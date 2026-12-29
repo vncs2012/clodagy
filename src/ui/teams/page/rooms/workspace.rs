@@ -15,8 +15,11 @@ pub(in crate::ui::teams::page) struct Layout {
     pub(super) people: people::Panel,
     pub agent: Option<Member>,
     pub markdown: egui_commonmark::CommonMarkCache,
+    pub(super) git_preview: Option<Box<crate::ui::history_git::Form>>,
     pub reply_task: Option<u64>,
     pub groups_open: bool,
+    // Session-local only. Never persist a decision, a draft or a pending action here.
+    room_tabs: BTreeMap<u64, Tab>,
     pub round_hidden: bool,
     pub round_expanded: bool,
     skill: Option<(PathBuf, Result<Vec<String>, String>)>,
@@ -30,8 +33,23 @@ pub(in crate::ui::teams::page) enum Member {
 }
 
 impl Layout {
+    pub(in crate::ui::teams::page) fn last_tab(&self, room: Option<u64>) -> Tab {
+        room.and_then(|id| self.room_tabs.get(&id).copied())
+            .unwrap_or_default()
+    }
+
+    pub(super) fn remember_tab(&mut self, room: Option<u64>, tab: Tab) {
+        if let Some(id) = room
+            && self.agent.is_none()
+            && self.last_tab(room) != tab
+        {
+            self.room_tabs.insert(id, tab);
+        }
+    }
+
     pub(in crate::ui::teams::page) fn reset_selection(&mut self) {
         self.people = Default::default();
+        self.git_preview = None;
         self.agent = None;
         self.reply_task = None;
         self.groups_open = false;
@@ -224,12 +242,19 @@ fn rail_row(
         p.rect_stroke(rect, 7, (1., accent), egui::StrokeKind::Inside);
     }
     let at = egui::pos2(rect.left() + 16., rect.center().y);
-    p.rect_filled(
-        egui::Rect::from_center_size(at, vec2(23., 23.)),
-        6,
-        accent.gamma_multiply(0.12),
-    );
-    style::draw_icon(p, at, icon, accent);
+    if selected {
+        p.rect_filled(
+            egui::Rect::from_center_size(egui::pos2(rect.left() + 1.5, at.y), vec2(3., 17.)),
+            2,
+            accent,
+        );
+    }
+    let ink = if selected || response.hovered() {
+        accent
+    } else {
+        muted
+    };
+    style::draw_icon(p, at, icon, ink);
     let left = rect.left() + 34.;
     let width = (rect.right() - left - if status.is_some() { 20. } else { 5. }).max(0.);
     let label = |value: &str, y: f32, font: egui::FontId, color| {
@@ -285,6 +310,7 @@ impl App {
         let mut execution = None;
         let mut preferences = false;
         let mut new_room = false;
+        let mut manage_teams = false;
         let mut coordinator = false;
         let index = self.state.current;
         let room =
@@ -300,20 +326,115 @@ impl App {
                         ui.set_width(ui.available_width());
                         ui.add(
                             egui::Label::new(RichText::new(room.name).font(style::title_font(15.)))
-                                .wrap(),
+                                .truncate(),
                         );
                     });
                     ui.add_space(5.);
+                    ui.strong("Sala");
+                    for (tab, icon, title) in [
+                        (Tab::Summary, Icon::Dashboard, "Resumo"),
+                        (Tab::Chat, Icon::Chat, "Conversa"),
+                        (Tab::Board, Icon::Workspace, "Quadro"),
+                        (Tab::Flow, Icon::SplitRight, "Fluxo"),
+                        (Tab::Activity, Icon::Clock, "Atividade"),
+                        (Tab::History, Icon::Check, "Histórico"),
+                        (Tab::People, Icon::Subagents, "Pessoas"),
+                    ] {
+                        let selected = editor.tab == tab && editor.workspace.agent.is_none();
+                        if rail_row(ui, selected, icon, title, None, None).clicked() {
+                            editor.tab = tab;
+                            editor.workspace.agent = None;
+                            editor.error = None;
+                        }
+                    }
+                    if room.room.is_some() {
+                        let unread = room.room.map_or(0, |room| room.mailbox.unread());
+                        let caption = match unread {
+                            0 => None,
+                            1 => Some("1 mensagem nova".to_owned()),
+                            _ => Some(format!("{unread} mensagens novas")),
+                        };
+                        if rail_row(
+                            ui,
+                            editor.tab == Tab::Messages && editor.workspace.agent.is_none(),
+                            Icon::Chat,
+                            "Mensagens",
+                            caption.as_deref(),
+                            (unread > 0).then_some((
+                                style::accent(!ui.visuals().dark_mode),
+                                "Novas mensagens",
+                            )),
+                        )
+                        .clicked()
+                        {
+                            editor.tab = Tab::Messages;
+                            editor.workspace.agent = None;
+                            editor.error = None;
+                        }
+                    }
+                    if rail_row(
+                        ui,
+                        editor.workspace.agent.is_some(),
+                        Icon::Agents,
+                        "Agentes",
+                        Some("Orquestrador e papéis"),
+                        None,
+                    )
+                    .clicked()
+                    {
+                        editor.tab = Tab::Chat;
+                        editor.workspace.agent = Some(Member::Coordinator);
+                        editor.error = None;
+                    }
+                    if rail_row(
+                        ui,
+                        false,
+                        Icon::Folder,
+                        "Biblioteca",
+                        Some("Equipes salvas"),
+                        None,
+                    )
+                    .clicked()
+                    {
+                        editor.room = None;
+                        editor.show_run = false;
+                        editor.library = true;
+                        editor.tab = Tab::Chat;
+                        editor.focus_step = None;
+                        editor.workspace.reset_selection();
+                    }
+                    ui.add_space(6.);
+                    ui.separator();
+                    if rail_row(
+                        ui,
+                        false,
+                        Icon::Plus,
+                        "Nova conversa",
+                        Some("Abrir uma sala de equipe"),
+                        None,
+                    )
+                    .clicked()
+                    {
+                        new_room = true;
+                    }
+                    if rail_row(
+                        ui,
+                        false,
+                        Icon::Settings,
+                        "Gerenciar equipes",
+                        Some("Editar e organizar a biblioteca"),
+                        None,
+                    )
+                    .clicked()
+                    {
+                        manage_teams = true;
+                    }
                 }
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.;
                     ui.spacing_mut().button_padding.x = 6.;
                     ui.strong("Conversas");
                     editor.overview.button(ui);
-                    new_room = ui
-                        .small_button("+")
-                        .on_hover_text("Nova conversa com o orquestrador")
-                        .clicked();
                 });
                 for (project_index, project) in self.state.projects.iter().enumerate() {
                     let mut conversations = project
@@ -485,6 +606,9 @@ impl App {
         }
         if preferences {
             self.page = crate::ui::Page::Preferences;
+        }
+        if manage_teams {
+            editor.managing = true;
         }
         if let Some((index, id)) = choice {
             if index == self.state.current && editor.room == Some(id) {
@@ -1097,12 +1221,28 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_flow_opens_the_conversation_and_pending_work_opens_the_flow() {
+    fn room_tabs_survive_navigation_without_changing_new_rooms_or_project_flows() {
+        let mut layout = Layout::default();
+        layout.remember_tab(Some(42), Tab::Board);
+        layout.reset_selection();
+        layout.remember_tab(Some(43), Tab::Decisions);
+        layout.agent = Some(Member::Coordinator);
+        layout.remember_tab(Some(42), Tab::Chat);
+        layout.reset_selection();
+        assert!(layout.last_tab(Some(42)) == Tab::Board);
+        assert!(layout.last_tab(Some(43)) == Tab::Decisions);
+        assert!(layout.last_tab(Some(44)) == Tab::Summary);
+        assert!(layout.last_tab(None) == Tab::Summary);
+        assert!(Layout::default().last_tab(Some(43)) == Tab::Summary);
+    }
+
+    #[test]
+    fn saved_flows_open_the_summary_regardless_of_run_status() {
         let mut run = Run::new(18, &starter("codex"), "Validar o pedido", false).unwrap();
         for step in &mut run.steps {
             step.state = State::Done;
         }
-        assert!(Tab::for_run(&run) == Tab::Chat);
+        assert!(Tab::for_run(&run) == Tab::Summary);
         for state in [
             State::Running,
             State::Failed,
@@ -1112,7 +1252,7 @@ mod tests {
             State::Blocked,
         ] {
             run.steps[0].state = state;
-            assert!(Tab::for_run(&run) == Tab::Flow);
+            assert!(Tab::for_run(&run) == Tab::Summary);
         }
     }
 

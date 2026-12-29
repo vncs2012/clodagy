@@ -167,6 +167,22 @@ pub(super) fn running_names(ui: &mut egui::Ui, c: &mut Conversation, workers: &[
 
 fn result(ui: &mut egui::Ui, h: &History, c: &mut Conversation) {
     ui.label(RichText::new("Resultados").font(style::title_font(14.)));
+    if jump_to_reply(ui, h, c) {
+        return;
+    }
+    if !h.subagent_results.is_empty() {
+        let count = h.subagent_results.len();
+        ui.weak(if count == 1 {
+            "1 resultado de subagente".to_owned()
+        } else {
+            format!("{count} resultados de subagentes")
+        });
+    } else {
+        ui.weak("Ainda não há resultados");
+    }
+}
+
+pub(super) fn jump_to_reply(ui: &mut egui::Ui, h: &History, c: &mut Conversation) -> bool {
     if let Some(index) = h
         .messages
         .iter()
@@ -190,26 +206,25 @@ fn result(ui: &mut egui::Ui, h: &History, c: &mut Conversation) {
                 ui.ctx().request_repaint();
             }
         }
-    } else if !h.subagent_results.is_empty() {
-        let count = h.subagent_results.len();
-        ui.weak(if count == 1 {
-            "1 resultado de subagente".to_owned()
-        } else {
-            format!("{count} resultados de subagentes")
-        });
+        true
     } else {
-        ui.weak("Ainda não há resultados");
+        false
     }
 }
 
-fn delegate_button(ui: &mut egui::Ui, id: u64, h: &History, action: &mut Option<Action>) {
+pub(super) fn delegate_button(
+    ui: &mut egui::Ui,
+    id: u64,
+    h: &History,
+    action: &mut Option<Action>,
+) {
     let label = if has_proposal(h) {
         "Revisar proposta"
     } else {
         "+ Delegar"
     };
     if ui
-        .small_button(label)
+        .add(egui::Button::new(label).min_size(egui::vec2(0., 26.)))
         .on_hover_text("Delegar uma subtarefa a um perfil de CLI instalado")
         .clicked()
     {
@@ -301,7 +316,6 @@ pub(super) fn summary(
             ui.set_width(ui.available_width().max(1.));
             ui.spacing_mut().item_spacing.y = 3.;
             result(ui, h, c);
-            ui.add_space(7.);
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Subagentes").font(style::title_font(14.)));
                 delegate_button(ui, id, h, action);
@@ -317,9 +331,7 @@ pub(super) fn summary(
                     follow(ui, c, Some(Selection::Task(w.task)));
                 }
             }
-            if c.children.is_empty() && workers.is_empty() {
-                ui.weak("Nenhuma delegação nesta conexão");
-            } else {
+            if !c.children.is_empty() || !workers.is_empty() {
                 // Keep attention and active work visible before completed entries.
                 let children = &c.children;
                 let priority = |m: &Child| m.state == State::Decision || m.state == State::Failed;

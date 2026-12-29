@@ -91,6 +91,16 @@ struct Activity<'a> {
 }
 
 impl Activity<'_> {
+    fn order_page(tasks: &mut [Self], limit: usize) {
+        // Keep the full count for “Mostrar mais”, but sort only displayed rows.
+        let page = if limit < tasks.len() {
+            tasks.select_nth_unstable_by_key(limit, Self::priority).0
+        } else {
+            tasks
+        };
+        page.sort_unstable_by_key(Self::priority);
+    }
+
     fn priority(&self) -> (u8, Reverse<Option<i64>>, Reverse<u64>) {
         let priority = match (self.pending, self.status.group) {
             (Some(Pending::Decision), _) => 0,
@@ -144,6 +154,12 @@ impl<'a> Terminals<'a> {
 }
 
 impl App {
+    pub(super) fn open_diagnostics(&mut self) {
+        self.dashboard.tab = Tab::Diagnostics;
+        self.page = super::Page::Dashboard;
+        self.compact_nav = false;
+    }
+
     pub(super) fn dashboard_page(&mut self, ui: &mut Ui) {
         style::page_column(ui, 1152., |ui| {
             ui.label(RichText::new("Painel").font(style::title_font(24.)));
@@ -239,7 +255,7 @@ impl App {
         let mut show_more = false;
         let limit = self.dashboard.more.saturating_add(PAGE_SIZE);
         tasks.retain(|task| filter.matches(task));
-        tasks.sort_unstable_by_key(Activity::priority);
+        Activity::order_page(&mut tasks, limit);
         if tasks.is_empty() {
             ui.weak(if projects.is_empty() {
                 "As tarefas aparecem aqui assim que forem criadas."
@@ -605,6 +621,28 @@ mod tests {
             status,
             pending,
             last_message,
+        }
+    }
+
+    #[test]
+    fn expanding_the_page_keeps_the_same_priority_order_as_the_full_list() {
+        let mut tasks: Vec<_> = (1..=720)
+            .map(|id| {
+                let pending = match id % 17 {
+                    1 => Some(Pending::Decision),
+                    2 => Some(Pending::Failure),
+                    3 => Some(Pending::Review),
+                    _ => None,
+                };
+                activity(id, pending, (id % 4 != 0).then_some((id % 7) as i64))
+            })
+            .collect();
+        let mut expected: Vec<_> = tasks.iter().map(Activity::priority).collect();
+        expected.sort_unstable();
+        for limit in [PAGE_SIZE, PAGE_SIZE * 2, tasks.len(), usize::MAX] {
+            Activity::order_page(&mut tasks, limit);
+            let page: Vec<_> = tasks.iter().take(limit).map(Activity::priority).collect();
+            assert_eq!(page, expected[..limit.min(expected.len())]);
         }
     }
 

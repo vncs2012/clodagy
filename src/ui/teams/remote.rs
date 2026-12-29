@@ -63,7 +63,7 @@ fn project_version(index: usize, project: &Project) -> Option<String> {
 }
 
 fn can_coordinate(agent: &Agent) -> bool {
-    agent.family != "opencode" && delegation::can_execute(agent, &Default::default())
+    !agent.interactive_only() && delegation::can_execute(agent, &Default::default())
 }
 
 struct Activity {

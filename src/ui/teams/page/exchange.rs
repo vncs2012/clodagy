@@ -67,7 +67,8 @@ impl Panel {
         if back {
             return Action::Back;
         }
-        ui.horizontal(|ui| {
+        ui.add_space(7.);
+        ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.mode, Mode::Export, "Exportar JSON");
             ui.selectable_value(&mut self.mode, Mode::Import, "Importar JSON");
         });
@@ -90,11 +91,15 @@ impl Panel {
                 return Action::Stay;
             }
         };
-        ui.label("Revise as instruções e os demais textos antes de compartilhar. Eles podem conter caminhos locais, credenciais ou informações privadas.");
-        ui.weak("O JSON inclui a equipe em edição. Configurações dos perfis, vínculo com a skill, histórico e permissões de execução ficam neste computador.");
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            style::section_title(ui, style::Icon::Alert, "Antes de compartilhar");
+            ui.label("Confira se as instruções e os demais textos incluem credenciais, caminhos locais ou informações privadas.");
+            ui.weak("O JSON leva a equipe em edição. Configurações dos perfis, vínculo com a skill, histórico e permissões de execução ficam neste computador.");
+        });
         preview(ui, package);
         ui.add_space(8.);
-        ui.label("Gravar arquivo JSON em");
+        style::section_title(ui, style::Icon::Folder, "Salvar arquivo JSON em");
         path_field(
             ui,
             "exchange-export-path",
@@ -124,7 +129,8 @@ impl Panel {
     }
 
     fn import_ui(&mut self, ui: &mut Ui, catalog: &Catalog) -> Action {
-        ui.label("Informe o caminho de um JSON de equipe salvo neste computador.");
+        style::section_title(ui, style::Icon::Folder, "Arquivo de equipe");
+        ui.weak("Abra um JSON local para conferir as etapas e escolher os perfis antes de salvar uma cópia.");
         let response = path_field(
             ui,
             "exchange-import-path",
@@ -166,7 +172,7 @@ impl Panel {
         ui.label("Confira as instruções de quem compartilhou a equipe e associe as etapas aos perfis deste computador.");
         let team = preview(ui, package);
         ui.add_space(8.);
-        ui.strong("Perfis locais");
+        style::section_title(ui, style::Icon::Agents, "Perfis locais");
         let available: Vec<_> = local_profiles(catalog).collect();
         if available.is_empty() {
             ui.colored_label(
@@ -183,7 +189,7 @@ impl Panel {
             ui.horizontal_wrapped(|ui| {
                 ui.label(format!("{} · {}", index + 1, step.role));
                 egui::ComboBox::from_id_salt(("exchange-profile", index))
-                    .width(230.)
+                    .width(230_f32.min(ui.max_rect().width()))
                     .truncate()
                     .selected_text(
                         chosen.map_or_else(|| "Escolher perfil local".into(), Agent::caption),
@@ -251,6 +257,7 @@ fn path_field(ui: &mut Ui, id: &'static str, value: &mut String, hint: &str) -> 
         TextEdit::singleline(value)
             .id_salt(id)
             .desired_width(f32::INFINITY)
+            .margin(egui::Margin::symmetric(9, 7))
             .char_limit(4096)
             .hint_text(hint),
     )
@@ -259,7 +266,7 @@ fn path_field(ui: &mut Ui, id: &'static str, value: &mut String, hint: &str) -> 
 fn preview(ui: &mut Ui, package: &Package) -> Template {
     let team = package.preview();
     ui.add_space(10.);
-    ui.strong(format!("Prévia · {}", team.name));
+    style::section_title(ui, style::Icon::Team, &team.name);
     ui.horizontal_wrapped(|ui| {
         ui.weak(format!("{} etapas", team.steps.len()));
         ui.weak(if team.diagram.is_empty() {

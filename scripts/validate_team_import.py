@@ -131,7 +131,7 @@ def validate(root, options, server):
                 options.out / f"{name}-{'claro' if options.light else 'escuro'}.png")
 
     def primary(top=340, left=30, width=210):
-        color = (34, 77, 126) if options.light else (169, 205, 251)
+        color = (0, 108, 98) if options.light else (118, 225, 205)
         shot = ImageGrab.grab(bbox=(left, top, left + width, 870), xdisplay=env["DISPLAY"]).convert("RGB")
         pixels = shot.load()
         for y in range(0, shot.height - 16, 2):
@@ -143,8 +143,19 @@ def validate(root, options, server):
                     return left + 20 + i, top + y + 14
         return None
 
-    def choose(name, saved=False):
-        click(730 if saved else 526, 136)
+    def save_draft():
+        click(*wait(lambda: primary(top=165, left=825, width=220)))
+
+    def choose(name):
+        # The Importar skill button follows the template selector, which is
+        # only present after the first save. Locate its accent-colored text.
+        capture("biblioteca")
+        color = (0, 108, 98) if options.light else (118, 225, 205)
+        pixels = ImageGrab.grab(xdisplay=env["DISPLAY"]).convert("RGB").load()
+        points = [(x, y) for y in range(150, 270) for x in range(294, 710)
+                  if pixels[x, y] == color]
+        assert points, "Importar skill não visível na biblioteca"
+        click(*points[len(points) // 2])
         time.sleep(.4)
         x("type", name)
         key("Return")
@@ -170,7 +181,7 @@ def validate(root, options, server):
             capture("sugestao")
             click(*button)
             assert not teams() and not turns.exists()
-            click(140, 624)
+            save_draft()
             wait(teams)
             suggestion = teams()[0]
             assert suggestion["name"] == "Conferência"
@@ -184,27 +195,29 @@ def validate(root, options, server):
         capture("fluxo-completo")
         assert not teams() and not turns.exists()
         click(211, 214)  # Implementar
-        click(515, 258)
+        click(590, 258)
         capture("implementacao")
-        click(355, 258)
-        click(440, 258)
+        click(408, 258)
+        click(508, 258)
         click(713, 458)  # Revisão independente
         click(361, 611)  # Sol médio para o revisor
         capture("alto-risco")
         click(*wait(primary))
-        click(461, 170)  # Desfazer importação
+        capture("rascunho")
+        click(476, 261)  # Desfazer importação
         assert not teams() and not turns.exists()
         choose("seu-bugnaldo")
         click(211, 214)
-        for px in (355, 440, 515):
+        for px in (408, 508, 590):
             click(px, 258)
         click(713, 458)
         click(361, 611)
         click(361, 611)  # Restaurar o perfil da skill
         click(361, 611)
         click(*wait(primary))
-        click(143, 801)
+        save_draft()
         wait(teams)
+        capture("equipe-salva")
         first = teams()[0]
         steps = first["steps"]
         assert first["skill_path"] == str(skill / "SKILL.md")
@@ -219,12 +232,12 @@ def validate(root, options, server):
             "Testes", "Revisão", "Validação QA"]
         assert len(steps[2]["instruction"]) > 16000 and not turns.exists()
 
-        click(324, 205)  # Reimportar como outra equipe
+        click(327, 261)  # Reimportar como outra equipe
         wait(primary)
         click(301, 214)  # Só QA
         capture("qa")
         click(*wait(primary))
-        click(140, 801)
+        save_draft()
         wait(lambda: len(teams()) == 2)
         assert teams()[0] == first
         assert teams()[1]["pipeline_goal"] == "{{tarefa}}"
@@ -232,6 +245,7 @@ def validate(root, options, server):
         (skill / "SKILL.md").write_text("Alteração posterior na cópia descartável.")
         x("mousemove", 1070, 700, "click", "--repeat", 10, 5)
         time.sleep(.5)
+        capture("objetivo")
         a, b = wait(lambda: primary(700))
         click(a, b - 49)
         x("type", "Oficina-17")

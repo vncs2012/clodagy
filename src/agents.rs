@@ -16,6 +16,7 @@ pub const KNOWN: &[(&str, &str)] = &[
     ("codex", "Codex CLI"),
     ("agy", "Antigravity CLI"),
     ("opencode", "OpenCode"),
+    ("grok", "Grok Build"),
 ];
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -68,6 +69,9 @@ pub struct Catalog {
 }
 
 impl Agent {
+    pub fn interactive_only(&self) -> bool {
+        matches!(self.family.as_str(), "opencode" | "grok")
+    }
     pub fn profile_label(&self) -> &str {
         self.profile.as_deref().unwrap_or("Principal")
     }
@@ -110,6 +114,7 @@ fn paths() -> Vec<PathBuf> {
             ".local/bin",
             "bin",
             ".opencode/bin",
+            ".grok/bin",
             ".bun/bin",
             ".volta/bin",
             ".asdf/shims",
@@ -223,8 +228,11 @@ pub fn validate(exe: &Path) -> io::Result<PathBuf> {
     Ok(target)
 }
 pub(crate) fn inspect(exe: &Path, path: &OsStr, flag: &str, limit: usize) -> io::Result<String> {
+    inspect_args(exe, path, &[flag.to_owned()], limit)
+}
+fn inspect_args(exe: &Path, path: &OsStr, args: &[String], limit: usize) -> io::Result<String> {
     let query = process::Query::start()?;
-    let mut p = process::capture(exe, flag, path)?;
+    let mut p = process::capture(exe, args, path)?;
     let fd = p.master.as_raw_fd();
     unsafe {
         process::checked(libc::fcntl(fd, libc::F_SETFL, libc::O_NONBLOCK))?;
@@ -270,7 +278,7 @@ pub(crate) fn inspect(exe: &Path, path: &OsStr, flag: &str, limit: usize) -> io:
     let status = p.helper.wait()?;
     if !status.success() {
         return Err(io::Error::other(format!(
-            "A CLI recusou {flag} ({status}). Verifique a instalação e as permissões."
+            "A CLI recusou {args:?} ({status}). Verifique a instalação e as permissões."
         )));
     }
     Ok(String::from_utf8_lossy(&text).into_owned())
@@ -290,6 +298,10 @@ fn version(output: &str) -> String {
         })
         .map(|s| s.chars().filter(|c| !c.is_control()).take(120).collect())
         .unwrap_or_default()
+}
+fn has_command(help: &str, command: &str) -> bool {
+    help.lines()
+        .any(|line| line.split_whitespace().next() == Some(command))
 }
 // yargs includes the executable name in OpenCode's command table.
 fn has_opencode_acp(help: &str) -> bool {
@@ -372,7 +384,7 @@ pub fn scan(manual: &[Manual]) -> Catalog {
         let mut profile_help = String::new();
         if probe
             && a.ready
-            && matches!(id, "codex" | "claude" | "agy" | "opencode")
+            && matches!(id, "codex" | "claude" | "agy" | "opencode" | "grok")
             && let Ok(help) = inspect(a.exe.as_deref().unwrap(), &path, "--help", 131072)
         {
             if id == "codex"
@@ -395,7 +407,18 @@ pub fn scan(manual: &[Manual]) -> Catalog {
                 "agy" => Some("acp"),
                 _ => None,
             };
-            a.structured = (id == "opencode" && a.version.is_some() && has_opencode_acp(&help))
+            a.structured = (id == "grok"
+                && a.version.is_some()
+                && help.contains("Grok Build")
+                && has_command(&help, "agent")
+                && inspect_args(
+                    a.exe.as_deref().unwrap(),
+                    &path,
+                    &["agent".into(), "--help".into()],
+                    131072,
+                )
+                .is_ok_and(|sub| has_command(&sub, "stdio")))
+                || (id == "opencode" && a.version.is_some() && has_opencode_acp(&help))
                 || (id == "claude"
                     && [
                         "--input-format",

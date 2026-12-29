@@ -642,3 +642,20 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 }
+
+#[test]
+fn portable_bugnaldo_has_no_local_bindings_and_gates_changes() {
+    let package = Package::decode(include_bytes!("../../examples/teams/bugnaldo.json")).unwrap();
+    let team = package.preview();
+    assert_eq!(team.steps.len(), 5);
+    assert!(
+        package
+            .team
+            .steps
+            .iter()
+            .all(|s| s.profile.is_none() && s.model.is_none())
+    );
+    assert!(team.steps[1].requires_approval);
+    assert!(team.steps[2..].iter().all(|s| s.requires_verdict));
+    assert_eq!(team.steps[4].after, [1, 2, 3]);
+}

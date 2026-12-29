@@ -221,7 +221,7 @@ while [ -f "$HOME/bloquear-receita" ]; do sleep .05; done
             run = 0
             for xx in range(590):
                 r, g, b = pixels[xx, yy]
-                hit = b - r > 45 and b > g > r and pixels[xx, yy + 6] == (r, g, b)
+                hit = g - r > 65 and g > b > r and pixels[xx, yy + 6] == (r, g, b)
                 run = run + 1 if hit else 0
                 if run >= 28:
                     return 645 + xx - 14, 245 + yy + 3
@@ -266,10 +266,10 @@ while [ -f "$HOME/bloquear-receita" ]; do sleep .05; done
         key("ctrl+alt+m")
         time.sleep(0.7)
         snap("comparar-criar")
-        click(160, 255)
+        click(260, 240)  # Objetivo comum no formulário centralizado.
         x("type", "--clearmodifiers", "--delay", 30, OBJECTIVE)
         gate.touch()
-        click(90, 536)
+        click(212, 615)  # Criar e iniciar A.
         wait(lambda: (root / "git-em-espera").exists())
         key("ctrl+alt+k")
         x("type", "Pausa local")

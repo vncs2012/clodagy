@@ -1,14 +1,22 @@
 # Clodagy
 
+[English quickstart](README.en.md) · [Grok Build](docs/GROK-BUILD.md) · [Equipe Bugnaldo](examples/teams/README.md) · [MIT OR Apache-2.0](LICENSE.md)
+
 O Clodagy é um aplicativo de desktop para quem usa agentes de terminal no Linux e precisa organizar o trabalho por projeto. Cada aba é uma tarefa, com ou sem projeto. A interface em português reúne conversas, terminais independentes e revisão de alterações Git. Uma tarefa pode trabalhar na pasta do projeto ou em uma Git worktree própria.
+
+![Conversa da Oficina com o comando, a pasta e as opções de autorização lado a lado](docs/layout-2027/trilha/permissao.png)
+
+*Projeto Oficina com dados fictícios e agente simulado.* [Veja a tarefa, a revisão Git e a equipe em ação](docs/layout-2027/README.md)
 
 ## Comece aqui
 
-1. No Linux x86-64, baixe o `.deb` para Ubuntu ou o `.tar.gz` portátil e o `SHA256SUMS` da mesma versão. [Lançamentos no GitHub](https://github.com/vncs2012/clodagy/releases) · [Instalação e verificação](#instalação-no-linux-x86-64)
-2. Instale uma CLI compatível, como Claude Code, Codex CLI, Antigravity CLI ou OpenCode. Conclua o login na própria CLI quando a ferramenta exigir. [Agentes locais](#agentes-locais)
-3. Abra o Clodagy, selecione uma pasta em **Projetos** e clique em **Nova tarefa**. Escolha **Iniciar conversa** para um perfil com chat disponível ou **Abrir terminal** para usar a interface da CLI. [Primeira tarefa](#abrir)
+Esta branch contém a prévia 0.65.0. Para testar o novo layout de Equipes, [compile esta revisão](#desenvolvimento-e-distribuição). Os pacotes publicados podem corresponder a uma versão anterior.
 
-[Guia interativo](docs/chat/guia/index.html) · [Tutorial ilustrado em PDF da versão 0.48.0](docs/chat/guia/Guia-Clodagy-0.48.0.pdf) · [Resultados da versão 0.60.7](docs/VALIDACAO-0.60.7.md) · [Como contribuir](https://github.com/vncs2012/clodagy/blob/main/CONTRIBUTING.md)
+1. No Linux x86-64, baixe o `.deb` para Ubuntu ou o `.tar.gz` portátil e o `SHA256SUMS` da mesma versão. [Lançamentos no GitHub](https://github.com/vncs2012/clodagy/releases) · [Instalação e verificação](#instalação-no-linux-x86-64)
+2. Instale uma CLI compatível, como Claude Code, Codex CLI, Antigravity CLI, OpenCode ou Grok Build. Conclua o login na própria CLI quando a ferramenta exigir. [Agentes locais](#agentes-locais)
+3. Clique em **Abrir pasta de projeto**, escolha um perfil e selecione **Configurar tarefa**. Confira a pasta. Use **Iniciar conversa** para escrever no Clodagy ou **Abrir terminal** para trabalhar na própria CLI. [Primeira tarefa](#abrir)
+
+[Guia interativo](docs/chat/guia/index.html) · [Tutorial ilustrado em PDF da versão 0.48.0](docs/chat/guia/Guia-Clodagy-0.48.0.pdf) · [Validação da versão 0.65.0](docs/VALIDACAO-0.65.0.md) · [Como contribuir](https://github.com/vncs2012/clodagy/blob/main/CONTRIBUTING.md)
 
 ## English overview
 
@@ -17,8 +25,6 @@ Clodagy is a Linux desktop workspace for developers who use locally installed co
 ## Licença
 
 O código próprio do Clodagy está disponível sob MIT ou Apache 2.0, à sua escolha. O aviso de licença descreve o alcance e identifica os materiais que seguem termos próprios. [Licença do Clodagy](LICENSE.md) · [Avisos de terceiros](THIRD_PARTY_NOTICES.md)
-
-![Tarefa de exemplo no Clodagy aguardando uma decisão, com CLI simulada](docs/primeira-tarefa-0.60.6.png)
 
 ## Encontrar tarefas e pendências
 
@@ -84,7 +90,7 @@ Escolha **Uma vez**, **Em intervalos**, **Diariamente** ou **Semanalmente**. Os 
 
 ### Diagnóstico das CLIs e sessões
 
-Abra **Painel → Diagnóstico**. Em **CLIs e perfis**, filtre o inventário local e use **Verificar novamente** após corrigir o caminho ou a instalação. A verificação reaproveita a detecção do Clodagy. A presença do executável não comprova login, acesso a um modelo ou saldo de cota.
+Abra **Painel → Diagnóstico** ou **Agentes locais → Diagnósticos**. O resumo indica quantos perfis estão disponíveis. Em **CLIs e perfis**, filtre o inventário local e use **Verificar novamente** após corrigir o caminho ou a instalação. A verificação reaproveita a detecção do Clodagy. A presença do executável não comprova login, acesso a um modelo ou saldo de cota.
 
 Em **Sessões**, filtre por projeto e estado, abra a tarefa ou confira os terminais persistentes. **Orientações** reúne sugestões para os problemas mais comuns. **Copiar relatório** inclui a versão do Clodagy, categorias, contagens gerais e disponibilidade do tmux. Nomes de tarefas e perfis, caminhos, conteúdo de conversas, argumentos e credenciais ficam fora do relatório.
 
@@ -121,9 +127,21 @@ O Clodagy salva o texto do rascunho no computador. Ao fechar a aba ou sair, voc�
 
 No campo de mensagem vazio, digite `/` e parte do nome ou da descrição de uma skill. Use **↑** e **↓** para navegar e **Enter** para anexá-la. O foco volta à mensagem. **Esc** devolve o texto digitado ao rascunho, inclusive a barra. Para escolher uma skill depois de começar a escrever, abra **+ → Escolher skill**. A skill escolhida aparece acima do texto. Clique no **×** para removê-la. O rodapé da caixa reúne perfil, modelo, esforço e envio. Envie com **Ctrl+Enter** ou com a seta à direita.
 
-Em janelas largas, o cartão **Resultados / Subagentes** oferece um atalho à última resposta e mostra até três delegações. Clique em **Alterações** ou no ícone de subagentes para abrir o painel de revisão. Alterne entre **Alterações**, **Equipe** e **Uso** sem perder o rascunho. Arraste a divisória para ajustar a largura. Em um painel estreito, a revisão ocupa a área da conversa. Pressione **Esc** para voltar. [Tarefa com dois subagentes e busca por skill na versão 0.9.0](docs/chat/subagentes/README.md).
+No chat, **Ctrl+Enter** envia o rascunho. Quando o agente pedir autorização, confira o comando e a pasta. **Ver pedido completo** ou **Detalhes** abre os dados recebidos da CLI. Use a rolagem para ler pedidos longos.
+
+**Permitir uma vez** autoriza o pedido atual. **Recusar** devolve uma negativa ao agente. **Cancelar pedido** envia o cancelamento à CLI. As opções dependem do agente. Para interromper a execução, use o botão quadrado e confira a confirmação. Com pouco espaço, o pedido ocupa o lugar do compositor e o rascunho reaparece após a decisão.
+
+Em janelas largas, **+ Delegar** e o atalho para a resposta ficam no cabeçalho da conversa. O cartão **Resultados / Subagentes** aparece quando há uma proposta ou subagentes na sessão. Clique em **Alterações** ou no ícone de subagentes para abrir o painel de revisão. Alterne entre **Alterações**, **Equipe** e **Uso** sem perder o rascunho. Arraste a divisória para ajustar a largura. Em um painel estreito, a revisão ocupa a área da conversa. Pressione **Esc** para voltar. [Tarefa com dois subagentes e busca por skill na versão 0.9.0](docs/chat/subagentes/README.md).
 
 O botão **Terminal** abre a CLI da tarefa abaixo da conversa. Arraste a divisória para ajustar a altura. Você pode ampliar, acoplar de novo ou recolher o terminal mantendo o processo, a saída e o rascunho. Em janelas baixas, o terminal usa a área inteira. Para encerrar a CLI, use o controle de parada.
+
+Selecione a saída com o mouse e pressione **Ctrl+Shift+C** para copiar. Use **Ctrl+Shift+V** para colar texto. Quando a CLI estiver usando o mouse, segure **Shift** para selecionar ou abrir o menu do terminal. Para apontar a CLI para um arquivo local, arraste-o para o terminal ou use **Inserir caminho de arquivo…** no menu do botão direito. Se você já copiou arquivos no gerenciador, escolha **Colar caminhos de arquivos**. Os caminhos entram na linha atual com o escape necessário para nomes com espaços ou aspas, sem enviar Enter.
+
+No Claude Code, pressione **Shift+Enter** para inserir uma quebra de linha no rascunho e **Enter** para enviar a mensagem.
+
+Para anexar um print no terminal do Claude Code, copie a captura para a área de transferência e pressione **Ctrl+V** ou **Ctrl+Shift+V**. Você também pode escolher **Colar** no menu do botão direito. A imagem aparece no rascunho antes do envio.
+
+Em Wayland, se o compositor entregar uma transferência vazia, o Clodagy usa `wl-paste` do pacote `wl-clipboard` para recuperar o print.
 
 ![Terminal local acoplado à conversa com rascunho](docs/chat/fase-2/terminal.png)
 
@@ -183,9 +201,13 @@ Durante uma rodada em segundo plano, o Clodagy agrupa as decisões de equipe e o
 
 Os avisos funcionam com o Clodagy aberto e usam o serviço de notificações do Linux via D-Bus. O ambiente gráfico controla a apresentação e o suporte ao clique. No Wayland, trazer a janela para frente usa o token de ativação quando o serviço o fornece.
 
+Em **Preferências → Privacidade**, **Ocultar nomes nos avisos do Linux** oculta os nomes de tarefas, equipes, cartões e projetos nos próximos avisos do desktop. O tipo do aviso e a ação para abrir continuam visíveis. A opção vem ativada em perfis novos; perfis anteriores começam desativados para manter o comportamento que já tinham. Ela vale somente para avisos novos do desktop.
+
 ### Revisar alterações e acompanhar PRs e MRs
 
 Na conversa, clique em **Alterações** para ver a branch, a base da comparação e os arquivos modificados. O diff de cada arquivo reúne os commits da branch, as mudanças preparadas para commit e as mudanças na pasta de trabalho. Selecione um arquivo na lista lateral ou no seletor que aparece em painéis estreitos. Use **Copiar diff do arquivo** para copiar o patch ou **Atualizar alterações** para reler o Git.
+
+Em **Alterações**, use **Ampliar** para ler linhas compridas e **Lado a lado** para restaurar a divisão. Abaixo de 795 pontos disponíveis para a conversa, a revisão usa toda a área. **← Conversa** ou **Esc** volta ao rascunho. O botão indica **← Sua decisão** se houver um pedido pendente. Passe o ponteiro sobre o nome abreviado para ver o caminho completo.
 
 Para abrir um trecho citado pelo agente, clique em uma referência como `src/main.rs:50-55`. O leitor mostra o código da pasta da tarefa, com a linha ou o intervalo marcado e as linhas vizinhas. Se a tarefa tiver uma worktree, o leitor usa a versão dessa worktree. Pressione **Esc** para voltar ao chat.
 
@@ -215,7 +237,7 @@ Use **··· → Editar URL do preview** para trocar o endereço ou limpe o camp
 
 Abra **Receitas** ao lado de **Projetos** ou pressione **Ctrl+Alt+L**. Salve um nome, uma pasta relativa ao projeto e o comando local a executar por `/bin/sh`. **Salvar** guarda a receita. **Executar** abre uma tarefa de terminal. Reabrir o projeto preserva as receitas e aguarda sua escolha antes de iniciar processos. As receitas ficam em texto no computador. Mantenha credenciais fora dos comandos.
 
-- **Validação** compartilha a fila com as demais receitas de validação e os comandos reconhecidos do Claude. Abra **Fila** ou pressione **Ctrl+Alt+U** para acompanhar as execuções e as esperas. Em **Validações simultâneas**, ajuste de 1 a 8 vagas e clique em **Aplicar**. O valor inicial é 1 e a configuração vale entre projetos. Aumentar o limite libera vagas para as esperas. Ao reduzir o limite, as execuções em andamento terminam e a fila volta a admitir comandos quando houver espaço. **Cancelar espera** devolve o controle ao agente.
+- **Validação** compartilha a fila com as demais receitas de validação e os comandos reconhecidos do Claude. Abra **Fila** ou pressione **Ctrl+Alt+U** para acompanhar as execuções e as esperas. Com a fila vazia, use **Abrir receitas** para escolher uma validação do projeto. Em **Validações simultâneas**, ajuste de 1 a 8 vagas e clique em **Aplicar**. O valor inicial é 1 e a configuração vale entre projetos. Aumentar o limite libera vagas para as esperas. Ao reduzir o limite, as execuções em andamento terminam e a fila volta a admitir comandos quando houver espaço. **Cancelar espera** devolve o controle ao agente.
 - **Servidor local** roda fora da fila. Se você informar a porta esperada, o Clodagy verifica se ela já está ocupada antes de iniciar. Com o servidor em execução, abra **Portas locais**, escolha uma porta do processo, confira o protocolo e salve a URL para habilitar o preview da tarefa.
 
 ![Fila com duas receitas em execução e uma aguardando](docs/chat/fase-4/fila.png)
@@ -224,7 +246,7 @@ Enquanto a **Fila** estiver aberta, as execuções acompanhadas mostram CPU e me
 
 ## Comparar duas tentativas
 
-Em um projeto Git, abra **Comparar → Nova comparação**. Escreva o objetivo, escolha os perfis locais e confira o comando de validação. **Criar e iniciar A** fixa o commit de partida e abre a primeira tarefa em uma worktree própria. **Iniciar B…** pede confirmação do consumo do segundo perfil. B recebe o mesmo objetivo e parte do commit registrado, inclusive se a branch original tiver avançado.
+Em um projeto Git, abra **Comparar → Nova comparação**. Escreva o objetivo comum, escolha dois perfis locais diferentes e confira o comando de validação. Se faltar algo, a tela indica o motivo ao lado de **Criar e iniciar A**. Se a consulta ao Git falhar, corrija o problema e use **Consultar base novamente** para manter o rascunho. **Criar e iniciar A** fixa o commit de partida e abre a primeira tarefa em uma worktree própria. **Iniciar B…** pede confirmação do consumo do segundo perfil. B recebe o mesmo objetivo e parte do commit registrado, inclusive se a branch original tiver avançado.
 
 Use **Validar** em uma tentativa ou valide as duas pela fila. Depois de obter uma vaga, o executor registra o estado do checkout e inicia o comando. A tela mostra o código de saída, os tempos de espera e execução, a duração da última resposta e a indicação de custo do perfil. Quando faltam dados de cobrança, o campo mostra **Indisponível**. Em **Comparar arquivo**, escolha um caminho para ver as alterações em cada pasta. Uma nova leitura avisa se os arquivos mudaram desde o início da validação. Após reabrir, a comparação recupera o resultado que o executor gravou localmente. Nas janelas estreitas, alterne entre **Tentativa A** e **Tentativa B**. **Selecionar tentativa** registra sua preferência no projeto. Na tentativa selecionada, **Integrar branch…** abre a revisão dos commits antes de qualquer alteração no destino.
 
@@ -240,7 +262,7 @@ Na revisão de **Equipes**, abra **Checkpoints** para conferir quais etapas ter�
 
 Se a cópia falhar, a etapa é interrompida antes de chamar a CLI. Se a versão ou a branch mudar entre a captura e a conferência do envio, a etapa é bloqueada. As demais etapas independentes podem continuar. Em **Fluxo**, selecione uma etapa e use **Ver checkpoint** para consultar ou restaurar. Numa pasta compartilhada, a cópia inclui o trabalho dos demais agentes naquele instante. Revise sempre o diff antes de restaurar.
 
-- Os checkpoints cobrem os arquivos rastreados em toda a árvore de trabalho, até 64 MiB de conteúdo. Mensagens, arquivos não rastreados, índice e commits ficam como estão. A operação exige um commit inicial e nomes UTF-8. Índice em conflito, submódulos e checkout esparso podem bloqueá-la.
+- Os checkpoints cobrem os arquivos rastreados em toda a árvore de trabalho. Os arquivos idênticos ao índice usam os objetos locais do Git. O limite de 64 MiB se aplica ao conteúdo copiado, inclusive edições locais e destinos de links. [Limites e restauração](docs/VALIDACAO-0.64.3.md). Mensagens, arquivos não rastreados, índice e commits ficam como estão. A operação exige um commit inicial e nomes UTF-8. Índice em conflito, submódulos e checkout esparso podem bloqueá-la.
 - Os dados ficam em `clodagy-checkpoints/<tarefa>` dentro do diretório administrativo Git da worktree. As cópias podem conter informações sensíveis, ocupam espaço local e não têm expiração automática. A remoção da worktree pode excluir as cópias associadas.
 - Mudanças de branch, commit ou índice invalidam o checkpoint. Se os arquivos mudarem após a prévia, revise novamente. Conclua as execuções e feche os terminais ativos na pasta antes de gravar.
 
@@ -248,7 +270,11 @@ Para integrar uma tarefa com worktree própria, faça os commits desejados na or
 
 ## Executar uma equipe
 
-Abra **Equipes** com **Ctrl+Alt+E**. A barra lateral reúne as salas e a última execução de cada projeto. Se a janela for estreita, abra **Grupos e agentes**. O painel da direita acompanha a rodada e pode ser recolhido.
+Abra **Equipes** com **Ctrl+Alt+E**. Ao abrir uma sala existente pela primeira vez na sessão, o **Resumo** mostra os papéis, as últimas mensagens e a decisão que precisa de atenção. **Revisar pedido** leva à solicitação do agente para você conferir o comando, a pasta e as opções. **Abrir quadro** mostra os cartões e seus bloqueios. Uma sala nova começa em **Conversa**. Ao alternar entre salas pela lateral, o Clodagy retoma a última aba visitada em cada uma até você fechar o aplicativo.
+
+Use a lateral da sala para alternar entre **Conversa**, **Quadro**, **Fluxo**, **Atividade**, **Histórico**, **Pessoas**, **Mensagens** e **Agentes**. A navegação permanece na lateral mesmo ao maximizar a janela. Quando ela não cabe, use **Sala e abas…**. Para localizar outras salas, use **Visão geral**. Em **Quadro**, **Fluxo** e **Decisões**, abra **Ações da sala** para gerenciar a equipe ou mostrar o **Painel da rodada**.
+
+O botão **Decisões** no cabeçalho mostra quantos itens precisam de atenção na sala. Selecione um item da fila para examinar os detalhes. A prévia de uma revisão Git mostra as evidências e as alterações antes da confirmação da integração local. Abrir a fila não libera uma etapa nem aprova uma mudança.
 
 Clique em **Visão geral**, ao lado de **Conversas**, para localizar salas e fluxos sem sair de Equipes. Filtre por projeto, busque pelo nome ou digite o identificador com `#`, como `#5`. Os filtros **Precisam de atenção**, **Em andamento**, **Com mensagens novas** e **Com cartões** contam salas e fluxos. Um mesmo item pode aparecer em mais de um filtro.
 
@@ -274,11 +300,11 @@ Para iniciar outro fluxo, clique em **+ Nova execução** e revise o novo objeti
 
 Em **Quadro**, abra uma sala do projeto ou use **Criar sala com quadro**. A execução anterior continua na lateral. Em **seu-bugnaldo · Fluxo completo**, **Preparar rodada** abre a revisão de um cartão para a skill. Os lotes de **Autonomia** exigem uma equipe com papéis independentes. **Pelo celular** abre as preferências de acesso remoto. [Veja as telas e os testes da versão 0.53.0](docs/VALIDACAO-0.53.0.md).
 
-Para começar sem uma execução, escolha **Chat de equipe** ou **Executar fluxo**, com uma pasta de projeto ou **Sem projeto**. Use **Biblioteca** para editar, importar e salvar equipes reutilizáveis. Se já estiver em uma conversa, use **+ Nova conversa** para abrir uma conversa independente com o orquestrador.
+Para começar sem uma execução, escolha **Chat de equipe** ou **Executar fluxo**, com uma pasta de projeto ou **Sem projeto**. Na Biblioteca, essas ações aparecem como **Chat** e **Executar**. Use **Biblioteca** para editar, importar e salvar equipes reutilizáveis. Se já estiver em uma conversa, use **+ Nova conversa** para abrir uma conversa independente com o orquestrador.
 
 ### Executar etapas em outras máquinas por SSH
 
-Em **Equipes → Máquinas**, cadastre os destinos de cada projeto. O Clodagy organiza a rodada no computador em que você abriu o aplicativo. Você pode, por exemplo, deixar a pesquisa no notebook e a revisão no desktop.
+Em **Equipes → Máquinas**, informe o host ou alias e a pasta remota. Escolha o agente e preencha os caminhos opcionais quando necessário. **Salvar destino** cadastra a configuração no projeto. **Testar conexão** verifica o acesso por SSH. O Clodagy organiza a rodada no computador em que você abriu o aplicativo. Você pode, por exemplo, deixar a pesquisa no notebook e a revisão no desktop.
 
 1. Configure o acesso pelo OpenSSH no computador do Clodagy. Use um host já conhecido e autenticação sem pedido interativo de senha. Configure usuário, chave e porta em `~/.ssh/config`. O Clodagy exige a verificação da chave do host.
 2. No destino, prepare a cópia do projeto e autentique o Codex CLI ou Claude Code. Use um shell compatível com POSIX, sem mensagens na saída padrão. A etapa precisa de um perfil local da mesma família para selecionar o protocolo. O destino usa a própria configuração e credenciais.
@@ -306,7 +332,7 @@ A partir da 0.56.0, **Sincronizar Git** permite ao agente trabalhar com as alter
 
 ### Mensagens entre salas e Telegram
 
-Na versão 0.58.0, abra **Equipes → Chat de equipe**, entre em uma conversa em grupo e clique em **Mensagens**, ao lado de **Pessoas**. A aba pertence à sala. Se estiver em um fluxo avulso do projeto, abra uma sala pela lateral.
+Entre em uma conversa de equipe e abra **Mensagens** na lateral da sala. Se só houver uma sala ativa no projeto, **Nova conversa de equipe** abre a criação da segunda sala. A aba pertence à sala. Se estiver em um fluxo avulso do projeto, abra uma sala pela lateral.
 
 Em **Salas**, selecione outra sala ativa do mesmo projeto, escreva até 2.000 caracteres e clique em **Enviar mensagem**. A mensagem aparece nas duas caixas. A sala de destino indica novas mensagens na lateral. Abra **Mensagens → Salas** para lê-las e use **Responder** para selecionar a origem. Cada destino tem seu próprio rascunho durante a edição. [Veja a mensagem recebida](docs/chat/mensagens/recebida.png).
 
@@ -340,20 +366,20 @@ No chat de equipe, o convite acompanha as próximas rodadas da mesma sala até e
 
 ### Editor visual de equipes
 
-Em **Equipes → Biblioteca**, crie ou abra uma equipe e selecione **Editor visual**. Você pode voltar ao **Formulário** com o mesmo rascunho. Use **Salvar equipe** para guardar as etapas, ligações e posições dos cartões. Conversas já criadas mantêm a configuração que receberam ao iniciar.
+Em **Equipes → Biblioteca**, crie ou abra uma equipe e selecione **Editor visual**. Você pode voltar ao **Formulário** com o mesmo rascunho. Use **Salvar** para guardar as etapas, ligações e posições dos cartões. No menu **Mais** do cabeçalho, **Compartilhar equipe…** abre a prévia de exportação e a leitura de um JSON. Conversas já criadas mantêm a configuração que receberam ao iniciar.
 
 ![Editor com Implementação ligada a Revisão e Testes, que convergem em Entrega](docs/chat/editor/diagrama.png)
 
-1. Clique em **+ Etapa** para adicionar um agente independente. Selecione o cartão para editar o papel, a CLI local, o modelo, as instruções e os requisitos de parecer ou liberação. Cada equipe aceita até oito etapas.
+1. Clique em **+ Adicionar etapa** para adicionar um agente independente. Selecione o cartão para editar o papel, a CLI local, o modelo, as instruções e os requisitos de parecer ou liberação. Cada equipe aceita até oito etapas.
 2. Arraste a saída à direita do cartão de origem até o cartão que depende dele. Também dá para clicar na saída e depois no destino. **Esc** cancela a ligação em andamento. Para desfazer uma ligação existente, clique na linha ou use **Editar ligações**.
-3. Arraste os cartões para mudar o desenho. **Organizar** redistribui as etapas pelas dependências. **Ajustar** enquadra o diagrama. Arraste o fundo para navegar e use **−** ou **+** para mudar o zoom. O enquadramento é temporário.
+3. Arraste os cartões para mudar o desenho. No menu **Organização**, use **Organizar por dependências** para redistribuir as etapas ou **Enquadrar o fluxo** para ver todo o diagrama. Arraste o fundo para navegar e use **−** ou **+** para mudar o zoom. O enquadramento é temporário.
 4. Use **Desfazer** e **Refazer** para testar mudanças. Fora dos campos de texto, os atalhos são **Ctrl+Z** e **Ctrl+Shift+Z**. Antes de remover uma etapa, desconecte os cartões que dependem dela.
 
 As setas definem a ordem de execução. Por exemplo, ligue **Implementação** a **Revisão** e a **Testes**, depois ligue ambas a **Entrega**. A entrega aguardará as duas etapas mesmo que você mova seu cartão para a esquerda. Uma nova ligação pode renumerar as etapas. O editor recusa ciclos e ligações duplicadas. Editar o desenho não inicia as CLIs.
 
 ### Compartilhar equipes por arquivo
 
-Em **Equipes → Compartilhar…**, escolha **Exportar JSON** ou **Importar JSON**. A troca usa arquivos locais de até 2 MiB no formato `clodagy-team`, versão 1.
+Em **Equipes → Biblioteca → Mais → Compartilhar equipe…**, escolha **Exportar JSON** ou **Importar JSON**. A troca usa arquivos locais de até 2 MiB no formato `clodagy-team`, versão 1.
 
 - Para exportar, confira a prévia do modelo atual, indique um caminho com extensão `.json`, marque a confirmação e clique em **Gravar arquivo**. Escolha um nome novo. A exportação não sobrescreve arquivos existentes.
 - Para importar, informe o caminho e clique em **Ler arquivo**. Revise as instruções e associe as etapas aos perfis disponíveis no computador. **Salvar cópia local** cria outra equipe, numerada em caso de nome repetido. Nenhuma etapa é executada durante a importação.
@@ -368,7 +394,7 @@ O arquivo inclui o diagrama, os papéis, as instruções, as dependências, as r
 
 No primeiro pedido da sala, inclusive antes de revisar o envio, use **Ctrl+C** para copiar a seleção e **Ctrl+V** ou **Colar** para inserir texto ou um link. Para substituir um trecho, selecione-o antes de colar. O botão direito sobre a seleção abre **Copiar seleção** e **Colar**. Sem seleção, **Copiar texto** copia o rascunho inteiro. **Ctrl+Z** desfaz a edição. [Veja o exemplo com destinatário e duas linhas](docs/VALIDACAO-0.60.1.md).
 
-Escolha a equipe, dê um nome à conversa, selecione a pasta e indique o perfil local do orquestrador. **Criar conversa** guarda uma cópia da configuração da equipe. Alterar a equipe na biblioteca depois disso não muda as conversas existentes. Sem projeto, a conversa ganha uma pasta própria. **Vincular projeto…** permite mover a conversa e suas subtarefas após encerrar a rodada. Os arquivos da pasta anterior ficam onde estavam.
+Escolha a equipe, dê um nome à conversa, selecione a pasta e indique o perfil local do orquestrador. Em **Papéis da equipe**, selecione uma etapa para conferir o perfil e as dependências. **Criar conversa** guarda uma cópia da configuração da equipe. Alterar a equipe na biblioteca depois disso não muda as conversas existentes. Sem projeto, a conversa ganha uma pasta própria. **Vincular projeto…** permite mover a conversa e suas subtarefas após encerrar a rodada. Os arquivos da pasta anterior ficam onde estavam.
 
 | O que escrever | O que acontece |
 |---|---|
@@ -404,11 +430,31 @@ Em **Equipes → Conversa**, selecione o papel na lateral **Agentes**. O seletor
 
 ### Quadro da sala e conversas por papel
 
-Em **Equipes → Chat de equipe**, abra uma sala e escolha **Quadro**. Cada sala guarda até 48 cartões. Use **+ Novo cartão** para registrar um título de até 120 caracteres, detalhes de até 1.200 caracteres e, se quiser, um responsável. Você pode editar o cartão, mudar a coluna pelo seletor ou confirmar a exclusão.
+Em **Equipes → Chat de equipe**, abra uma sala e escolha **Quadro**. Cada sala guarda até 48 cartões. Use **+ Novo cartão** para registrar um título de até 120 caracteres, detalhes de até 1.200 caracteres e, se quiser, um responsável. Arraste o título para mudar de coluna ou abra o menu **•••** para mover, editar ou excluir o cartão. Com **Arraste automático**, mover de **A fazer** ou **Bloqueado** para **Em andamento** solicita a execução e pode consumir cota. O menu segue a mesma regra. O seletor de arraste permite pedir confirmação a cada cartão ou usar o modo manual para só mudar a coluna. A preferência vale por sala.
 
-![Quadro com um cartão a fazer e outro concluído pela Triagem](docs/chat/quadro/quadro.png)
+O **Quadro** organiza o trabalho em **A fazer**, **Em andamento**, **Sua decisão** e **Concluído**. Em **Sua decisão**, confira a indicação de bloqueio ou revisão em cada cartão. Arrastar um cartão para essa coluna registra um **bloqueio**. A revisão depende da validação da entrega. Para resolver um pedido, abra **Decisões**.
 
-1. Escolha um responsável e clique em **Preparar rodada**. O título e os detalhes formam o objetivo da rodada. A prévia inclui os pré-requisitos do papel e conserva as liberações da equipe. Descartar o plano mantém seu rascunho e os cartões.
+Abra **Filtros** para buscar e ajustar os detalhes. O botão indica quando há filtros ativos, mesmo com o painel recolhido. A faixa de agentes abaixo do quadro mostra o estado da rodada.
+
+Busque por título, detalhes, etiqueta ou número local, como `#12`. Combine a busca com o filtro de responsável e marque **Compacto** para ocultar detalhes e etiquetas. Em janelas estreitas, role o quadro na horizontal.
+
+Com filtros ativos, **Autonomia** e **Lote com validação** só oferecem os cartões aptos que aparecem em **A fazer**. Confira os números na prévia antes de iniciar. Os filtros não limitam os dados enviados pela opção **Compartilhar quadro**.
+
+Nas salas de skill, abra o seletor de arraste para escolher a estratégia de execução e o limite de até três orquestradores. Arraste vários cartões para **Em andamento**. Cada um usa uma sessão independente. A fila inicia o próximo pedido apto quando surgir uma vaga. No cartão, **Depende de** aguarda a conclusão dos números locais indicados. **Áreas** evita execuções simultâneas no mesmo recurso em modo inteligente. Sem Git, a fila roda um por vez. Fechar o aplicativo cancela os pedidos em espera. [Exemplo com três sessões e dois cartões na fila](docs/chat/quadro/fila-inteligente.png).
+
+Em **seu-bugnaldo · Fluxo completo**, abra o seletor de arraste e escolha **Perfil e modelo do orquestrador…** para configurar o modelo e o esforço das próximas execuções nesta sala. Use **Consultar CLI** para carregar as opções disponíveis. Para abrir uma exceção, clique em [**••• → Modelo do cartão…**](docs/chat/quadro/modelo-cartao.png). O cartão tem prioridade sobre o quadro e o quadro sobre a configuração original da sala. [Veja os seletores e como desfazer uma escolha](docs/VALIDACAO-0.63.0.md).
+
+Cada arraste que inicia uma execução abre uma nova sessão da skill. O Claude Code pode pedir [autorização para a pasta e as worktrees da sala](docs/chat/quadro/confiar.png) uma vez por sessão. O quadro inclui o link das issues importadas. Para quadros GitLab compartilhados, a etiqueta de projeto identifica o perfil do Seu-Bugnaldo e o remoto de código esperado. [Como a origem é verificada](docs/VALIDACAO-0.64.2.md#como-o-clodagy-escolhe-o-projeto). Nas demais equipes, usa o responsável, os pré-requisitos e as verificações da entrega. [Passo a passo e exemplos](docs/VALIDACAO-0.64.2.md#fazer-um-primeiro-teste-com-seu-bugnaldo).
+
+Com Git, a automação usa uma worktree do último commit. O agente pode receber uma tentativa de correção após reprovação. Abra **Ver bloqueio** para investigar uma pendência. Em **Sua decisão**, abra o cartão em revisão e confira as evidências antes de integrar localmente ou aprovar um relatório. **Sem Git**, a equipe trabalha diretamente na pasta da sala e as alterações podem ocorrer antes da revisão.
+
+![Decisões com os testes e a prévia Git de uma correção na busca de clientes](docs/layout-2027/trilha/decisoes.png)
+
+Para a rodada manual, use as opções a seguir.
+
+![Quadro com quatro colunas e cartões de revisão e bloqueio em Sua decisão](docs/layout-2027/trilha/quadro.png)
+
+1. Escolha um responsável e clique em **Preparar rodada**. O título, os detalhes e o link de origem disponível formam o objetivo da rodada. A prévia inclui os pré-requisitos do papel e conserva as liberações da equipe. Descartar o plano mantém seu rascunho e os cartões.
 2. Para dar aos agentes informações sobre os demais cartões, marque **Compartilhar quadro**. Veja os destinatários e o conteúdo em **Conferir dados do quadro**. Essa opção começa desmarcada a cada rodada. As etapas elegíveis e os apoios autorizados recebem até 8 KiB de dados, com indicação de cartões omitidos.
 3. Para voltar a falar com o mesmo agente em outro pedido, marque **Continuar conversas por papel**. Clique em **Iniciar rodada** para confirmar. A sala guarda essa preferência e vincula as conversas elegíveis concluídas com sucesso.
 4. Acompanhe o cartão em **Em andamento**. Ele fica protegido contra edição durante a execução. Ao terminar, passa para **Concluído** ou **Bloqueado**. Se o aplicativo fechar no meio do trabalho, confira a interrupção ao reabrir. Use **Abrir conversa** para consultar a tarefa vinculada. Para refazer um cartão concluído, mova-o para outra coluna.
@@ -433,12 +479,12 @@ A consulta usa a sessão local do `gh` ou do `glab` e respeita o acesso dessa co
 
 Em **Equipes → Chat de equipe → Quadro → Autonomia**, você pode autorizar um lote de cartões para a sala. O Clodagy executa os cartões em ordem, um por vez. A autorização começa com uma prévia no computador. Você também pode [acompanhar e parar o lote pelo celular](#decisões-de-equipe-pelo-celular).
 
-1. Confira a pasta, as regras da equipe e os cartões em **A fazer**. Os primeiros três cartões aptos vêm marcados, respeitando o limite da equipe. Você pode selecionar até oito, ou menos se **Consumo e limites → Rodadas por execução** indicar um teto menor. Os números no rodapé identificam todos os selecionados.
+1. Confira a pasta, as regras da equipe e os cartões em **A fazer**. Os primeiros três cartões aptos vêm marcados, respeitando o limite da equipe. Você pode selecionar até oito, ou menos se **Consumo e limites → Rodadas por execução** indicar um teto menor. Use **Marcar todos** ou **Marcar primeiros** para preencher as vagas do lote. Os números no rodapé identificam todos os selecionados.
 2. Abra **Revisar cartão** para conferir detalhes, instruções, perfil e modelo. O Clodagy mantém responsáveis já definidos. Para cartões sem dono, ele compara palavras do título e dos detalhes com os nomes dos papéis. Em caso de empate, prefere quem tem menos cartões em aberto e depois a ordem da equipe. Para mudar a sugestão, escolha outro **Papel sugerido**.
 3. Defina o **Teto de tokens do lote**. Zero usa a configuração global. Se ambos forem zero, vale apenas o limite de cartões e as demais restrições da equipe. Clique em **Iniciar lote** quando estiver de acordo. Se o Claude Code precisar de acesso à pasta, confira o aviso de autorização antes de prosseguir.
-4. Acompanhe o cartão atual, os próximos e o consumo no quadro. Durante a espera, **Cancelar lote** evita o envio. Com um agente em execução, **Parar após este cartão** deixa o turno atual terminar e cancela os próximos. Para interromper o trabalho em curso, use **Atividade**.
+4. Acompanhe o cartão atual e o consumo no quadro. Abra **Próximos cartões** para conferir a fila. Durante a espera, **Cancelar lote** evita o envio. Com um agente em execução, **Parar após este cartão** deixa o turno atual terminar e cancela os próximos. Para interromper o trabalho em curso, use **Atividade**.
 
-![Autonomia com um cartão concluído, o segundo em andamento e o terceiro aguardando](docs/chat/autonomia/andamento.png)
+![Autonomia com um cartão concluído, o segundo em andamento e o terceiro aguardando](docs/chat/autonomia/fila.png)
 
 Cada cartão começa uma conversa nova na pasta da sala, com as permissões do perfil. Os arquivos alterados nessa pasta ficam visíveis aos cartões seguintes. O lote preserva o rascunho e os vínculos de conversas por papel. Ele não compartilha o quadro com as CLIs, não habilita consultas de apoio e não solicita síntese. Etapas com pré-requisitos, liberação manual, parecer, revisão independente ou execução de skill continuam no fluxo manual.
 
@@ -450,7 +496,7 @@ Ao fechar o aplicativo, a autorização termina. Reabrir mantém o quadro, os av
 
 #### Lote com fluxo completo
 
-Em **Equipes → Quadro → Preparar lote**, escolha os cartões em **A fazer**. A sala precisa apontar para um repositório Git. Para issues importadas, o Clodagy confere se a origem corresponde a um remoto daquele checkout.
+Em **Equipes → Quadro → Lote com validação**, escolha os cartões em **A fazer**. A sala precisa apontar para um repositório Git. Para issues importadas, o Clodagy confere se a origem corresponde a um remoto daquele checkout.
 
 Configure a equipe com uma primeira etapa de implementação. As demais precisam depender dela, direta ou indiretamente. Em uma etapa posterior, marque **Exigir parecer**. Na prévia, escolha essa etapa e uma **receita de validação** cadastrada no projeto. Confira comando, pasta, perfis, modelos, commit de partida e teto de tokens. Equipes de skill e com liberação manual continuam disponíveis em **Preparar rodada**.
 
@@ -479,7 +525,7 @@ Se Triagem consultar Verificação, Verificação pode consultar Pesquisa. As re
 
 Em **Objetivo comum**, **Instrução** e nos outros campos do formulário, use **Copiar** para copiar o trecho selecionado ou, sem seleção, todo o campo. **Colar** insere texto ou um link na posição do cursor e substitui uma seleção. Também funcionam o botão direito, `Ctrl+C`, `Ctrl+V` e `Ctrl+Z`. [Veja o formulário e a revisão](docs/VALIDACAO-0.60.5.md).
 
-**Salvar equipe** guarda a configuração para reutilizá-la em outros projetos. Por padrão, o objetivo comum vale para a execução atual. Defina o objetivo e clique em **Revisar execução**. Confira a pasta, as dependências e os perfis. Por padrão, cada agente recebe sua instrução, função e objetivo. A opção **Compartilhar respostas entre etapas dependentes** inclui até 3 KiB da resposta de cada dependência direta, inclusive entre perfis diferentes.
+**Salvar** guarda a configuração para reutilizá-la em outros projetos. Por padrão, o objetivo comum vale para a execução atual. Defina o objetivo e clique em **Revisar execução**. Confira a pasta, as dependências e os perfis. Por padrão, cada agente recebe sua instrução, função e objetivo. A opção **Compartilhar respostas entre etapas dependentes** inclui até 3 KiB da resposta de cada dependência direta, inclusive entre perfis diferentes.
 
 Para reutilizar um fluxo, escolha **Exemplo de pipeline** ou **Editar objetivo reutilizável**. Use parâmetros como `Revisar {{modulo}} para {{publico}}`. Salve a equipe e preencha os campos a cada execução. O modelo conserva os parâmetros. Os valores preenchidos aparecem no objetivo enviado e no histórico local. Evite inserir segredos.
 
@@ -635,20 +681,20 @@ Para guardar uma decisão ou orientação, marque **Restringir a** antes de **Sa
 
 O histórico e o `ai-memory` da conversa continuam separados dessas notas. Salvar uma nota ou consultar o catálogo não inicia agentes, não importa conversas em massa e não publica nada no GitLab.
 
-**Gerenciar equipes** fica no editor, na tela da execução e no chat da equipe. Escolha **Excluir…** ao lado do modelo salvo e confirme pelo nome. Conversas, execuções e agendamentos guardam suas próprias cópias. Use **Nova equipe** no mesmo painel para abrir um rascunho.
+Abra **Gerenciar equipes** na lateral da sala ou **Gerenciar → Gerenciar equipes salvas** na Biblioteca. Escolha **Excluir…** ao lado do modelo salvo e confirme pelo nome. Conversas, execuções e agendamentos guardam suas próprias cópias. Use **Nova equipe** no mesmo painel para abrir um rascunho.
 
 ### Montar uma equipe a partir de uma skill
 
-1. Abra **Equipes → Importar skill…**. Se estiver vendo a última execução concluída, use **Nova execução** antes. Busque por nome ou informe o caminho da pasta ou do arquivo `SKILL.md`. A busca local cobre `.agents/skills`, `.codex/skills` e `.claude/skills` na pasta da conversa e na pasta pessoal.
+1. Em **Equipes → Biblioteca**, escolha **Importar skill…**. Em janelas pequenas, abra **Criar → Importar skill…**. Se estiver vendo a última execução concluída, use **Nova execução** antes. Busque por nome ou informe o caminho da pasta ou do arquivo `SKILL.md`. A busca local cobre `.agents/skills`, `.codex/skills` e `.claude/skills` na pasta da conversa e na pasta pessoal.
 2. Escolha o perfil local e o fluxo. Selecione cada etapa na prévia para conferir a instrução, o modelo, o esforço e as dependências. **Usar no editor** cria uma cópia editável. **Esc** sai da prévia. **Desfazer importação** recupera o rascunho anterior enquanto a cópia ainda não foi salva.
-3. Revise as etapas e use **Salvar equipe** para guardar o modelo no computador. **Reimportar…** lê a versão atual da skill e propõe outra equipe. Os diagramas fixos guardam uma cópia do texto. O modo **Fluxo completo** usa a instalação local na hora da execução.
+3. Revise as etapas e use **Salvar** para guardar o modelo no computador. **Reimportar…** lê a versão atual da skill e propõe outra equipe. Os diagramas fixos guardam uma cópia do texto. O modo **Fluxo completo** usa a instalação local na hora da execução.
 4. Preencha o objetivo comum, revise a execução e só então escolha **Iniciar equipe**. Em uma etapa pendente de liberação, você pode acrescentar um SHA, roteiro ou outra referência exclusiva daquela conversa. O texto enviado fica no histórico. Não inclua credenciais.
 
 ![Prévia do fluxo de implementação com quatro sessões](docs/chat/equipes-skills/implementacao.png)
 
 **seu-bugnaldo → Fluxo completo** entrega o pedido a uma sessão de orquestração da CLI escolhida. A sessão abre o `SKILL.md` instalado, resolve as referências e os scripts a partir da pasta da skill e segue o modo do pedido. Para levantar erros de uma fila e apresentar o diagnóstico, use um objetivo de leitura e indique o projeto e a fila. Para implementar, indique o item e os critérios. Abra a conversa da etapa para acompanhar ferramentas, aprovações e subagentes. Para responder ao mesmo orquestrador, use essa conversa ou confirme a continuação no [chat de equipe](#chat-de-equipe). A disponibilidade de agentes nomeados, ferramentas e hooks depende do perfil local da CLI. O Clodagy verifica o SKILL.md antes do envio. A CLI consulta esse arquivo para decidir os papéis, os encaminhamentos e os scripts do pedido. A prévia mostra os modos da tabela do `SKILL.md`. Se a seção de referência começa com uma sequência numerada, os cartões seguem essa ordem. Para referências em texto corrido, a prévia mostra a orientação inicial e a condição de encerramento. A seleção de um cartão serve para consultar a documentação. Durante a execução, **Progresso do SKILL.md** mostra as fases relatadas pelo orquestrador e destaca os cartões associados a atividades observadas nos subagentes da seu-bugnaldo. Roteiro de QA e validação independente têm registros separados. A rodada permanece ativa enquanto a CLI indica subagentes em execução ou aguardando decisão. Ao trocar de perfil após um limite, a revisão de contexto oferece a opção de enviar a skill e a última etapa informada para a nova sessão. Em **Chat de equipe**, a mensagem abre uma revisão da rodada antes da execução. A retomada da sessão requer revisão no computador. Para um plano novo compatível, com a permissão de decisões ativa, você também pode [revisar o plano da skill pelo celular](#decisões-de-equipe-pelo-celular).
 
-**Implementar**, **Só QA** e **Só testes** são diagramas fixos. Em **Implementar**, selecione Júnior, Pleno ou Sênior. O desenvolvimento e o roteiro de QA podem começar juntos. Testes aguardam o desenvolvedor e a validação funciona em uma nova conversa. **Triagem** acrescenta uma etapa inicial e **Alto risco** seleciona Sênior e acrescenta revisão independente. As etapas com dependências pedem liberação. Ao liberar, informe o SHA e os caminhos dos artefatos necessários. Se habilitar o compartilhamento na prévia, as etapas recebem trechos das respostas de dependências diretas, com exceção da revisão independente. No Codex, **Dev com Sol médio** ajusta o desenvolvedor para GPT-6.2 Sol com esforço médio. Para outro papel, use **Usar Sol médio** ou **Usar perfil da skill** na prévia da etapa. Para mudar uma equipe antiga para o modo que usa a instalação, abra **Reimportar… → Fluxo completo → Usar no editor → Salvar equipe**.
+**Implementar**, **Só QA** e **Só testes** são diagramas fixos. Em **Implementar**, selecione Júnior, Pleno ou Sênior. O desenvolvimento e o roteiro de QA podem começar juntos. Testes aguardam o desenvolvedor e a validação funciona em uma nova conversa. **Triagem** acrescenta uma etapa inicial e **Alto risco** seleciona Sênior e acrescenta revisão independente. As etapas com dependências pedem liberação. Ao liberar, informe o SHA e os caminhos dos artefatos necessários. Se habilitar o compartilhamento na prévia, as etapas recebem trechos das respostas de dependências diretas, com exceção da revisão independente. No Codex, **Dev com Sol médio** ajusta o desenvolvedor para GPT-6.2 Sol com esforço médio. Para outro papel, use **Usar Sol médio** ou **Usar perfil da skill** na prévia da etapa. Para mudar uma equipe antiga para o modo que usa a instalação, abra **Reimportar… → Fluxo completo → Usar no editor → Salvar**.
 
 **Outras skills** podem virar uma etapa com o texto do `SKILL.md` ou uma sequência editável em **Por papel**. O leitor reconhece `assets/codex-agents/*.toml`, `assets/claude-agents/*.md` e `assets/antigravity-agents/*/agent.md`. Confira a ordem e remova papéis alternativos antes de executar em sequência. O limite é de oito etapas, 32.000 caracteres por instrução e 64.000 bytes por pedido completo. A leitura local dispensa IA e não executa scripts.
 
@@ -786,9 +832,23 @@ Se a proposta, o `SKILL.md` ou um guia usado para montar a prévia mudar, a conf
 
 ### Instalação do painel, notificações e conexão
 
-Em **Painel → Instalar Clodagy**, use a opção de instalação oferecida pelo navegador. Também é possível usar **Adicionar à Tela de Início** no menu de compartilhamento. Se a janela instalada pedir a conexão, cole o link privado completo do mesmo computador. O atalho abre a raiz do painel. O navegador guarda a chave na sessão da aba quando permitido, e o Clodagy não salva conversas em cache para acesso offline.
+No celular, abra **Painel → Neste dispositivo → Instalar Clodagy** e siga as instruções do navegador. No Firefox para Android, procure **Instalar** ou **Adicionar à tela inicial** no menu ⋮. No Safari do iPhone, use **Compartilhar → Adicionar à Tela de Início**. O ícone abre o painel sem a chave no endereço. Ao entrar pelo ícone, a opção de instalação fica oculta.
 
-**Notificações** é opcional e requer permissão do navegador. O painel compara as atualizações e envia avisos genéricos de conclusão, falha ou aprovação, sem incluir mensagens ou nomes de projetos. O navegador pode pausar a consulta em segundo plano. Fechar o painel interrompe os avisos.
+No Chrome para Android, depois de tocar em **Instalar**, aguarde a confirmação do sistema. Se aparecer **Adicionar à tela inicial**, confirme também essa etapa. Se o menu do Chrome ainda não oferecer a instalação, tente reabrir o navegador e acessar o painel novamente. Procure o ícone **Clodagy** nas páginas da tela inicial. Ele pode abrir o painel em janela própria mesmo sem aparecer na lista de aplicativos instalados.
+
+No primeiro acesso pelo ícone, cole o link privado completo e toque em **Conectar**. Se a rede privada recusar a conexão, confira o Tailscale e toque em **Tentar novamente**. O painel consulta o estado atual sem repetir envios ou decisões. Se o computador recusar o link, copie um novo em **Preferências → Acesso remoto**.
+
+Para entrar de novo sem copiar o link, marque **Lembrar este link** ao conectar ou ative a opção no **Painel**. Na próxima vez que a tela de conexão aparecer, toque em **Reconectar** em **Links recentes**. Alguns celulares usam armazenamentos separados para o navegador e o app instalado.
+
+**Use essa opção apenas em um aparelho pessoal.** Quem usar o mesmo perfil poderá reabrir o painel. O histórico guarda até três links aceitos para o mesmo endereço e porta, do mais recente ao mais antigo. Toque em **Esquecer** ou desligue **Lembrar este link** no Painel para remover o acesso salvo neste aparelho. A sessão aberta continua funcionando. Se o computador recusar um link, o painel o remove da lista.
+
+Por padrão, a chave fica apenas na sessão da aba quando o navegador permite. O Clodagy não salva conversas em cache para acesso offline.
+
+Para conferir os avisos, abra o painel por HTTPS, ative **Notificações** em **Neste dispositivo** e autorize o navegador e o sistema quando solicitado. Toque em **Enviar notificação de teste** e procure o aviso do Clodagy na central de notificações. O teste é local e não cria tarefas nem chama agentes. Se a permissão estiver bloqueada, confira as configurações do site e as permissões do navegador no aparelho.
+
+Ao tocar no aviso de teste, você volta ao **Painel**. O aviso de uma tarefa abre a conversa. Decisões de equipe e avisos agrupados levam a **Pendências**. Após recarregar, a aba pode recuperar o destino pelo armazenamento da sessão. Se o navegador bloquear esse armazenamento ou houver mais de uma aba com o mesmo aviso, volte à sessão original pelo seletor de abas.
+
+Enquanto o painel está aberto, ele compara as atualizações e envia avisos de conclusão, falha ou aprovação, sem incluir mensagens ou nomes de projetos. O navegador pode atrasar ou pausar as consultas em segundo plano. **Fechar o painel interrompe os avisos.** Se o Firefox para Android abrir uma aba diferente ao tocar no aviso, volte ao Clodagy pelos aplicativos recentes para ver o destino na janela instalada.
 
 Com o painel visível e conectado, o **Modo econômico** muda o intervalo entre consultas de 1 para 6 segundos. O botão de atualização consulta o computador na hora. Em segundo plano, o painel só consulta se as notificações estiverem habilitadas, a cada 15 segundos no modo normal ou 60 segundos no econômico. A medição do computador ocorre apenas com o Painel visível. Esse ajuste reduz consultas de rede e não altera o contexto das CLIs.
 
@@ -798,7 +858,7 @@ No celular, toque em **Minimizar** para voltar às tarefas e guardar a conversa 
 
 Se o Claude Code pedir confirmação na primeira mensagem, confira o caminho em **Confiar nesta pasta?** e toque em **Autorizar pasta** no celular. A autorização vale até fechar o Clodagy.
 
-Para guardar o endereço no celular, use **Manter link ao reabrir** quando o link privado estiver disponível. O Clodagy retoma o acesso com o mesmo link ao abrir, enquanto o nome do computador no Tailscale for o mesmo. Use **Desativar** para revogar o link, inclusive o salvo.
+Para o link continuar válido depois de fechar e abrir o Clodagy no computador, ative **Preferências → Acesso remoto → Manter link ao reabrir** quando o link privado estiver disponível. O Clodagy retoma o acesso com o mesmo link enquanto o nome do computador no Tailscale for o mesmo. Use **Desativar** no computador para revogar o link em todos os aparelhos.
 
 Mantenha o computador acordado, conectado e com o Clodagy aberto. O painel funciona com a janela minimizada ou a tela bloqueada. O link concede acesso às conversas.
 
@@ -811,8 +871,10 @@ No pacote extraído, execute `./clodagy`. Na pasta do código-fonte, execute a b
 ./target/release/clodagy /caminho/do/projeto
 ```
 
-1. Clique no **+** ao lado de **Projetos**, navegue pelas subpastas ou digite o caminho e confirme.
-2. Clique em **Nova tarefa**. Confirme a pasta, o agente e o perfil de execução. Se quiser, dê um nome à tarefa. Use **Iniciar conversa** para os perfis com chat disponível ou **Abrir terminal** para a interface da própria CLI.
+Sem uma CLI disponível, abra **Agentes locais** para verificar a instalação e o caminho do executável. Com uma CLI pronta, também é possível escolher **Criar tarefa sem projeto** para usar uma pasta própria da tarefa.
+
+1. Clique em **Abrir pasta de projeto** ou no **+** ao lado de **Projetos**, navegue pelas subpastas ou digite o caminho e confirme.
+2. No projeto vazio, escolha um perfil e clique em **Configurar tarefa**. A lateral também oferece **Nova tarefa**. Confirme a pasta, o agente e o perfil de execução. Se quiser, dê um nome à tarefa. Use **Iniciar conversa** para os perfis com chat disponível ou **Abrir terminal** para a interface da própria CLI.
 3. Para abrir outra tarefa, clique em **Nova tarefa** na lateral. Arraste uma aba para reordenar ou para a borda de um painel para dividir. Também é possível mover uma das abas de um painel pelo menu **···** no chat ou **Ações** no terminal, escolhendo **Dividir à direita** ou **Dividir abaixo**. Arraste o separador para redimensionar.
 4. Mude de projeto pela barra lateral. O aviso acima dos terminais identifica sessões que compartilham uma pasta.
 5. No chat, use o botão quadrado de interrupção para encerrar a execução da tarefa ou **···** para renomear e fechar a aba. No terminal, os controles ficam em **Ações**. O fechamento do aplicativo informa quantas sessões serão encerradas.
@@ -825,7 +887,7 @@ Clique no **+** ao lado de **Projetos** ou use **Ctrl+Alt+O**. Clique numa subpa
 
 ### Criar outra tarefa
 
-O botão **Nova tarefa** abre o mesmo formulário no projeto vazio e na lateral. Você pode escolher outra pasta sem perder o texto digitado. A pasta nova entra na lista de projetos após a confirmação. O nome é opcional. Escolha o agente e, se houver mais de um perfil instalado, o perfil de execução. **Conversa** abre o chat do Clodagy. **Terminal** abre a interface da CLI. Quando a instalação oferece retomada, o modo Terminal permite escolher uma conversa anterior na própria CLI. **Enter** no campo de nome confirma a escolha. **Esc** fecha primeiro o seletor aberto e depois o formulário. Cancelar descarta as escolhas feitas nessa janela.
+Use **Configurar tarefa** no projeto vazio ou **Nova tarefa** na lateral para abrir o mesmo formulário. Você pode escolher outra pasta sem perder o texto digitado. A pasta nova entra na lista de projetos após a confirmação. O nome é opcional. Escolha o agente e, se houver mais de um perfil instalado, o perfil de execução. **Conversa** abre o chat do Clodagy. **Terminal** abre a interface da CLI. Quando a instalação oferece retomada, o modo Terminal permite escolher uma conversa anterior na própria CLI. **Enter** no campo de nome confirma a escolha. **Esc** fecha primeiro o seletor aberto e depois o formulário. Cancelar descarta as escolhas feitas nessa janela.
 
 Marque **Usar branch e pasta próprias** para criar uma Git worktree a partir do commit atual do projeto. A tarefa começa com os arquivos desse commit. O chat, os terminais da tarefa, as subtarefas delegadas e o painel **Alterações** usam essa worktree. A opção exige um repositório Git com pelo menos um commit.
 
@@ -849,9 +911,11 @@ Abra **Detalhes** para consultar e copiar o caminho do executável, ver o destin
 
 A organização dos provedores e os detalhes expansíveis tomam como referência as telas de configuração do T3 Code e do Orca. [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-acp.md) · [Orca](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/agents/supported.mdx).
 
-O aplicativo procura Claude Code (`claude`), Codex CLI (`codex`), Antigravity CLI (`agy`) e OpenCode (`opencode`). Cada candidato depende da instalação encontrada no computador em execução. O cadastro manual aceita executáveis de outras ferramentas e dispensa sondagem de versão. A CLI recebe o ambiente do processo, inclusive as configurações oficiais de login, proxies e agentes SSH. A descoberta complementa o PATH do desktop com caminhos conhecidos de instalações por usuário, NVM, fnm, Volta, asdf, mise e Bun. Configurações personalizadas de shell podem exigir iniciar o Clodagy a partir do terminal ou cadastrar o caminho absoluto.
+O aplicativo procura Claude Code (`claude`), Codex CLI (`codex`), Antigravity CLI (`agy`), OpenCode (`opencode`) e Grok Build (`grok`). Cada candidato depende da instalação encontrada no computador em execução. O cadastro manual aceita executáveis de outras ferramentas e dispensa sondagem de versão. A CLI recebe o ambiente do processo, inclusive as configurações oficiais de login, proxies e agentes SSH. A descoberta complementa o PATH do desktop com caminhos conhecidos de instalações por usuário, NVM, fnm, Volta, asdf, mise e Bun. Configurações personalizadas de shell podem exigir iniciar o Clodagy a partir do terminal ou cadastrar o caminho absoluto.
 
 ## Perfis locais
+
+Para usar o **Grok Build**, execute `grok login` no seu shell e escolha **Nova tarefa → Grok Build → Iniciar conversa**. A CLI precisa oferecer `grok agent stdio`. Se só aparecer o terminal, confira a versão e a ajuda da CLI. [Instalação, testes e limites](docs/GROK-BUILD.md)
 
 Para conversar com o OpenCode, escolha **Nova tarefa → OpenCode → Conversa**. O Clodagy verifica a ajuda do executável e negocia o protocolo pelo comando local `opencode acp`. Você pode aprovar ou recusar uma operação, interromper um turno e escolher um modelo quando a CLI oferece esse recurso. Ao reabrir, o próximo envio tenta carregar a sessão se a instalação anunciar suporte. O terminal oficial permite concluir o login e usar instalações com outro conjunto de recursos. [Conversa no Clodagy](docs/CONVERSA.md) · [ACP no OpenCode](https://opencode.ai/docs/cli/acp/)
 
@@ -884,6 +948,8 @@ Em **Preferências**, escolha **Escuro** ou **Claro** em **Aparência**. O cart�
 A organização é salva em `$XDG_CONFIG_HOME/clodagy/workspace.json`, com fallback para `~/.config/clodagy/workspace.json`. Para abrir uma segunda organização independente, defina `CLODAGY_CONFIG_DIR` com um caminho absoluto. Essa opção é exclusiva do Clodagy. O arquivo contém projetos, preferências, cadastros, argumentos e a árvore de painéis com a aba selecionada. Evite colocar credenciais nos argumentos cadastrados. Use a autenticação oficial da ferramenta. O Clodagy não grava a saída do terminal nem as variáveis do ambiente.
 
 A gravação mantém a versão anterior em `workspace.json.bak`, na mesma pasta. Os dois arquivos contêm dados locais legíveis pelo seu usuário. Se o principal estiver ausente ou contiver JSON inválido e a cópia for válida, o Clodagy recupera a cópia e avisa na janela. O original inválido fica em `workspace.corrompido.N.json`. Um formato de arquivo futuro interrompe a abertura para proteger os dados daquela versão.
+
+A pasta de um novo perfil é criada com acesso restrito ao usuário. Um salvamento normal substitui a cópia anterior. Os arquivos de recuperação numerados ficam no disco até você removê-los. Antes de apagá-los, feche o Clodagy e confira se os dados foram recuperados. A atualização preserva as permissões das pastas e dos arquivos antigos que não forem substituídos.
 
 Na 0.59.0, se o arquivo principal desaparecer ou for corrompido enquanto a janela está aberta, a próxima gravação preserva o último backup válido. Em **Tarefas**, clicar em uma área vazia já não regrava todo o histórico. Alterações na aba selecionada, no foco ou nas divisórias continuam salvas, assim como os rascunhos.
 
@@ -972,7 +1038,7 @@ O teste de gravações compara cliques sem alterações com uma troca de aba e u
 
 ## Instalação no Linux x86-64
 
-Escolha o pacote Debian ou a versão portátil. Os dois incluem o Clodagy, o ai-memory 3.7.8 para a memória das tarefas, um guia de instalação e o relatório de validação. A cópia do ai-memory que acompanha o Clodagy é atualizada junto com o pacote. As CLIs e suas credenciais ficam sob seu controle. Baixe o pacote e o `SHA256SUMS` do mesmo lançamento e confira se o pacote escolhido aparece com `OK` ao rodar o comando na pasta dos downloads. Os comandos abaixo usam a versão 0.60.7. [Lançamentos no GitHub](https://github.com/vncs2012/clodagy/releases)
+Escolha o pacote Debian ou a versão portátil. Os dois incluem o Clodagy, o ai-memory 3.7.8 para a memória das tarefas, um guia de instalação e o relatório de validação. A cópia do ai-memory que acompanha o Clodagy é atualizada junto com o pacote. As CLIs e suas credenciais ficam sob seu controle. Baixe o pacote e o `SHA256SUMS` do mesmo lançamento e confira se o pacote escolhido aparece com `OK` ao rodar o comando na pasta dos downloads. Os comandos abaixo usam a versão 0.65.0. [Lançamentos no GitHub](https://github.com/vncs2012/clodagy/releases)
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS
@@ -983,7 +1049,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 O pacote inclui o ícone e a entrada no menu de aplicativos. Para instalar ou atualizar uma instalação feita pelo APT, execute
 
 ```sh
-sudo apt install ./clodagy_0.60.7_amd64.deb
+sudo apt install ./clodagy_0.65.0_amd64.deb
 /usr/bin/clodagy
 ```
 
@@ -992,8 +1058,8 @@ Se você já instalou uma cópia manual em `~/.local/bin`, essa cópia ou o atal
 ### Versão portátil
 
 ```sh
-tar -xzf clodagy-0.60.7-linux-x86_64.tar.gz
-./clodagy-0.60.7-linux-x86_64/clodagy
+tar -xzf clodagy-0.65.0-linux-x86_64.tar.gz
+./clodagy-0.65.0-linux-x86_64/clodagy
 ```
 
 Para adicionar a versão portátil ao menu de aplicativos, execute estes comandos dentro da pasta extraída. O menu precisa encontrar `clodagy` no `PATH` da sessão gráfica.
@@ -1042,7 +1108,14 @@ Para compilar novamente, reutilize a pasta no segundo comando. O script de compi
 Para validar pacotes com relatório `docs/VALIDACAO-<versão>.md`, execute o comando abaixo sem sudo e ajuste os nomes à versão correspondente. Ele usa `fakeroot`, `dpkg`, `desktop-file-validate` e as informações das bibliotecas já instaladas no computador. A instalação, a reinstalação e a remoção usam uma raiz e um banco dpkg temporários.
 
 ```sh
-python3 scripts/validate_distribution.py dist/clodagy_0.60.7_amd64.deb dist/clodagy-0.60.7-linux-x86_64.tar.gz
+python3 scripts/validate_distribution.py dist/clodagy_0.65.0_amd64.deb dist/clodagy-0.65.0-linux-x86_64.tar.gz
+```
+
+Para testar a atualização, acrescente `--upgrade-from` com o caminho de um pacote local de versão anterior. O teste instala essa versão primeiro e confere o executável, a versão registrada no dpkg e a preservação do perfil de teste a cada troca. Use apenas pacotes do projeto gerados localmente e sem scripts de manutenção.
+
+```sh
+python3 scripts/validate_distribution.py --upgrade-from dist/clodagy_0.64.3_amd64.deb \
+  dist/clodagy_0.65.0_amd64.deb dist/clodagy-0.65.0-linux-x86_64.tar.gz
 ```
 
 ## Arquitetura
@@ -1055,7 +1128,7 @@ python3 scripts/validate_distribution.py dist/clodagy_0.60.7_amd64.deb dist/clod
 | Ciclo de processos | `src/process.rs`. Um supervisor Linux por sessão usa `PR_SET_CHILD_SUBREAPER`. Ele inicia diretamente o executável com argv separado, estabelece o terminal controlador e observa o processo com pidfd e o aplicativo por um pipe. Ao sair, recolhe os descendentes adotados, inclusive os que mudaram de grupo. O encerramento começa com SIGTERM e usa SIGKILL depois de 400 ms para filhos persistentes. |
 | Sessões e emulação | `src/session.rs`. Um worker por sessão multiplexa entrada, saída, mudança de tamanho e encerramento via poll. O Alacritty Terminal 0.25.1 interpreta ANSI/VT, tela alternativa, seleção, cores e histórico. A fila de entrada aceita 1 MiB. Sob saturação, uma nova entrada é recusada por inteiro com diagnóstico. A saída usa leituras ordenadas de até 16 KiB e contrapressão do PTY. |
 | Apresentação do terminal | `src/terminal.rs` e `src/palette.rs`. A janela desenha trechos de atributos iguais das linhas visíveis. Os painéis ocultos continuam processando a saída. A notificação de apresentação tem atraso de 40 ms para agrupar atualizações, sem temporizador de renderização em repouso. |
-| Conversa nativa | `src/chat/` e `src/ui/conversation.rs`. Protocolos locais por stdio (stream-json de Claude Code e JSON-RPC para Codex e Antigravity), uma conexão por tarefa e perfil em uso, histórico de mensagens da tarefa e decisões de permissão explícitas. |
+| Conversa nativa | `src/chat/` e `src/ui/conversation.rs`. Protocolos locais por stdio (stream-json de Claude Code e JSON-RPC para Codex, Antigravity, OpenCode e Grok Build), uma conexão por tarefa e perfil em uso, histórico de mensagens da tarefa e decisões de permissão explícitas. |
 | Persistência | `src/storage.rs`. Escrita atômica por substituição, sincronização em disco, permissões 0600 e uma thread que consolida gravações pendentes. Um bloqueio por diretório de configuração evita gravações concorrentes de duas instâncias. |
 | Testes e desempenho | Testes Rust dos contratos de layout, descoberta e teclado. `scripts/validate_linux.py` dirige a janela X11 por eventos reais e lê PSS e CPU no procfs. `scripts/terminal_fixture.py` é um programa local exclusivo de teste. |
 

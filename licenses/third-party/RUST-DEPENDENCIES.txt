@@ -1,5 +1,5 @@
-Cargo.lock SHA-256: 7666a3a303d8090c63612dda2df396d9a0f7c51778bdb27954b47dfada8e63fb
-Cargo.toml SHA-256: f42806ea389d75b1b88f8d986ec5438a5a972f56ed17d4571782d3ab0729bfe6
+Cargo.lock SHA-256: 9ca03c552eec52ae978c69171872c3487df49f16cd4cd11f33820fbde90a91b7
+Cargo.toml SHA-256: 05b22462f7e1a46274073d00e4ac8d2a3eba11a3a09abd1a603fcc3049fcaafe
 Clodagy | Linux x86-64 | 248 dependências Rust de runtime
 Atribuições geradas com cargo-about 0.9.3 e os arquivos de origem dos crates.
 

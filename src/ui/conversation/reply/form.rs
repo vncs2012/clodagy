@@ -78,29 +78,22 @@ impl FormFields {
             && ui.memory(|memory| memory.has_focus(id))
             && ui.input_mut(take_undo)
             && undo_text(ui.ctx(), id, text);
-        let mut copied = false;
         let label = label.into();
+        let inline = label.is_empty() && rows == 1 && ui.available_width() >= 240.;
+        let mut copied = false;
         let label_id = (!label.is_empty()).then(|| {
             ui.horizontal_wrapped(|ui| {
                 let label = ui.label(label);
-                if ui
-                    .add_enabled(!text.is_empty(), egui::Button::new("Copiar").small())
-                    .on_hover_text("Copiar seleção ou todo o texto · Ctrl+C")
-                    .clicked()
-                {
-                    let state = TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
-                    ui.ctx()
-                        .copy_text(selected_text(&state, text).unwrap_or(text).to_owned());
-                    copied = true;
-                }
-                field.paste = ui
-                    .add_enabled(!input.importing(), egui::Button::new("Colar").small())
-                    .on_hover_text("Colar texto ou link · Ctrl+V")
-                    .clicked();
+                copied = clipboard_actions(ui, id, text, !input.importing(), &mut field.paste);
                 label.id
             })
             .inner
         });
+        let width = if inline {
+            ui.available_width() - 132.
+        } else {
+            f32::INFINITY
+        };
         let mut response = input.edit_with(
             ui,
             id,
@@ -111,7 +104,7 @@ impl FormFields {
                 if rows == 1 {
                     TextEdit::singleline(text)
                         .id(id)
-                        .desired_width(f32::INFINITY)
+                        .desired_width(width)
                         .hint_text(hint)
                         .char_limit(limit)
                         .show(ui)
@@ -119,7 +112,9 @@ impl FormFields {
                     egui::ScrollArea::vertical()
                         .id_salt(("form-scroll", id))
                         .max_height(157.)
-                        .min_scrolled_height(0.)
+                        // The outer form can already have exhausted the viewport.
+                        // Keep the editor reachable by scrolling the parent.
+                        .min_scrolled_height(48.)
                         .show(ui, |ui| {
                             TextEdit::multiline(text)
                                 .id(id)
@@ -133,6 +128,9 @@ impl FormFields {
                 }
             },
         );
+        if inline {
+            copied = clipboard_actions(ui, id, text, !input.importing(), &mut field.paste);
+        }
         if let Some(label_id) = label_id {
             response = response.labelled_by(label_id);
         }
@@ -150,6 +148,25 @@ impl FormFields {
         }
         response
     }
+}
+
+fn clipboard_actions(ui: &mut Ui, id: Id, text: &str, can_paste: bool, paste: &mut bool) -> bool {
+    let mut copied = false;
+    if ui
+        .add_enabled(!text.is_empty(), egui::Button::new("Copiar").small())
+        .on_hover_text("Copiar seleção ou todo o texto · Ctrl+C")
+        .clicked()
+    {
+        let state = TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+        ui.ctx()
+            .copy_text(selected_text(&state, &text).unwrap_or(text).to_owned());
+        copied = true;
+    }
+    *paste |= ui
+        .add_enabled(can_paste, egui::Button::new("Colar").small())
+        .on_hover_text("Colar texto ou link · Ctrl+V")
+        .clicked();
+    copied
 }
 
 fn take_undo(input: &mut egui::InputState) -> bool {
@@ -193,6 +210,24 @@ fn undo_text(ctx: &egui::Context, id: Id, text: &mut String) -> bool {
 mod tests {
     use super::*;
     use egui::text::{CCursor, CCursorRange};
+
+    #[test]
+    fn multiline_goal_still_takes_space_below_the_parent_viewport() {
+        let ctx = egui::Context::default();
+        let mut fields = FormFields::default();
+        let mut goal = String::new();
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.set_max_height(90.);
+                ui.add_space(120.);
+                let top = ui.cursor().top();
+                let edit = fields.edit(ui, "Objetivo", &mut goal, "Objetivo comum", 2, 512);
+                // The next action must not be painted over the text editor.
+                assert!(ui.cursor().top() > top + 36.);
+                assert!(ui.cursor().top() >= edit.rect.bottom());
+            });
+        });
+    }
 
     #[test]
     fn undo_paste_after_moving_cursor_restores_unicode_selection_and_allows_redo() {

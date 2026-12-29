@@ -57,14 +57,14 @@ def respond(text):
     return answer_for(text)
 
 
-def claude_fixture():
+def claude_fixture(models=None):
     if "--help" in sys.argv:
         print("--input-format stream-json --output-format stream-json --permission-prompts host")
         return
     if "--version" in sys.argv:
         print("fixture 0.0.1")
         return
-    models = [dict(value="fixture", displayName="Modelo simulado", supportsEffort=True,
+    models = models or [dict(value="fixture", displayName="Modelo simulado", supportsEffort=True,
                    supportedEffortLevels=["medium", "xhigh"])]
     controls = []
     for line in sys.stdin:
@@ -364,10 +364,10 @@ def validate(gui):
     gui.capture("resposta")
     gui.check([FIRST])
     if gui.options.reports:
-        gui.click(364, 185)
+        gui.team_tab(364)
         gui.selected(1)
         gui.capture("fluxo")
-        gui.click(285, 185)
+        gui.team_tab(286)
         gui.selected(0)
     gui.click(375, 768)
     gui.type(NEXT)

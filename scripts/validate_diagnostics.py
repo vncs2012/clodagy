@@ -199,7 +199,7 @@ def validate(base, binary, out, light, display, xdotool):
                     wait(lambda: probe.exists() and "help" in probe.read_text())
                     x("key", "ctrl+alt+1")
                     time.sleep(.3)
-                    click(446, 129)  # Diagnóstico.
+                    click(517, 129)  # Diagnóstico, após Agendamentos.
                     capture("clis")
                     click(250, 242)  # Copiar relatório.
                     report = clipboard(display)

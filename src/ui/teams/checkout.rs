@@ -114,13 +114,21 @@ impl Launch {
     }
 
     pub(super) fn tree_owner(&self, i: usize) -> Option<usize> {
+        if let Some(column) = &self.column
+            && self.parallel.owner(i).is_some()
+        {
+            return column.writer;
+        }
         self.reuse
             .as_ref()
             .map_or_else(|| self.parallel.owner(i), |r| r.writer)
     }
 
     pub(super) fn step_base_stamp(&self, i: usize) -> Option<&Stamp> {
-        self.parallel.stamp(i)
+        self.column
+            .as_ref()
+            .and_then(|c| c.retry_stamp.as_ref())
+            .or_else(|| self.parallel.stamp(i))
     }
 
     pub(super) fn sequential(&self) -> bool {
@@ -153,7 +161,8 @@ impl Launch {
         run.info.sequential = self.sequential();
         for (i, step) in run.steps.iter_mut().enumerate() {
             // A remote CLI never edits this desktop checkout.
-            step.auto_checkpoint = !self.machines.contains_key(&i)
+            step.auto_checkpoint = self.column.as_ref().is_none_or(|c| c.writer == Some(i))
+                && !self.machines.contains_key(&i)
                 && self.coordination.checkpoint(&self.team, &self.parallel, i);
             step.combine_source = self.parallel.source(i);
             if self.parallel.join(i).is_some() {

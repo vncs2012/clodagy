@@ -27,8 +27,9 @@ INPUT_INTERVAL = 0.65
 SAMPLE_INTERVAL = 2
 WINDOW = (1130, 740)
 BODY = (304, 155, 1050, 510)
-REPORTS_TAB = (140, 113)
-OVERVIEW_TAB = (72, 113)
+# Center of each dashboard tab at WINDOW with the system title bar.
+REPORTS_TAB = (190, 129)
+OVERVIEW_TAB = (86, 129)
 UI_TIMEOUT = 3
 
 

@@ -122,10 +122,44 @@ impl Limit {
             .count();
         let running = entries.len() - waiting;
         if let Some(limit) = self.saved {
-            ui.weak(format!(
-                "{running} de {limit} em execução · {waiting} aguardando"
-            ))
-            .on_hover_text("Execuções acompanhadas nesta janela.");
+            ui.horizontal_wrapped(|ui| {
+                let light = !ui.visuals().dark_mode;
+                let warn = ui.visuals().warn_fg_color;
+                let accent = style::accent(light);
+                let color = if running > limit { warn } else { accent };
+                if ui.available_width() >= 380. {
+                    let (rect, response) =
+                        ui.allocate_exact_size(egui::vec2(100., 10.), egui::Sense::hover());
+                    let step = (rect.width() + 3.) / limit as f32;
+                    for i in 0..limit {
+                        let x = rect.left() + step * i as f32;
+                        let slot = egui::Rect::from_min_size(
+                            egui::pos2(x, rect.top()),
+                            egui::vec2(step - 3., 10.),
+                        );
+                        ui.painter().rect_filled(
+                            slot,
+                            3.,
+                            if i < running {
+                                color
+                            } else {
+                                style::line(light)
+                            },
+                        );
+                    }
+                    response.on_hover_text(
+                        "Vagas ocupadas nesta janela em relação ao limite aplicado.",
+                    );
+                }
+                ui.colored_label(color, format!("{running} de {limit} em execução"));
+                ui.weak("·");
+                let text = format!("{waiting} aguardando");
+                if waiting > 0 {
+                    ui.colored_label(warn, text);
+                } else {
+                    ui.weak(text);
+                }
+            });
         }
         if let Some(error) = &self.error {
             ui.colored_label(

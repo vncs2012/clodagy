@@ -69,7 +69,8 @@ pub(super) fn running_workers(projects: &[Project]) -> usize {
                 project
                     .sessions
                     .values()
-                    .filter_map(|meta| meta.team_chat.as_ref()?.run.as_ref()),
+                    .filter_map(|meta| meta.team_chat.as_ref())
+                    .flat_map(|room| room.run.iter().chain(room.parallel.values())),
             )
         })
         .flat_map(|run| &run.steps)

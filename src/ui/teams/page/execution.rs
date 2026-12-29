@@ -769,7 +769,8 @@ impl App {
                 });
         } else {
             let narrow = width < 790.;
-            if !activity && stages.len() > 1 {
+            let wide_flow = !activity && stages.len() > 1 && width >= 820.;
+            if !activity && stages.len() > 1 && !wide_flow {
                 if width >= 670. {
                     graph::show(ui, &stages, selected, &mut a, graph::View::Run);
                 } else {
@@ -781,71 +782,120 @@ impl App {
                 }
                 ui.add_space(12.);
             }
-            let master = if narrow {
-                width
-            } else {
-                (width * 0.58).round()
-            };
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = 16.;
-                ui.allocate_ui_with_layout(
-                    vec2(master, 0.),
-                    egui::Layout::top_down(Align::Min),
-                    |ui| {
-                        ui.set_width(master);
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 8.;
-                            heading(
+            if wide_flow {
+                let detail_width = (width * 0.36).clamp(320., 420.);
+                let graph_width = (width - detail_width - 16.).max(470.);
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 16.;
+                    ui.allocate_ui_with_layout(
+                        vec2(graph_width, 0.),
+                        egui::Layout::top_down(Align::Min),
+                        |ui| {
+                            ui.set_width(graph_width);
+                            graph::show(ui, &stages, selected, &mut a, graph::View::Run);
+                        },
+                    );
+                    ui.allocate_ui_with_layout(
+                        vec2(detail_width, 0.),
+                        egui::Layout::top_down(Align::Min),
+                        |ui| {
+                            ui.set_width(detail_width);
+                            details(
                                 ui,
-                                if activity { "Agentes" } else { "Etapas" },
-                                Icon::Subagents,
+                                &stages,
+                                selected,
+                                &mut a,
+                                handoff.take(),
+                                current,
+                                &mut self.claude_trusted,
                             );
-                            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                                let n = stages.iter().filter(|s| s.state() == State::Done).count();
-                                ui.label(
-                                    RichText::new(format!("{n} de {} concluídas", stages.len()))
+                        },
+                    );
+                });
+                egui::CollapsingHeader::new(format!("Todas as etapas · {}", stages.len()))
+                    .id_salt(("flow-stage-list", run.parent))
+                    .show(ui, |ui| {
+                        ui.weak("Selecione uma etapa ou abra sua conversa.");
+                        ui.spacing_mut().item_spacing.y = 2.;
+                        for (i, stage) in stages.iter().enumerate() {
+                            row(ui, i, stage, selected == i, &mut a);
+                        }
+                    });
+            } else {
+                let master = if narrow {
+                    width
+                } else {
+                    (width * 0.58).round()
+                };
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 16.;
+                    ui.allocate_ui_with_layout(
+                        vec2(master, 0.),
+                        egui::Layout::top_down(Align::Min),
+                        |ui| {
+                            ui.set_width(master);
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 8.;
+                                heading(
+                                    ui,
+                                    if activity { "Agentes" } else { "Etapas" },
+                                    Icon::Subagents,
+                                );
+                                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                                    let n =
+                                        stages.iter().filter(|s| s.state() == State::Done).count();
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "{n} de {} concluídas",
+                                            stages.len()
+                                        ))
                                         .size(13.)
                                         .weak(),
-                                );
+                                    );
+                                });
                             });
+                            ui.add_space(5.);
+                            ui.spacing_mut().item_spacing.y = 2.;
+                            for (i, s) in stages.iter().enumerate() {
+                                row(ui, i, s, selected == i, &mut a);
+                                if activity {
+                                    activity::latest(
+                                        ui,
+                                        s,
+                                        s.id().and_then(|id| self.chats.get(&id)),
+                                    );
+                                }
+                                if narrow && selected == i {
+                                    details(
+                                        ui,
+                                        &stages,
+                                        selected,
+                                        &mut a,
+                                        handoff.take(),
+                                        current,
+                                        &mut self.claude_trusted,
+                                    );
+                                    ui.add_space(6.);
+                                }
+                            }
+                        },
+                    );
+                    if !narrow && !stages.is_empty() {
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.x = 7.;
+                            details(
+                                ui,
+                                &stages,
+                                selected,
+                                &mut a,
+                                handoff.take(),
+                                current,
+                                &mut self.claude_trusted,
+                            );
                         });
-                        ui.add_space(5.);
-                        ui.spacing_mut().item_spacing.y = 2.;
-                        for (i, s) in stages.iter().enumerate() {
-                            row(ui, i, s, selected == i, &mut a);
-                            if activity {
-                                activity::latest(ui, s, s.id().and_then(|id| self.chats.get(&id)));
-                            }
-                            if narrow && selected == i {
-                                details(
-                                    ui,
-                                    &stages,
-                                    selected,
-                                    &mut a,
-                                    handoff.take(),
-                                    current,
-                                    &mut self.claude_trusted,
-                                );
-                                ui.add_space(6.);
-                            }
-                        }
-                    },
-                );
-                if !narrow && !stages.is_empty() {
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.x = 7.;
-                        details(
-                            ui,
-                            &stages,
-                            selected,
-                            &mut a,
-                            handoff.take(),
-                            current,
-                            &mut self.claude_trusted,
-                        );
-                    });
-                }
-            });
+                    }
+                });
+            }
         }
         ui.add_space(10.);
         ui.horizontal_wrapped(|ui| {

@@ -131,14 +131,22 @@ impl Link {
                         let mut args = if machine.is_some() { Vec::new() } else { agent.args.clone() };
                         let mut exchange: Box<dyn Wire> = match adapter {
                             Adapter::Rpc(rpc) => {
-                                args.push(match rpc { Rpc::Acp => "acp", Rpc::Codex => "app-server" }.into());
+                                match rpc {
+                                    Rpc::Acp if agent.family == "grok" => args.extend(["agent".into(), "stdio".into()]),
+                                    Rpc::Acp => args.push("acp".into()),
+                                    Rpc::Codex => args.push("app-server".into()),
+                                }
                                 let mut ex = Exchange::new(rpc, cli_dir, first.clone())?;
                                 ex.first_skill = skill.clone();
                                 ex.query = query;
                                 ex.first_model = model.clone();
                                 ex.first_effort = effort.clone();
-                                ex.opencode = agent.family == "opencode";
-                                if rpc == Rpc::Codex || ex.opencode {
+                                ex.session_acp = match agent.family.as_str() {
+                                    "opencode" => Some(super::protocol::SessionAcp::OpenCode),
+                                    "grok" => Some(super::protocol::SessionAcp::Grok),
+                                    _ => None,
+                                };
+                                if rpc == Rpc::Codex || ex.session_acp.is_some() {
                                     ex.resume = resume.take();
                                 }
                                 Box::new(ex)

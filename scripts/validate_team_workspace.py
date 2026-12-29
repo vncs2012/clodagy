@@ -16,14 +16,21 @@ from validate_team_import import fixture as create_skill
 
 class ProjectFlow(TeamChat):
     primary = BoardChat.primary
+    new_card_action = BoardChat.new_card_action
+    new_card_action = BoardChat.new_card_action
 
     def selected(self, index):
+        from PIL import ImageGrab
+
         self.x("mousemove", 1, 880)
-        left = (255, 342, 404, 495, 580, 660)[index]
+        y = 152 + index * 36
 
         def active():
-            shot = ImageGrab.grab(bbox=(left, 174, left + 1, 175), xdisplay=self.display)
-            return shot.getpixel((0, 0))[:3] == (34, 47, 66)
+            shot = ImageGrab.grab(
+                bbox=(205, y - 15, 221, y + 16), xdisplay=self.display
+            ).convert("RGB")
+            return any(shot.getpixel((0, row)) != shot.getpixel((15, row))
+                       for row in range(shot.height))
 
         wait(active, 3)
 
@@ -72,50 +79,55 @@ def validate(gui):
     gui.selected(0)
     gui.capture("execucao")
     assert not gui.room()
-    for i, (name, x) in enumerate([("fluxo", 364), ("atividade", 445), ("historico", 524)], 1):
-        gui.click(x, 185)
+    for name, x, i in [("fluxo", 364, 3), ("atividade", 445, 4), ("historico", 524, 5)]:
+        gui.team_tab(x)
         gui.selected(i)
         gui.capture(name)
-    gui.click(686, 185)
-    gui.selected(5)
+    gui.team_tab(686)
+    gui.selected(6)
     gui.capture("pessoas")
-    gui.click(285, 185)
-    gui.click(730, 115)  # Só a ação explícita abre Nova execução.
+    gui.team_tab(286)
+    gui.click(776, 82)  # Ações da sala, com a navegação na lateral.
+    gui.key("Escape")
+    gui.selected(1)  # Esc fecha só o menu e preserva a conversa.
+    gui.click(776, 82)
+    gui.capture("menu-sala")
+    gui.click(805, 379)  # + Nova execução
     assert not gui.primary((90, 305, 252, 365))
     gui.type("Novo objetivo independente")
     wait(lambda: gui.primary((90, 305, 252, 365)))
     gui.capture("novo-pedido")
     gui.key("Escape")
-    gui.selected(0)
+    gui.selected(1)  # Volta à Conversa que acionou Nova execução.
     assert not gui.room() and not gui.turns()
-    gui.click(89, 663)  # Quadro e autonomia pela lateral.
-    gui.selected(4)
+    gui.team_tab(610)  # Quadro e autonomia pela lateral.
+    gui.selected(2)
     gui.capture("quadros-projeto")
-    gui.click(*wait(lambda: gui.primary((240, 265, 510, 360))))
+    gui.click(*wait(lambda: gui.primary((240, 155, 510, 360))))
     gui.click(*wait(lambda: gui.primary((80, 510, 275, 870))))
     room = wait(gui.room)
     assert room["team"]["name"] == "seu-bugnaldo · Fluxo completo", room
-    gui.selected(4)
-    gui.click(*wait(lambda: gui.primary((260, 225, 1120, 275))))
-    gui.click(515, 372)
+    gui.selected(2)
+    gui.click(*wait(gui.new_card_action))
+    gui.click(515, 316)
     gui.type("Revisar cadastro")
-    gui.click(520, 456)
+    gui.click(520, 390)
     gui.type("Validar o nome.")
-    gui.click(*wait(lambda: gui.primary((320, 530, 550, 695))))
+    gui.click(*wait(lambda: gui.primary((320, 610, 480, 675))))
     cards = wait(lambda: gui.room().get("board", {}).get("cards"))
     assert len(cards) == 1 and cards[0]["member"] == 0 and cards[0]["status"] == "Todo", cards
     gui.capture("quadro")
-    gui.click(328, 485)
+    gui.click(310, 311)  # Preparar rodada no cartão.
     wait(lambda: gui.room().get("pending"))
     assert not gui.room()["board"].get("active")
     assert not gui.turns() and not gui.room().get("run")
-    start = wait(lambda: gui.primary((245, 550, 400, 805)))
+    start = wait(lambda: gui.primary((245, 465, 400, 805)))
     gui.capture("revisao")
     gui.click(420, start[1])  # Descartar plano.
     wait(lambda: not gui.room().get("pending"))
     assert gui.room()["board"]["cards"] == cards
-    gui.click(106, 231)  # Fluxo original na lateral.
-    gui.selected(0)
+    gui.team_tab(364)  # Fluxo original na lateral.
+    gui.selected(3)
     gui.stop()
     gui.start()
     gui.key("ctrl+alt+e")
@@ -131,7 +143,7 @@ def validate(gui):
     gui.width, gui.height = 750, 710
     gui.x("windowsize", gui.window, gui.width, gui.height)
     gui.capture("compacto")
-    print("OK | fluxo salvo, seis abas, novo pedido, quadro, descarte e reabertura | 0 turnos")
+    print("OK | fluxo salvo, abas e biblioteca, novo pedido, quadro, descarte e reabertura | 0 turnos")
 
 
 def clipboard_tools(gui):

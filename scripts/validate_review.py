@@ -107,7 +107,7 @@ def trial(base):
         time.sleep(0.8)
         src.write_text("function validar(email: string) {\n  return email.trim();\n}\n")
         snap("pedido")
-        click(452, 568)
+        click(484, 554)
         wait(lambda: any(m.get("id") == 41 for m in events()))
         wait(
             lambda: json.loads(cfg.read_text())["projects"][0]["sessions"]["1"]["chat"].get("outcome")
@@ -263,7 +263,14 @@ def trial_overlap(base):
             x("mousemove", 2, 413)
             screen().crop((0, 0, 500, 430)).save(args.out / "review-overlap-500.png")
         assert warning_visible(narrow_warning)
-        click(195, 341)  # Abrir a outra tarefa pelo aviso na janela compacta.
+        # O alerta não pode impedir a leitura do diff na altura mínima.
+        x("mousemove", 385, 205, "click", "--repeat", 6, "5")
+        wait(lambda: green_y(400, 222, 402), seconds=4)
+        if args.out:
+            screen().crop((0, 0, 500, 430)).save(args.out / "review-overlap-diff-500.png")
+        x("mousemove", 385, 205, "click", "--repeat", 6, "4")
+        time.sleep(.6)
+        click(195, 314)  # Abrir a outra tarefa pelo aviso na janela compacta.
         wait(lambda: active() == 2)
         x("windowsize", win, 1130, 740)
         time.sleep(.55)

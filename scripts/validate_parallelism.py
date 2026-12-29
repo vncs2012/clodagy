@@ -96,23 +96,30 @@ class ParallelismChat(ResumeChat):
     def role_directories(self):
         return {role(prompt): Path(turn["cwd"]) for prompt, turn in zip(self.prompts(), self.turns())}
 
+    def open_flow(self):
+        self.click(66, 260)
+
+    def toggle_parallelism(self):
+        self.click(574, 130)
+
     def select_mode(self, x):
-        self.click(330, 273)  # Paralelismo na revisão da sala.
-        self.click(x, 319)
+        self.toggle_parallelism()
+        # The verdict badge wraps the checkpoints action onto a second row.
+        self.click(x, 177 if self.options.scenario == "sequence" else 213)
 
     def start_reviewed_round(self):
-        self.click(330, 273)  # Recolhe o painel para alcançar Iniciar rodada.
+        self.toggle_parallelism()
         self.click_button("start-full")
 
     def prepare_worktrees(self):
         self.review_round()
-        self.select_mode(372)
-        self.click(66, 510)  # Cadastro A em pasta própria.
-        self.click(66, 560)  # Cadastro B em pasta própria.
+        self.select_mode(602)
+        self.click(272, 435)  # Cadastro A em pasta própria.
+        self.click(272, 485)  # Cadastro B em pasta própria.
         worktrees = self.config / "worktrees"
         assert not worktrees.exists() and not self.turns()
         self.capture(f"{self.options.scenario}-01-rotas-e-integracao")
-        self.click(*wait(lambda: self.primary((58, 745, 180, 900))))
+        self.click(*wait(lambda: self.primary((258, 690, 408, 920))))
         prepared = wait(lambda: folders_if_ready(worktrees))
         assert not self.turns() and self.room().get("pending")
         self.capture(f"{self.options.scenario}-02-pastas-preparadas")
@@ -177,7 +184,7 @@ def folders_if_ready(worktrees):
 
 def validate_sequence(gui):
     gui.review_round()
-    gui.select_mode(267)
+    gui.select_mode(492)
     gui.capture("sequence-01-revisao")
     gui.start_reviewed_round()
     gui.start_barrier("a")
@@ -221,18 +228,18 @@ def validate_changed(gui):
 
 def validate_recipe(gui):
     gui.review_round()
-    gui.select_mode(372)
-    gui.click(66, 510)
-    gui.click(*wait(lambda: gui.primary((58, 630, 180, 890))))
+    gui.select_mode(602)
+    gui.click(272, 435)
+    gui.click(*wait(lambda: gui.primary((258, 560, 408, 850))))
     folder = wait(lambda: next((gui.config / "worktrees").glob("cadastro-a-*"), None))
     wait((folder / "cadastro.txt").is_file)
     gui.capture("recipe-01-pasta")
-    gui.click(330, 273)
-    gui.click(610, 454)  # QA in the middle of the three-step graph.
-    gui.click(140, 274)
-    gui.click(339, 589)
-    gui.click(332, 658)
-    gui.click(140, 274)
+    gui.toggle_parallelism()
+    gui.click(600, 345)  # QA in the middle of the three-step graph.
+    gui.click(382, 131)  # Regras, evidências e conhecimento.
+    gui.click(600, 474)
+    gui.click(600, 543)
+    gui.click(382, 131)
     gui.capture("recipe-02-previa")
     gui.x("mousemove", 1050, 600, "click", "--repeat", 6, 5)
     time.sleep(.7)

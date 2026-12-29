@@ -1,3 +1,4 @@
+mod approval;
 pub(super) mod aside;
 mod changes;
 mod composer;
@@ -20,7 +21,7 @@ mod transfer;
 mod turn;
 mod usage;
 mod view;
-use super::{App, Page, notifications::Notice, pane::Action, style};
+use super::{App, Page, clipboard::ClipboardShortcut, notifications::Notice, pane::Action, style};
 use crate::{
     agents::{Agent, Catalog},
     chat::activity::{Activity, Child, State},
@@ -59,7 +60,7 @@ pub(super) struct Conversation {
     pub(super) team_reply: reply::Draft,
     draft_changed: bool,
     attachments: files::Draft,
-    clipboard_shortcut: composer::ClipboardShortcut,
+    clipboard_shortcut: ClipboardShortcut,
     transfer: Option<Box<transfer::Form>>,
     pub(super) pid: Option<u32>,
     skills: Vec<Skill>,
@@ -91,6 +92,7 @@ pub(super) struct Conversation {
     last_reply_text_at: Option<i64>,
     review: Option<Tab>,
     compact_review: bool,
+    expanded_review: bool,
     inspected_member: Option<inspector::Selection>,
     native_composers: std::collections::HashMap<String, NativeComposer>,
     changes: changes::Changes,
@@ -1503,8 +1505,14 @@ impl App {
                             None
                         };
                         if let Some(notice) = notice {
-                            self.notifications
-                                .post(ctx, *id, &m.name, &project_name, notice);
+                            self.notifications.post(
+                                ctx,
+                                *id,
+                                &m.name,
+                                &project_name,
+                                notice,
+                                self.state.hide_notification_names,
+                            );
                         }
                     }
                     if !background || c.busy || m.finished || reading_aside {
@@ -1616,7 +1624,7 @@ impl App {
                 }
             }
         }
-        if query == Query::Skills && matches!(agent.family.as_str(), "agy" | "opencode") {
+        if query == Query::Skills && matches!(agent.family.as_str(), "agy" | "opencode" | "grok") {
             c.looked_up = true;
             return Ok(());
         }
@@ -1894,7 +1902,7 @@ impl App {
                         id,
                         // Native role sessions already know their previous prompt.
                         // Do not append a copy of an old board to a new request.
-                        prompt: if a.family == "opencode"
+                        prompt: if a.interactive_only()
                             || matches!(
                                 source,
                                 InputSource::TeamContinuation
@@ -2265,6 +2273,23 @@ impl Panel<'_> {
     }
 }
 
+fn side_by_side(width: f32) -> bool {
+    width >= 795.
+}
+
+fn approval_sidebar(width: f32, height: f32, pending: bool, preview_adjacent: bool) -> bool {
+    // At notebook widths the transcript and composer still need room to work.
+    // The right rail appears when the task canvas can keep a useful reading
+    // column beside it, which is typically a 1366 px desktop with navigation.
+    pending && width >= 950. && height >= 560. && !preview_adjacent
+}
+
+fn show_summary(h: &History, c: &Conversation, workers: &[super::delegation::Worker<'_>]) -> bool {
+    // Persisted results are already in the transcript. The rail is useful
+    // only when it can show members of this session or a proposal to review.
+    !workers.is_empty() || !c.children.is_empty() || super::delegation::has_proposal(h)
+}
+
 pub(super) fn panel(
     ui: &mut egui::Ui,
     h: &History,
@@ -2291,17 +2316,27 @@ pub(super) fn panel(
         (panel.review_dir.is_none() && panel.worktree.is_none()).then_some(panel.name),
     );
     let width = ui.available_width();
-    let wide = width >= 795.;
+    let height = ui.available_height();
+    let wide = side_by_side(width);
     let review_visible = c.review.is_some() && !c.preview_adjacent;
-    c.compact_review = !wide && !c.preview_adjacent;
+    let permission_sidebar =
+        approval_sidebar(width, height, !c.approvals.is_empty(), c.preview_adjacent);
+    let agent_caption = catalog
+        .agents
+        .iter()
+        .find(|agent| agent.id == h.agent)
+        .map_or_else(|| h.caption.clone(), |agent| agent.caption());
+    let mut approval_in_sidebar = false;
+    c.compact_review = (!wide || c.expanded_review) && !c.preview_adjacent;
     if let Some(selected) = c.pull_request.dialog(ui.ctx(), id, panel.pull_request_url) {
         action = Some(selected);
     }
     if review_visible {
+        let full = c.compact_review;
         let mut show = |ui: &mut egui::Ui| {
             review::show(ui, h, c, &panel, catalog, profile_usage, &mut action);
         };
-        if !wide {
+        if full {
             show(ui);
             return action;
         }
@@ -2317,6 +2352,64 @@ pub(super) fn panel(
                     .inner_margin(egui::Margin::symmetric(11, 9)),
             )
             .show_inside(ui, show);
+    } else if permission_sidebar {
+        let req = c
+            .approvals
+            .front()
+            .expect("approval rail requires a request");
+        let remote_id = req.remote_id;
+        let count = c.approvals.len();
+        let busy = c.busy;
+        let draft = !c.draft.is_empty();
+        let light = !ui.visuals().dark_mode;
+        let mut show_changes = false;
+        let selected = egui::SidePanel::right(egui::Id::new(("permission-review", id)))
+            .width_range(315. ..=((width - 500.).min(width * 0.42).max(315.)))
+            .default_width((width * 0.37).clamp(340., 420.))
+            .resizable(true)
+            .frame(
+                egui::Frame::new()
+                    .fill(style::surface(light))
+                    .stroke((1., style::line(light)))
+                    .inner_margin(egui::Margin::symmetric(13, 11)),
+            )
+            .show_inside(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let tab_icon = |ui: &mut egui::Ui, icon, color| {
+                        let (rect, _) =
+                            ui.allocate_exact_size(egui::vec2(17., 32.), egui::Sense::hover());
+                        style::draw_icon(ui.painter(), rect.center(), icon, color);
+                    };
+                    tab_icon(ui, style::Icon::Alert, ui.visuals().warn_fg_color);
+                    let permission = ui.selectable_label(true, "Permissão");
+                    ui.painter().hline(
+                        permission.rect.x_range(),
+                        permission.rect.bottom(),
+                        (2., style::accent(light)),
+                    );
+                    tab_icon(ui, style::Icon::Diff, style::muted(light));
+                    let changes = ui.selectable_label(false, "Alterações");
+                    if changes.clicked() {
+                        show_changes = true;
+                    }
+                });
+                ui.separator();
+                approval::show(ui, req, count, &agent_caption, false, true, busy, draft)
+            })
+            .inner;
+        if show_changes {
+            review::select(ui, c, Tab::Changes);
+        } else {
+            match selected {
+                Some(approval::Intent::Inspect) => c.request_detail = Some(remote_id),
+                Some(approval::Intent::Stop) => c.stop_confirm = true,
+                Some(approval::Intent::Decide(key)) => {
+                    action = Some(Action::Decision(id, remote_id, key))
+                }
+                None => {}
+            }
+            approval_in_sidebar = true;
+        }
     }
     review::header(
         ui,
@@ -2324,6 +2417,7 @@ pub(super) fn panel(
         c,
         &panel,
         review_visible || c.preview_adjacent,
+        approval_in_sidebar,
         &mut action,
     );
     if c.review != Some(Tab::Changes) {
@@ -2357,7 +2451,12 @@ pub(super) fn panel(
         });
     }
     let mut right_gutter = 0.;
-    if !review_visible && !c.preview_adjacent && wide {
+    if !review_visible
+        && !approval_in_sidebar
+        && !c.preview_adjacent
+        && wide
+        && show_summary(h, c, workers)
+    {
         let before = ui.available_width();
         egui::SidePanel::right(egui::Id::new(("activity-summary", id)))
             .resizable(false)
@@ -2374,7 +2473,8 @@ pub(super) fn panel(
     let drop_area = ui.available_rect_before_wrap();
     // An approval blocks follow-up messages. Give the decision priority on
     // short panes without clearing the draft or taking away the stop action.
-    let compact_request = !c.approvals.is_empty() && ui.available_height() < 355.;
+    let compact_request = !c.approvals.is_empty()
+        && (ui.available_height() < 405. || !c.attachments.files.is_empty());
     let composer_area = egui::TopBottomPanel::bottom(egui::Id::new(("chat-composer", id)))
         .show_separator_line(false)
         .frame(egui::Frame::NONE)
@@ -2383,76 +2483,46 @@ pub(super) fn panel(
                 if c.away_from_end && ui.small_button("↓  Ir para a última mensagem").clicked() {
                     c.go_latest = true;
                 }
-                if let Some(req) = c.approvals.front() {
-                    let warn = ui.visuals().warn_fg_color;
-                    egui::Frame::new()
-                        .fill(warn.gamma_multiply(0.08))
-                        .stroke((1., warn.gamma_multiply(0.35)))
-                        .corner_radius(10)
-                        .inner_margin(egui::Margin::symmetric(12, 8))
-                        .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            let title = if c.approvals.len() == 1 {
-                                "!  Sua decisão".to_owned()
-                            } else {
-                                format!("!  Sua decisão · {} pedidos", c.approvals.len())
-                            };
-                            if compact_request {
-                                ui.horizontal(|ui| {
-                                    ui.label(RichText::new(title).strong().color(warn));
-                                    ui.with_layout(
-                                        egui::Layout::right_to_left(egui::Align::Center),
-                                        |ui| {
-                                            if c.busy
-                                                && style::icon_button(
-                                                    ui,
-                                                    style::Icon::Stop,
-                                                    "Interromper tarefa",
-                                                    false,
-                                                )
-                                                .clicked()
-                                            {
-                                                c.stop_confirm = true;
-                                            }
-                                            if !c.draft.is_empty() {
-                                                ui.weak("Rascunho preservado");
-                                            }
-                                        },
-                                    );
-                                });
-                            } else {
-                                ui.label(RichText::new(title).strong().color(warn));
-                            }
-                            egui::ScrollArea::vertical()
-                                .id_salt(("request", id, req.remote_id))
-                                .max_height(78.)
-                                .show(ui, |ui| {
-                                    ui.add(egui::Label::new(&req.description).wrap());
-                                });
-                            ui.push_id(req.remote_id, |ui| {
-                                ui.horizontal_wrapped(|ui| {
-                                    for (key, label) in &req.choices {
-                                        if ui.button(label).clicked() {
-                                            action = Some(Action::Decision(
-                                                id,
-                                                req.remote_id,
-                                                key.clone(),
-                                            ));
-                                        }
-                                    }
-                                    if ui.button("Ver pedido completo").clicked() {
-                                        c.request_detail = Some(req.remote_id);
-                                    }
-                                })
-                            });
-                        });
+                if !approval_in_sidebar && let Some(req) = c.approvals.front() {
+                    match ui
+                        .push_id(("approval", id, req.remote_id), |ui| {
+                            approval::show(
+                                ui,
+                                req,
+                                c.approvals.len(),
+                                &agent_caption,
+                                compact_request,
+                                false,
+                                c.busy,
+                                !c.draft.is_empty(),
+                            )
+                        })
+                        .inner
+                    {
+                        Some(approval::Intent::Inspect) => c.request_detail = Some(req.remote_id),
+                        Some(approval::Intent::Stop) => c.stop_confirm = true,
+                        Some(approval::Intent::Decide(key)) => {
+                            action = Some(Action::Decision(id, req.remote_id, key))
+                        }
+                        None => {}
+                    }
                 }
             });
             if !compact_request {
                 composer::show(ui, h, c, catalog, &panel, right_gutter, &mut action);
             }
         });
-    let timeline_height = ui.available_height().max(1.);
+    // TopBottomPanel starts at the previous frame's height. A new approval
+    // can otherwise paint half of the composer until the next input event.
+    if !c.approvals.is_empty()
+        && composer_area.response.rect.bottom() > drop_area.bottom() + 1.
+        && composer_area.response.rect.height() < drop_area.height()
+        && action.is_none()
+    {
+        ui.ctx()
+            .request_discard("acomodar o pedido antes de exibir a decisão");
+    }
+    let timeline_height = (ui.available_height() - 5.).max(1.);
     let jumping = c.go_to_reply.is_some();
     let scroll = egui::ScrollArea::vertical()
         .id_salt(("timeline", id))
@@ -2468,8 +2538,18 @@ pub(super) fn panel(
                     ui.vertical_centered(|ui| {
                         style::mark(ui, 38.);
                         ui.add_space(8.);
-                        ui.label(RichText::new("O que vamos fazer?").font(style::title_font(23.)));
-                        ui.weak("O primeiro envio inicia a CLI na pasta da tarefa.");
+                        ui.label(
+                            RichText::new("Descreva a primeira mudança")
+                                .font(style::title_font(23.)),
+                        );
+                        ui.weak("O agente começa a trabalhar quando você envia a mensagem.");
+                        ui.add_space(4.);
+                        ui.label(
+                            RichText::new(
+                                "Ctrl+Enter para enviar    ·    / para escolher uma skill",
+                            )
+                            .color(style::accent(!ui.visuals().dark_mode)),
+                        );
                     });
                 }
                 if h.discarded > 0 {
@@ -2546,7 +2626,7 @@ pub(super) fn panel(
             drop_area.min,
             egui::pos2(drop_area.right(), composer_area.response.rect.bottom()),
         );
-        if let Some(files) = drop.target(ui, area) {
+        if let Some(files) = drop.target(ui, area, "Solte para anexar à conversa") {
             action = Some(Action::AttachFiles(id, files));
         }
     }
@@ -2874,6 +2954,7 @@ mod tests {
         let history = History::default();
         for remote_id in [10, 11] {
             chat.approvals.push_back(Approval {
+                execution: None,
                 id: serde_json::json!(41),
                 remote_id,
                 description: "pwd".into(),
@@ -2894,6 +2975,30 @@ mod tests {
         resolve_once(&mut chat.approvals, 11, "decline".into(), answer).unwrap();
         assert_ne!(chat.status(&history).1, State::Decision);
         assert!(resolve_once(&mut chat.approvals, 11, "decline".into(), |_| panic!()).is_err());
+    }
+
+    #[test]
+    fn ordinary_replies_do_not_reserve_a_summary_column() {
+        let mut h = History::default();
+        let c = Conversation::default();
+        assert!(!show_summary(&h, &c, &[]));
+        h.append("Você".into(), "Revise o filtro".into());
+        h.append("Codex CLI".into(), "Feito".into());
+        assert!(!show_summary(&h, &c, &[]));
+        h.subagent_results.push_back(
+            serde_json::from_value(serde_json::json!({
+                "name": "Revisor", "summary": "Concluído", "anchor": 0, "outcome": "Completed"
+            }))
+            .unwrap(),
+        );
+        assert!(!show_summary(&h, &c, &[]));
+        assert!(!side_by_side(794.99));
+        assert!(side_by_side(795.));
+        assert!(!approval_sidebar(949.99, 650., true, false));
+        assert!(!approval_sidebar(950., 559.99, true, false));
+        assert!(approval_sidebar(950., 560., true, false));
+        assert!(!approval_sidebar(1366., 650., false, false));
+        assert!(!approval_sidebar(1366., 650., true, true));
     }
 
     #[test]
@@ -2919,6 +3024,18 @@ mod tests {
                 "Mais detalhes para o leitor. ".repeat(9)
             ),
         );
+        let reviewer = super::super::delegation::Worker {
+            task: 2,
+            is_aside: false,
+            name: "Revisor",
+            profile: "codex",
+            caption: "Codex CLI",
+            family: "codex",
+            status: "Em execução",
+            state: State::Running,
+            has_result: false,
+            output: None,
+        };
         let catalog = Catalog::default();
         let mut chat = Conversation::default();
         let mut profile_usage = std::collections::HashMap::new();
@@ -2943,7 +3060,7 @@ mod tests {
                                 id: 1,
                                 name: "Revisão",
                                 task_status: super::super::task_list::TaskStatus::open(),
-                                workers: &[],
+                                workers: std::slice::from_ref(&reviewer),
                                 ledger: &[],
                                 parent: None,
                                 dir: std::path::Path::new("/nonexistent-clodagy-layout-test"),

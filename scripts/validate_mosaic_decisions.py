@@ -76,7 +76,7 @@ class CliDecision(TeamChat):
         self.capture("pedido-aberto")
         assert not self.replies()
         self.click(800, 532)  # Return from the details dialog.
-        self.click(452, 713)  # Explicit decline.
+        self.click(510, 714)  # Explicit decline.
         assert wait(self.replies) == ["decline"]
 
 
@@ -84,13 +84,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=ROOT / "target/release/clodagy")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--light", action="store_true")
     options = parser.parse_args()
     options.binary = options.binary.resolve()
     options.project = True
-    options.light = options.parallel = False
+    options.parallel = False
     if options.out:
         options.out.mkdir(exist_ok=True, parents=True)
-    for runner in (TeamDecisions, CliDecision):
+    runners = (CliDecision,) if options.light else (TeamDecisions, CliDecision)
+    for runner in runners:
         options.verdict = "manual" if runner is TeamDecisions else None
         with tempfile.TemporaryDirectory(prefix="clodagy-mosaic-") as folder:
             with runner(Path(folder), options) as gui:

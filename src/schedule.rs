@@ -79,7 +79,7 @@ pub struct Run {
 }
 
 pub fn supports_agent(agent: &Agent) -> bool {
-    agent.family != "opencode" && Adapter::for_agent(agent).is_some()
+    !agent.interactive_only() && Adapter::for_agent(agent).is_some()
 }
 
 impl Target {

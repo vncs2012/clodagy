@@ -64,8 +64,12 @@ def fixture():
             role = prompt.partition("\nFunção na equipe\n")[2].split("\n", 1)[0]
             goal = prompt.partition("\nObjetivo comum\n")[2].split("\n", 1)[0]
             cwd = Path.cwd()
-            assert role in ROLES and goal in (FIRST, SECOND), (role, goal, prompt)
-            if role == ROLES[0]:
+            if scenario.startswith("column-"):
+                from validate_team_column import reply
+                answer = reply(home, cwd, scenario, role, goal, prompt)
+            else:
+                assert role in ROLES and goal in (FIRST, SECOND), (role, goal, prompt)
+            if not scenario.startswith("column-") and role == ROLES[0]:
                 filename = f"resultado-{goal[-2:]}.txt" if scenario == "integration" else "resultado.txt"
                 (cwd / filename).write_text(goal + "\n", encoding="utf-8")
                 git(cwd, "add", filename)
@@ -81,9 +85,10 @@ def fixture():
             send(id=request_id, result={"turn": running})
             send(method="turn/started", params={"threadId": thread, "turn": running})
             approved = not (scenario == "failure" and goal == FIRST and role == "Testes")
-            answer = "Implementado." if role == ROLES[0] else json.dumps({
-                "approved": approved, "evidence": f"HEAD {head} verificado pela fixture."
-            })
+            if not scenario.startswith("column-"):
+                answer = "Implementado." if role == ROLES[0] else json.dumps({
+                    "approved": approved, "evidence": f"HEAD {head} verificado pela fixture."
+                })
             send(method="item/completed", params={"threadId": thread, "turnId": turn, "item": {
                 "id": f"{turn}-message", "type": "agentMessage", "text": answer,
             }})
@@ -136,15 +141,14 @@ class FullFlowChat(AutonomyChat):
         assert [step["role"] for step in self.room()["team"]["steps"]] == list(ROLES)
 
     def open_full_flow(self):
-        # Preparar lote is a secondary button beside the existing Autonomia action.
-        self.click(805, 239)
+        # Lote com validação fica ao lado de Autonomia.
+        x, y = wait(self.new_card_action)
+        self.click(x + 290, y)
         time.sleep(.6)
-        self.click(335, 550)
-        self.click(314, 582)
-        self.click(335, 612)
-        self.click(320, 644)
-        self.click(335, 550)
-        self.click(310, 582)
+        self.click(324, 572)  # Etapa com parecer
+        self.click(325, 610)  # Testes
+        self.click(324, 629)  # Receita de validação
+        self.click(324, 668)  # Verificar resultado
         return wait(self.start_batch_action, seconds=20)
 
 
@@ -194,7 +198,7 @@ def validate(gui):
     assert gui.cards() == cards
     if gui.options.scenario == "integration":
         gui.capture("04-reaberto")
-        gui.click(987, 380)
+        gui.click(766, 378)  # Revisar integração no primeiro cartão em Sua decisão.
         time.sleep(2)
         gui.capture("05-integracao")
         expected_head = cards[FIRST]["review"]["candidate"]["head"]
@@ -205,8 +209,8 @@ def validate(gui):
         assert gui.cards()[FIRST]["review"] == cards[FIRST]["review"]
         assert gui.cards()[SECOND]["status"] == "Review"
         gui.capture("06-integrado")
-        gui.click(847, 550)
-        gui.click(987, 380)
+        gui.key("Escape")  # Voltar ao quadro após a confirmação Git.
+        gui.click(766, 378)  # Revisar integração no primeiro cartão em Sua decisão.
         time.sleep(2)
         gui.capture("07-segunda-integracao")
         from PIL import ImageGrab

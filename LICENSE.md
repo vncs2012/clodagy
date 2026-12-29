@@ -1,5 +1,7 @@
 # Licença do Clodagy
 
+SPDX-License-Identifier: MIT OR Apache-2.0
+
 Copyright © 2026 Vinicius Miranda (@vncs2012).
 
 O código próprio do Clodagy está disponível sob a [licença MIT](LICENSE-MIT) ou a [licença Apache 2.0](LICENSE-APACHE), à escolha de quem o recebe (`MIT OR Apache-2.0`). Isso abrange o código original da aplicação, incluindo o painel web, os exemplos de código, os testes e os scripts do projeto.

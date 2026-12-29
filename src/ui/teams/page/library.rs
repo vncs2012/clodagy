@@ -169,25 +169,50 @@ pub(super) fn browse(
             preview.poll();
         }
 
-        ui.weak(format!(
-            "Ao iniciar {role}, o perfil da etapa receberá o trecho anexado, que ficará no histórico da conversa."
-        ));
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                let light = !ui.visuals().dark_mode;
+                let (icon, _) = ui.allocate_exact_size(egui::vec2(34., 34.), egui::Sense::hover());
+                ui.painter()
+                    .rect_filled(icon, 9., ui.visuals().selection.bg_fill);
+                style::draw_icon(
+                    ui.painter(),
+                    icon.center(),
+                    style::Icon::Workspace,
+                    style::accent(light),
+                );
+                ui.vertical(|ui| {
+                    style::eyebrow(ui, "BIBLIOTECA DE CONTEXTO");
+                    ui.strong(format!("Referências para {role}"));
+                    ui.weak("Trechos anexados ficam no histórico desta etapa.");
+                });
+                if library.catalog.is_none()
+                    && ui
+                        .button("Consultar GALES")
+                        .on_hover_text("Buscar fontes locais do catálogo")
+                        .clicked()
+                {
+                    library.catalog = Some(Query::start(ui.ctx(), Catalog::load));
+                }
+            });
+        });
         if !reference.is_empty() {
-            attached(ui, reference);
-        }
-        if library.catalog.is_none() && ui.button("Consultar GALES").clicked() {
-            library.catalog = Some(Query::start(ui.ctx(), Catalog::load));
+            style::settings_card(ui).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                attached(ui, reference);
+            });
         }
         match &library.catalog {
             Some(Query::Loading(_)) => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.weak("Localizando fontes do GALES…");
+                    ui.weak("Localizando fontes locais do GALES…");
                 });
             }
             Some(Query::Failed(error)) => {
                 ui.weak(error);
-                if ui.button("Consultar GALES novamente").clicked() {
+                if ui.button("Tentar consultar o GALES novamente").clicked() {
                     library.catalog = Some(Query::start(ui.ctx(), Catalog::load));
                 }
             }
@@ -198,7 +223,9 @@ pub(super) fn browse(
             Some(Query::Ready(catalog)) => Some(catalog),
             _ => None,
         };
-        let notes: Vec<_> = project.lessons.iter()
+        let notes: Vec<_> = project
+            .lessons
+            .iter()
             .filter(|lesson| !project.standalone && lesson.applies_to(team, role))
             .collect();
         if let Some(Selection::Project(key)) = library.selected
@@ -212,13 +239,23 @@ pub(super) fn browse(
             ui.weak("Nenhum aprendizado para esta etapa.");
         }
         if !notes.is_empty() || catalog.is_some() {
-            ui.add(TextEdit::singleline(&mut library.filter)
-                .desired_width(f32::INFINITY)
-                .char_limit(160)
-                .hint_text("Buscar por fonte, módulo, tarefa ou aprendizado"));
+            ui.add_space(4.);
+            style::eyebrow(ui, "FONTES DISPONÍVEIS");
+            ui.add(
+                TextEdit::singleline(&mut library.filter)
+                    .desired_width(f32::INFINITY)
+                    .char_limit(160)
+                    .hint_text("Buscar por origem, módulo, tarefa ou conteúdo"),
+            );
             let filter = library.filter.trim().to_lowercase();
-            let selected = egui::ScrollArea::vertical().id_salt("sources").max_height(138.)
-                .show(ui, |ui| list(ui, &notes, catalog, &filter, library.selected)).inner;
+            let height = (ui.ctx().screen_rect().height() * 0.20).clamp(76., 168.);
+            let selected = egui::ScrollArea::vertical()
+                .id_salt("sources")
+                .max_height(height)
+                .show(ui, |ui| {
+                    list(ui, &notes, catalog, &filter, library.selected)
+                })
+                .inner;
             if let Some(selection) = selected {
                 library.role_memory.clear_preview();
                 library.showing_suggestion = false;
@@ -230,10 +267,23 @@ pub(super) fn browse(
             }
         }
         if !library.showing_suggestion {
-            show_reference(ui, library.selected, &library.preview, &mut library.draft, reference);
+            show_reference(
+                ui,
+                library.selected,
+                &library.preview,
+                &mut library.draft,
+                reference,
+            );
         }
         if !project.standalone
-            && library.role_memory.browse(ui, project, &context, memory, reference, library.showing_suggestion)
+            && library.role_memory.browse(
+                ui,
+                project,
+                &context,
+                memory,
+                reference,
+                library.showing_suggestion,
+            )
         {
             library.selected = None;
             library.preview = None;
@@ -241,10 +291,16 @@ pub(super) fn browse(
             library.showing_suggestion = false;
         }
 
-        library.suggestions.refresh(project, &notes, catalog, &context);
+        library
+            .suggestions
+            .refresh(project, &notes, catalog, &context);
         let current = if library.showing_suggestion {
             library.selected.map(Candidate::Reference).or_else(|| {
-                library.role_memory.selected.as_ref().map(|(source, _)| Candidate::History(*source))
+                library
+                    .role_memory
+                    .selected
+                    .as_ref()
+                    .map(|(source, _)| Candidate::History(*source))
             })
         } else {
             None
@@ -267,8 +323,16 @@ pub(super) fn browse(
         }
         if library.showing_suggestion {
             ui.push_id("suggested-preview", |ui| {
-                show_reference(ui, library.selected, &library.preview, &mut library.draft, reference);
-                library.role_memory.show_preview(ui, project, team, role, reference);
+                show_reference(
+                    ui,
+                    library.selected,
+                    &library.preview,
+                    &mut library.draft,
+                    reference,
+                );
+                library
+                    .role_memory
+                    .show_preview(ui, project, team, role, reference);
             });
         }
     });
@@ -317,7 +381,10 @@ fn show_reference(
                 ui.weak(error);
             }
             Query::Ready(preview) => {
-                ui.push_id(selected, |ui| prepare_excerpt(ui, preview, draft, false));
+                style::settings_card(ui).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.push_id(selected, |ui| prepare_excerpt(ui, preview, draft, false));
+                });
             }
         }
     }
@@ -651,7 +718,11 @@ fn list(
         .take(MAX_MATCHES)
         .chain(project.by_ref().take(MAX_MATCHES));
     for (id, title) in matches {
-        if ui.selectable_label(selected == Some(id), title).clicked() {
+        let icon = match id {
+            Selection::Project(_) => style::Icon::Folder,
+            Selection::Gales(_) => style::Icon::Preview,
+        };
+        if style::list_row(ui, &title, Some(icon), selected == Some(id)).clicked() {
             selected_now = Some(id);
         }
     }

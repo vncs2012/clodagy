@@ -32,6 +32,9 @@ pub struct Room {
     pub posts: VecDeque<Post>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<Run>,
+    /// Other live cards in the same room. Only the focused run drives the Flow tab.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(crate) parallel: std::collections::BTreeMap<u64, Run>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<super::history::Entry>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -93,6 +96,7 @@ impl Room {
             draft: String::new(),
             posts: VecDeque::new(),
             run: None,
+            parallel: Default::default(),
             history: Vec::new(),
             pending: false,
         }
@@ -148,7 +152,16 @@ impl Room {
     }
     pub fn interrupt(&mut self) {
         let active = self.run.as_ref().is_some_and(Run::active);
-        if self.board.active.is_some() {
+        if self.board.column_running {
+            let task = if self.pending {
+                None
+            } else {
+                self.run
+                    .as_ref()
+                    .and_then(|run| run.steps.iter().rev().find_map(|s| s.owner_task()))
+            };
+            self.board.finish_flow(task,None,Some("Execução interrompida ao fechar. Confira a conversa antes de repetir o cartão."));
+        } else if self.board.active.is_some() {
             let task = self
                 .run
                 .as_ref()
@@ -157,6 +170,13 @@ impl Room {
                 !r.steps.is_empty() && r.steps.iter().all(|step| step.state == State::Done)
             });
             self.board.finish(complete, task);
+        }
+        for (card, mut run) in std::mem::take(&mut self.parallel) {
+            run.interrupt_on_restore();
+            self.board.active = Some(card);
+            let task = run.steps.iter().rev().find_map(|s| s.owner_task());
+            self.board.finish_flow(task, None, Some("Execução paralela interrompida ao fechar. Confira a conversa antes de repetir."));
+            super::history::archive(&mut self.history, run);
         }
         if let Some(mut run) = self.run.take() {
             run.interrupt_on_restore();
@@ -217,6 +237,34 @@ mod tests {
         let restored: Room = serde_json::from_value(saved).unwrap();
         assert!(!restored.persistent && restored.agents.is_empty() && restored.board.is_empty());
         assert!(restored.mailbox.is_empty());
+    }
+
+    #[test]
+    fn interrupted_siblings_keep_distinct_task_links_and_never_restart() {
+        let mut chat = room();
+        for n in 1..=3 {
+            let title = format!("Cartão {n}");
+            let id = chat.board.create(&chat.team, &title, "", Some(0)).unwrap();
+            let mut run = Run::new(1, &chat.team, &title, false).unwrap();
+            run.steps[0].state = State::Running;
+            run.steps[0].task = Some(20 + n);
+            if n == 1 {
+                chat.board.begin_column(id, 0).unwrap();
+                chat.run = Some(run);
+            } else {
+                chat.board.cards.last_mut().unwrap().status = super::super::board::Status::Doing;
+                chat.parallel.insert(id, run);
+            }
+        }
+        let mut saved: Room = serde_json::from_slice(&serde_json::to_vec(&chat).unwrap()).unwrap();
+        saved.interrupt();
+        saved.interrupt();
+        assert!(saved.parallel.is_empty() && saved.board.active.is_none());
+        assert_eq!(saved.history.len(), 2);
+        for card in saved.board.cards {
+            assert_eq!(card.status, super::super::board::Status::Blocked);
+            assert_eq!(card.last_task, Some(20 + card.id));
+        }
     }
 
     #[test]

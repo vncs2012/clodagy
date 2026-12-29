@@ -345,14 +345,17 @@ impl Form {
 
 impl App {
     pub(super) fn open_git_history(&mut self, id: u64, integrate: bool, ctx: &egui::Context) {
-        let Some((p, meta)) = self
+        if let Some(form) = self.git_review_form(id, integrate, ctx) {
+            self.dialog = Some(Dialog::HistoryGit(form));
+        }
+    }
+
+    fn git_review_form(&self, id: u64, integrate: bool, ctx: &egui::Context) -> Option<Box<Form>> {
+        let (p, meta) = self
             .state
             .projects
             .iter()
-            .find_map(|p| p.sessions.get(&id).map(|m| (p, m)))
-        else {
-            return;
-        };
+            .find_map(|p| p.sessions.get(&id).map(|m| (p, m)))?;
         let scope = Scope {
             id,
             project: p.dir.clone(),
@@ -385,7 +388,44 @@ impl App {
                 Request::List
             },
         );
-        self.dialog = Some(Dialog::HistoryGit(Box::new(form)));
+        Some(Box::new(form))
+    }
+
+    // Only display the cached plan here. A fresh review and explicit confirmation
+    // in the integration dialog are still required before any write.
+    pub(super) fn card_preview(&self, ui: &mut Ui, id: u64, cache: &mut Option<Box<Form>>) {
+        if cache.as_ref().is_some_and(|f| f.scope.id != id) {
+            *cache = None;
+        }
+        if ui
+            .small_button(if cache.is_some() {
+                "Atualizar prévia"
+            } else {
+                "Ver alterações"
+            })
+            .clicked()
+            && cache.as_ref().is_none_or(|f| f.job.is_none())
+        {
+            *cache = self.git_review_form(id, true, ui.ctx());
+        }
+        if let Some(form) = cache {
+            form.poll(ui.ctx());
+            if form.job.is_some() {
+                ui.spinner();
+            } else if let Some(error) = &form.error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            } else if let Some(plan) = &form.plan {
+                if self.refresh_combined_approval(&form.scope).as_ref()
+                    != form.scope.combined.as_ref()
+                {
+                    ui.weak("O cartão mudou. Atualize a prévia.");
+                    return;
+                }
+                // Leave space for the decision controls below the preview.
+                let preview_height = (ui.ctx().screen_rect().height() * 0.19).clamp(120., 270.);
+                changes(ui, &plan.files, &plan.diff, &plan.commits, preview_height);
+            }
+        }
     }
 
     fn git_directory_busy(&self, f: &Form) -> bool {
@@ -644,7 +684,13 @@ fn form_contents(
             ui.label("Os arquivos já correspondem a este checkpoint.");
         } else {
             ui.label("O Clodagy salva uma cópia de segurança antes de substituir os arquivos rastreados.");
-            changes(ui, &preview.files, &preview.diff, "", height);
+            changes(
+                ui,
+                &preview.files,
+                &preview.diff,
+                "",
+                dialog_diff_height(height),
+            );
         }
     } else if let Some(plan) = &f.plan {
         let title = format!("{}  →  {}", plan.source, plan.target);
@@ -664,16 +710,30 @@ fn form_contents(
         ui.add(egui::Label::new(&destination).truncate())
             .on_hover_text(destination);
         ui.weak("Somente commits. A worktree de origem será mantida. Nenhum push será feito.");
-        changes(ui, &plan.files, &plan.diff, &plan.commits, height);
+        changes(
+            ui,
+            &plan.files,
+            &plan.diff,
+            &plan.commits,
+            dialog_diff_height(height),
+        );
     } else if !f.integrating {
         f.list(ui, !busy && f.root.is_some(), request);
     }
 }
 
-fn changes(ui: &mut Ui, files: &[String], diff: &str, commits: &str, height: f32) {
+fn dialog_diff_height(height: f32) -> f32 {
+    if height < 550. {
+        90.
+    } else {
+        (height - 492.).clamp(120., 362.)
+    }
+}
+
+fn changes(ui: &mut Ui, files: &[String], diff: &str, commits: &str, max_height: f32) {
     ui.add_space(5.);
     let heading = format!("Arquivos alterados · {}", files.len());
-    if height < 550. {
+    if max_height < 120. {
         ui.horizontal_wrapped(|ui| {
             ui.strong(heading);
             ui.weak("↓ Role para ver a prévia");
@@ -693,11 +753,7 @@ fn changes(ui: &mut Ui, files: &[String], diff: &str, commits: &str, height: f32
     style::settings_card(ui).show(ui, |ui| {
         egui::ScrollArea::both()
             .auto_shrink([false, true])
-            .max_height(if height < 550. {
-                90.
-            } else {
-                (height - 492.).clamp(120., 362.)
-            })
+            .max_height(max_height)
             .show_rows(ui, row, lines.len(), |ui, range| {
                 for &line in &lines[range] {
                     let ink = match line.as_bytes().first() {

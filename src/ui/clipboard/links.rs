@@ -114,6 +114,13 @@ fn html_link(html: &str) -> Option<String> {
 }
 
 pub(super) fn read_x11() -> io::Result<Option<String>> {
+    read_x11_selection(&TEXT_TYPES, |format, bytes| format.read(bytes))
+}
+
+pub(super) fn read_x11_selection<T, F: Copy>(
+    formats: &[(&str, F)],
+    decode: impl Fn(F, &[u8]) -> Option<T>,
+) -> io::Result<Option<T>> {
     let (connection, screen) = x11rb::connect(None).map_err(io::Error::other)?;
     let window = connection.generate_id().map_err(io::Error::other)?;
     connection
@@ -200,7 +207,7 @@ pub(super) fn read_x11() -> io::Result<Option<String>> {
     let offered = request(atom("TARGETS")?)?
         .filter(|reply| reply.type_ == u32::from(AtomEnum::ATOM))
         .and_then(|reply| reply.value32().map(|values| values.collect::<Vec<_>>()));
-    for (mime, format) in TEXT_TYPES {
+    for &(mime, format) in formats {
         let target = atom(mime)?;
         if offered
             .as_ref()
@@ -211,7 +218,7 @@ pub(super) fn read_x11() -> io::Result<Option<String>> {
         if let Some(reply) = request(target)?
             && reply.format == 8
             && reply.bytes_after == 0
-            && let Some(text) = format.read(&reply.value)
+            && let Some(text) = decode(format, &reply.value)
         {
             return Ok(Some(text));
         }

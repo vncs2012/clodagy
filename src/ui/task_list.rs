@@ -308,11 +308,11 @@ pub(super) fn row(
     let concurrent_failure =
         status.group == Group::Running && status.pending(false) == Some(Pending::Failure);
     let description = if concurrent_failure {
-        format!("{profile} · Falha · {label}")
+        format!("Falha · {label} · {profile}")
     } else if review && status.group == Group::Running {
-        format!("{profile} · Para revisar · {label}")
+        format!("Para revisar · {label} · {profile}")
     } else {
-        format!("{profile} · {label}")
+        format!("{label} · {profile}")
     };
     res.widget_info(|| {
         egui::WidgetInfo::selected(
@@ -336,19 +336,27 @@ pub(super) fn row(
             },
         );
     }
+    if selected {
+        p.rect_filled(
+            egui::Rect::from_min_max(r.min + vec2(0., 7.), r.left_bottom() + vec2(3., -7.)),
+            2.,
+            style::accent(light),
+        );
+    }
     if res.has_focus() {
-        p.rect_stroke(r, 7., (1., muted), egui::StrokeKind::Inside);
+        p.rect_stroke(r, 7., (2., style::accent(light)), egui::StrokeKind::Inside);
     }
     let center = r.min + vec2(12., 14.);
     match status.group {
         Group::Decision => {
-            p.text(
-                center,
-                Align2::CENTER_CENTER,
-                "!",
-                style::title_font(14.),
-                ui.visuals().warn_fg_color,
-            );
+            let stroke = Stroke::new(1.35, ui.visuals().warn_fg_color);
+            p.circle_stroke(center, 5.75, stroke);
+            for offset in [-1.6, 1.6] {
+                p.line_segment(
+                    [center + vec2(offset, -2.), center + vec2(offset, 2.)],
+                    stroke,
+                );
+            }
         }
         Group::Running => {
             p.circle_filled(
@@ -389,8 +397,26 @@ pub(super) fn row(
         }
     }
     for (s, size, y, color) in [
-        (title, 14., 3., ui.visuals().text_color()),
-        (description.as_str(), 12., 23., muted),
+        (
+            title,
+            14.,
+            3.,
+            if selected {
+                style::accent(light)
+            } else {
+                ui.visuals().text_color()
+            },
+        ),
+        (
+            description.as_str(),
+            12.,
+            23.,
+            if status.group == Group::Decision {
+                ui.visuals().warn_fg_color
+            } else {
+                muted
+            },
+        ),
     ] {
         let galley = egui::WidgetText::from(RichText::new(s).size(size).color(color)).into_galley(
             ui,

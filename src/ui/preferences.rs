@@ -2,22 +2,29 @@ use super::{App, style};
 use crate::palette;
 use eframe::egui::{self, Align, Color32, RichText, vec2};
 
+fn preferences_columns(width: f32) -> bool {
+    width >= 790.
+}
+
 impl App {
     pub(super) fn preferences(&mut self, ui: &mut egui::Ui) {
-        style::settings_column(ui, |ui| {
+        style::page_column(ui, 1320., |ui| {
             let width = ui.available_width();
+            style::eyebrow(ui, "CONFIGURAÇÃO DO APLICATIVO");
             ui.heading("Preferências");
-            ui.weak("Aparência, acesso remoto, terminal e atalhos do Clodagy.");
-            ui.add_space(10.);
+            ui.weak("Ajuste a aparência, as conexões locais e o teclado do Clodagy.");
+            ui.add_space(12.);
 
             egui::ScrollArea::vertical()
                 .id_salt("preferences-page")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    if width >= 720. {
+                    let content_width = ui.available_width();
+                    if preferences_columns(width) {
                         let gap = 16.;
-                        let left = ((ui.available_width() - gap) * 0.46).min(420.);
+                        let left = ((content_width - gap) * 0.46).min(600.);
+                        let right = content_width - left - gap;
                         ui.horizontal_top(|ui| {
                             ui.spacing_mut().item_spacing.x = gap;
                             ui.allocate_ui_with_layout(
@@ -28,11 +35,18 @@ impl App {
                                     self.display_preferences(ui);
                                 },
                             );
-                            ui.vertical(|ui| self.keyboard_preferences(ui));
+                            ui.allocate_ui_with_layout(
+                                vec2(right, 0.),
+                                egui::Layout::top_down(Align::Min),
+                                |ui| {
+                                    ui.set_width(right);
+                                    self.keyboard_preferences(ui);
+                                },
+                            );
                         });
                     } else {
                         self.display_preferences(ui);
-                        ui.add_space(7.);
+                        ui.add_space(10.);
                         self.keyboard_preferences(ui);
                     }
                     ui.add_space(12.);
@@ -66,32 +80,46 @@ impl App {
         self.remote_preferences(ui);
         ui.add_space(7.);
 
-        card(ui, "Terminal", style::Icon::Agents, |ui| {
+        card(ui, "Aparência do terminal", style::Icon::Workspace, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Fonte para novas sessões");
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    self.dirty |= slider(
+                        ui,
+                        egui::Slider::new(&mut self.state.font, 10.0..=28.0)
+                            .step_by(1.)
+                            .fixed_decimals(0)
+                            .suffix(" pt"),
+                        "Tamanho da fonte do terminal",
+                    );
+                });
+            });
+            terminal_preview(ui, self.state.font);
+            ui.add_space(4.);
             if ui.button("Terminais persistentes").clicked() {
                 self.open_terminals(ui.ctx());
             }
-            ui.label("Tamanho da fonte");
-            self.dirty |= slider(
-                ui,
-                egui::Slider::new(&mut self.state.font, 10.0..=28.0)
-                    .step_by(1.)
-                    .fixed_decimals(0)
-                    .suffix(" pt"),
-                "Tamanho da fonte do terminal",
-            );
-            terminal_preview(ui, self.state.font);
+        });
+        ui.add_space(7.);
 
-            ui.add_space(5.);
-            ui.separator();
-            ui.label("Histórico de rolagem");
+        card(ui, "Sessões de terminal", style::Icon::Clock, |ui| {
+            ui.label("Histórico de rolagem para novas sessões");
             self.dirty |= slider(
                 ui,
                 egui::Slider::new(&mut self.state.history, 0..=10_000).suffix(" linhas"),
                 "Linhas de histórico por nova sessão",
             );
-            ui.small(
-                "Vale para novas sessões de terminal. Use 0 para desativar a rolagem de histórico.",
-            );
+            ui.small("Use 0 para desativar a rolagem de histórico.");
+        });
+        ui.add_space(7.);
+        card(ui, "Privacidade", style::Icon::Settings, |ui| {
+            self.dirty |= ui
+                .checkbox(
+                    &mut self.state.hide_notification_names,
+                    "Ocultar nomes nos avisos do Linux",
+                )
+                .changed();
+            ui.small("Os novos avisos mostram o estado da tarefa ou equipe sem identificar o projeto ou o trabalho.");
         });
     }
 
@@ -112,17 +140,23 @@ impl App {
                             ui.ctx()
                                 .open_url(egui::OpenUrl::new_tab(server.local_link()));
                         }
-                        ui.button("Desativar").clicked()
+                        style::destructive(ui, "Desativar").clicked()
                     })
                     .inner;
                 if private.is_some() {
-                    ui.small("Abra o link no celular conectado à sua rede Tailscale. O link concede acesso às conversas.");
+                    ui.small("Abra no celular conectado à mesma rede Tailscale.");
                 } else {
                     ui.hyperlink_to(
                         "Configurar o Tailscale",
                         "https://tailscale.com/docs/install",
                     );
                 }
+
+                scope_note(
+                    ui,
+                    "ESCOPO DO LINK",
+                    "Quem tem o link pode acessar as conversas. Quando a opção de equipe está ativa, também pode aprovar ou recusar etapas, emitir pareceres e parar lotes.",
+                );
                 let mut control = server.team_control.enabled();
                 if ui
                     .checkbox(&mut control, "Permitir decisões de equipe pelo celular")
@@ -130,14 +164,14 @@ impl App {
                 {
                     server.team_control.set_enabled(control);
                 }
-                ui.small("Quem tem o link poderá decidir planos, inclusive com skills locais, liberar ou recusar etapas, emitir pareceres e parar lotes. A permissão termina ao desativar o acesso ou fechar o Clodagy.");
+                ui.small("A permissão termina ao desativar o acesso ou fechar o Clodagy.");
                 if self.remote_fixed.is_some() {
-                    ui.small("O mesmo link volta a funcionar ao reabrir o Clodagy. Desativar revoga o link salvo.");
+                    ui.small("Este link está salvo e volta a funcionar ao reabrir o Clodagy.");
                 } else if private.is_some()
                     && ui
-                        .button("Manter link ao reabrir")
+                        .button("Salvar link para reabrir depois")
                         .on_hover_text(
-                            "Guarda este endereço e ativa o acesso remoto ao abrir o Clodagy.",
+                            "Guarda o endereço e ativa o acesso remoto ao abrir o Clodagy.",
                         )
                         .clicked()
                 {
@@ -151,8 +185,11 @@ impl App {
                 if style::primary(ui, "Ativar acesso remoto", true).clicked() {
                     self.activate_remote(ui.ctx());
                 }
-                if self.remote_fixed.is_some() && ui.button("Revogar link salvo").clicked() {
-                    self.disable_remote();
+                if self.remote_fixed.is_some() {
+                    ui.small("Há um link salvo, mas ele não está ativo nesta sessão.");
+                    if style::destructive(ui, "Revogar link salvo").clicked() {
+                        self.disable_remote();
+                    }
                 }
             }
             if let Some(error) = &self.remote_error {
@@ -218,27 +255,16 @@ impl App {
     }
 
     fn keyboard_preferences(&mut self, ui: &mut egui::Ui) {
-        card(ui, "Teclado", style::Icon::Keyboard, |ui| {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.;
-                    ui.label("Atalhos do aplicativo");
-                    ui.small("Comandos com Ctrl+Alt.");
-                });
-                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    let label = if self.state.shortcuts {
-                        "Ativados"
-                    } else {
-                        "Desativados"
-                    };
-                    let response = ui
-                        .add(choice(label, self.state.shortcuts))
-                        .on_hover_text("Ativar ou desativar atalhos do aplicativo");
-                    if response.clicked() {
-                        self.state.shortcuts = !self.state.shortcuts;
-                        self.dirty = true;
-                    }
-                });
+        card(ui, "Atalhos de teclado", style::Icon::Keyboard, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .checkbox(&mut self.state.shortcuts, "Atalhos globais do aplicativo")
+                    .on_hover_text("Ativa ou desativa os comandos Ctrl+Alt do Clodagy")
+                    .changed()
+                {
+                    self.dirty = true;
+                }
+                ui.small("Comandos Ctrl+Alt");
             });
             ui.add_space(5.);
             ui.separator();
@@ -253,19 +279,72 @@ impl App {
                     }
                 }
             });
-            ui.add_space(3.);
-
-            ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.y = 3.;
-                for (index, &(label, keys)) in group.commands().iter().enumerate() {
-                    if index > 0 {
-                        ui.separator();
-                    }
-                    shortcut_row(ui, label, keys);
-                }
+            ui.add_space(6.);
+            ui.horizontal(|ui| {
+                style::eyebrow(ui, group.title());
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    ui.small(format!("{} atalhos", group.commands().len()));
+                });
             });
+            ui.add_space(3.);
+            shortcut_columns(ui, group.commands());
         });
     }
+}
+
+fn shortcut_columns(ui: &mut egui::Ui, commands: &[(&'static str, &'static str)]) {
+    let width = ui.available_width();
+    if width < 610. {
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 3.;
+            for (index, &(label, keys)) in commands.iter().enumerate() {
+                if index > 0 {
+                    ui.separator();
+                }
+                shortcut_row(ui, label, keys);
+            }
+        });
+        return;
+    }
+
+    let gap = 12.;
+    let column_width = (width - gap) / 2.;
+    for row in commands.chunks(2) {
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for (label, keys) in row {
+                ui.allocate_ui_with_layout(
+                    vec2(column_width, 0.),
+                    egui::Layout::top_down(Align::Min),
+                    |ui| {
+                        ui.set_width(column_width);
+                        shortcut_row(ui, label, keys);
+                    },
+                );
+            }
+        });
+        ui.add_space(3.);
+    }
+}
+
+fn scope_note(ui: &mut egui::Ui, title: &str, body: &str) {
+    let light = !ui.visuals().dark_mode;
+    ui.add_space(7.);
+    egui::Frame::new()
+        .fill(
+            ui.visuals()
+                .warn_fg_color
+                .gamma_multiply(if light { 0.07 } else { 0.09 }),
+        )
+        .stroke((1., style::line(light)))
+        .inner_margin(egui::Margin::symmetric(10, 8))
+        .corner_radius(8)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            style::eyebrow(ui, title);
+            ui.add_space(2.);
+            ui.label(body);
+        });
 }
 
 fn card(ui: &mut egui::Ui, label: &str, icon: style::Icon, content: impl FnOnce(&mut egui::Ui)) {
@@ -441,6 +520,34 @@ impl ShortcutGroup {
                     "Shift + arrastar",
                 ),
             ],
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn preference_columns_collapse_before_controls_get_too_narrow() {
+        assert!(!preferences_columns(500.));
+        assert!(!preferences_columns(789.));
+        assert!(preferences_columns(790.));
+        assert!(preferences_columns(1320.));
+    }
+
+    #[test]
+    fn shortcut_groups_have_names_and_no_duplicate_bindings() {
+        let mut titles = HashSet::new();
+        for group in ShortcutGroup::ALL {
+            assert!(titles.insert(group.title()));
+            assert!(!group.commands().is_empty());
+            let mut keys = HashSet::new();
+            for (label, binding) in group.commands() {
+                assert!(!label.trim().is_empty());
+                assert!(keys.insert(binding), "duplicate shortcut: {binding}");
+            }
         }
     }
 }

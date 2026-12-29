@@ -222,6 +222,7 @@ impl Changes {
         pr_base: Option<Base>,
         review_pending: bool,
         history: &History,
+        expand: Option<&mut bool>,
     ) -> Option<Action> {
         let id = panel.id;
         self.refresh |= self.busy && !busy;
@@ -250,6 +251,11 @@ impl Changes {
                 let turn = ui.add_enabled_ui(observation.is_ok(), |ui| {
                     ui.selectable_value(&mut self.filtered, true, "Último turno")
                 }).inner;
+                if let Some(expanded) = expand
+                    && ui.button("Ampliar").on_hover_text("Usar toda a área da tarefa para ler o diff").clicked() {
+                    *expanded = true;
+                    ui.ctx().request_repaint();
+                }
                 if let Err(reason) = observation {
                     turn.on_disabled_hover_text(reason);
                 } else {
@@ -287,7 +293,10 @@ impl Changes {
                 filtered = Some(matched);
             }
         }
-        ui.add_space(5.);
+        let short = ui.available_height() < 290.;
+        if !short {
+            ui.add_space(5.);
+        }
         let mut repository_details = |ui: &mut egui::Ui| {
             egui::Frame::new()
                 .fill(style::rail(light))
@@ -334,8 +343,13 @@ impl Changes {
                         if !self.checkouts.is_empty() {
                             egui::ComboBox::from_id_salt(("review-worktrees", id))
                                 .selected_text("Worktrees do projeto")
+                                .truncate()
                                 .height(280.)
                                 .show_ui(ui, |ui| {
+                                    ui.set_max_width(
+                                        (ui.ctx().screen_rect().width() - 64.).min(480.),
+                                    );
+                                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                                     for checkout in &self.checkouts {
                                         let path = checkout
                                             .directory
@@ -397,7 +411,7 @@ impl Changes {
                     }
                 });
         };
-        if ui.available_height() < 290. {
+        if short {
             egui::CollapsingHeader::new("Pasta e base da comparação")
                 .id_salt(("review-repository", id))
                 .show(ui, repository_details);
@@ -425,7 +439,9 @@ impl Changes {
                 self.picker = None;
             }
         }
-        ui.add_space(5.);
+        if !short {
+            ui.add_space(5.);
+        }
         let repo = match &self.inventory {
             None => {
                 message(
@@ -516,17 +532,22 @@ impl Changes {
             let height = (ui.available_height() * 0.32).min(180.);
             files(ui, height);
             ui.separator();
-        } else {
+        } else if count > 1 || self.selected.is_none() {
+            // With one file the diff header already shows the name. Reserve
+            // the remaining height for the patch instead of a one-item picker.
             let label = self.selected.as_ref().map_or_else(
                 || "Selecionar arquivo".into(),
                 |file| file.path.to_string_lossy(),
             );
+            let label = compact_path(&label, ui.available_width());
             egui::ComboBox::from_id_salt(("changed-file", id))
                 .width((ui.available_width() - 12.).max(1.))
                 .height(220.)
                 .truncate()
                 .selected_text(label)
                 .show_ui(ui, |ui| {
+                    ui.set_max_width((ui.ctx().screen_rect().width() - 64.).min(480.));
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                     for index in 0..count {
                         let file = at(index);
                         ui.push_id(index, |ui| {
@@ -647,6 +668,13 @@ fn file_row(ui: &mut egui::Ui, file: &git::File, active: bool) -> egui::Response
         .on_hover_text(format!("{status}\n{path}"))
 }
 
+fn compact_path(path: &str, width: f32) -> &str {
+    if path.chars().count() as f32 * 8. <= width - 100. {
+        return path;
+    }
+    path.rsplit('/').next().unwrap_or(path)
+}
+
 fn file_diff(
     ui: &mut egui::Ui,
     file: &git::File,
@@ -683,10 +711,12 @@ fn file_diff(
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.add(
-                    egui::Label::new(RichText::new(path.as_ref()).font(style::title_font(14.)))
-                        .truncate(),
+                    egui::Label::new(
+                        RichText::new(compact_path(&path, width)).font(style::title_font(14.)),
+                    )
+                    .truncate(),
                 )
-                .on_hover_text(path.as_ref());
+                .on_hover_text(format!("{}\n{path}", file.status().1));
             });
         });
         if copy && let Some(patch) = ready {
@@ -898,7 +928,11 @@ impl Patch {
                     .available_width()
                     .max(102. + char_width * self.longest as f32);
                 ui.spacing_mut().item_spacing.y = 0.;
+                if width > ui.available_width() {
+                    ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                }
                 egui::ScrollArea::both()
+                    .min_scrolled_height(132.)
                     .auto_shrink([false, false])
                     .show_rows(ui, 22., self.lines.len(), |ui, rows| {
                         for index in rows {
@@ -975,4 +1009,12 @@ fn hunk_start(line: &str) -> Option<(usize, usize)> {
     let number =
         |range: &str, prefix: char| range.strip_prefix(prefix)?.split(',').next()?.parse().ok();
     Some((number(parts.next()?, '-')?, number(parts.next()?, '+')?))
+}
+
+#[test]
+fn narrow_diff_keeps_the_filename_and_wide_diff_keeps_the_path() {
+    let path = "créditos/aplicação/clientes/busca.py";
+    assert_eq!(compact_path(path, 330.), "busca.py");
+    assert_eq!(compact_path(path, 800.), path);
+    assert_eq!(compact_path("busca.py", 60.), "busca.py");
 }

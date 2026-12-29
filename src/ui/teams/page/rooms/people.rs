@@ -48,7 +48,7 @@ impl App {
                 let gap = 14.;
                 let width = ui.available_width();
                 let side = if wide {
-                    (width * 0.42).min(360.)
+                    (width * 0.41).min(405.)
                 } else {
                     width
                 };
@@ -84,18 +84,25 @@ impl Panel {
         let mut activate = false;
         style::settings_card(ui).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Convidar pessoas").font(style::title_font(19.)));
+            style::section_title(ui, style::Icon::Team, "Convidar pessoas");
+            ui.add_space(6.);
+            style::eyebrow(ui, "ALCANCE DO CONVITE");
             ui.label(if scope.room {
                 "O convite vale para esta sala, inclusive nas próximas rodadas."
             } else {
                 "O convite vale apenas para esta execução."
             });
-            ui.weak("Convidados veem o título, as etapas, o andamento e os comentários. As conversas com agentes ficam privadas.");
+            ui.add_space(5.);
+            style::eyebrow(ui, "O QUE FICA VISÍVEL");
+            ui.label("Título, etapas, andamento e comentários.");
+            ui.weak("As conversas com os agentes ficam privadas.");
             ui.add_space(6.);
             let Some(server) = server else {
                 self.notice = None;
                 ui.separator();
-                ui.label("Ative o painel remoto para gerar links individuais. Para outro dispositivo, use o Tailscale.");
+                ui.strong("Acesso remoto desativado");
+                ui.weak("Ative o painel para criar um link individual. Para acessar de outro dispositivo, use o Tailscale.");
+                ui.add_space(5.);
                 activate = style::primary(ui, "Ativar acesso remoto", true).clicked();
                 return;
             };
@@ -195,19 +202,21 @@ impl Panel {
         let mut changed = false;
         style::settings_card(ui).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Comentários").font(style::title_font(19.)));
-            ui.weak("Só entre pessoas. Os agentes não recebem estas mensagens.");
+            style::section_title(ui, style::Icon::Chat, "Comentários");
+            ui.weak("Só as pessoas com acesso podem ler. Os agentes não recebem os comentários.");
             ui.add_space(5.);
             ui.separator();
-            egui::ScrollArea::vertical().id_salt("discussion")
+            egui::ScrollArea::vertical()
+                .id_salt("discussion")
                 .max_height((ui.available_height() - 165.).clamp(160., 560.))
-                .auto_shrink([false, true]).stick_to_bottom(true)
+                .auto_shrink([false, true])
+                .stick_to_bottom(true)
                 .show(ui, |ui| {
                     if messages.is_empty() {
-                        ui.add_space(16.);
-                        ui.strong("Comece a discussão");
-                        ui.weak("Compartilhe uma atualização ou peça uma opinião. Quem entrar depois também poderá ler.");
-                        ui.add_space(16.);
+                        ui.add_space(18.);
+                        ui.strong("Deixe o primeiro comentário");
+                        ui.weak("Quem entrar depois também poderá ler o que você escrever.");
+                        ui.add_space(18.);
                     } else {
                         comments(ui, messages);
                     }
@@ -217,9 +226,15 @@ impl Panel {
             let id = ui.make_persistent_id("comment-draft");
             let shortcut = ui.memory(|m| m.has_focus(id))
                 && ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::Enter));
-            let response = ui.add(TextEdit::multiline(&mut self.draft).id(id)
-                .desired_width(f32::INFINITY).desired_rows(3).char_limit(MAX_CHARS)
-                .hint_text("Escreva um comentário para a sala…"));
+            let response = ui.add(
+                TextEdit::multiline(&mut self.draft)
+                    .id(id)
+                    .desired_width(f32::INFINITY)
+                    .desired_rows(3)
+                    .char_limit(MAX_CHARS)
+                    .margin(egui::Margin::same(8))
+                    .hint_text("Compartilhe uma atualização ou peça uma opinião…"),
+            );
             ui.horizontal_wrapped(|ui| {
                 let enabled = !self.draft.trim().is_empty();
                 if style::primary(ui, "Comentar", enabled).clicked() || (enabled && shortcut) {

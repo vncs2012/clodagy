@@ -4,7 +4,7 @@
   "short_name": "Clodagy",
   "lang": "pt-BR",
   "description": "Acompanhe as tarefas e equipes do seu Clodagy.",
-  "start_url": "/",
+  "start_url": "/?app=1",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#15171d",

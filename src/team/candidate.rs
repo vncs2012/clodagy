@@ -22,7 +22,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const LIST_LIMIT: usize = 8 * 1024 * 1024;
+const LIST_LIMIT: usize = 32 * 1024 * 1024;
 const FILE_LIMIT: u64 = 256 * 1024 * 1024;
 const CHANGED: &str = "O candidato mudou durante a captura. Tente novamente.";
 
@@ -146,6 +146,10 @@ fn git_output(
         return Err(diagnostics(args[0], &output));
     }
     Ok(output.stdout)
+}
+
+pub(crate) fn has_repository(dir: &Path) -> Result<bool, String> {
+    Ok(find_tree(dir, Instant::now() + Duration::from_secs(8))?.is_some())
 }
 
 fn find_tree(dir: &Path, deadline: Instant) -> Result<Option<PathBuf>, String> {

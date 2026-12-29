@@ -66,155 +66,204 @@ impl App {
                 let width = content.width();
                 nav.spacing_mut().item_spacing.x = if width < 410. { 2. } else { 6. };
                 let compact = ctx.screen_rect().width() < 850.;
-                if width >= 940. {
+                let rail = self.rail_navigation(ctx);
+                if rail || width >= 965. {
                     style::mark(&mut nav, 26.);
                     nav.label(egui::RichText::new("Clodagy").font(style::title_font(19.)));
-                    nav.add_space(14.);
+                    nav.add_space(if rail { 73. } else { 14. });
                 }
-                let expanded = self.page == Page::Work
-                    && if compact {
-                        self.compact_nav
-                    } else {
-                        !self.sidebar_hidden
-                    };
+                let expanded = rail
+                    || self.page == Page::Work
+                        && if compact {
+                            self.compact_nav
+                        } else {
+                            !self.sidebar_hidden
+                        };
                 if style::icon_button(&mut nav, Icon::Sidebar, "Projetos e tarefas", expanded)
                     .clicked()
                 {
-                    self.page = Page::Work;
+                    if !self.supports_rail(ctx) {
+                        self.page = Page::Work;
+                    }
                     if compact {
                         self.compact_nav = !expanded;
                     } else {
                         self.sidebar_hidden = expanded;
                     }
                 }
-                let labels = width >= 800.;
-                for (page, icon, label, count) in [
-                    (Page::Work, Icon::Workspace, "Tarefas", 0),
-                    (Page::Inbox, Icon::Clock, "Pendências", pending),
-                    (Page::Validations, Icon::Check, "Fila", validations),
-                    (Page::Compare, Icon::SplitRight, "Comparar", 0),
-                    (Page::Teams, Icon::Subagents, "Equipes", 0),
-                    (
-                        Page::Dashboard,
-                        Icon::Dashboard,
-                        "Painel",
-                        self.pending_schedules(),
-                    ),
-                ] {
-                    let active = self.page == page;
-                    let ink = if active {
-                        style::accent(light)
-                    } else {
-                        style::muted(light)
+                if rail {
+                    nav.add_space(30.);
+                    let label = match self.page {
+                        Page::Work => self
+                            .state
+                            .projects
+                            .get(self.state.current)
+                            .map_or("Tarefas".into(), |p| p.name()),
+                        Page::Dashboard => "Painel".into(),
+                        Page::Inbox => "Pendências".into(),
+                        Page::Validations => "Fila de validações".into(),
+                        Page::Compare => "Comparar tentativas".into(),
+                        Page::Teams => "Equipes".into(),
+                        Page::Terminals => "Terminais".into(),
+                        Page::Agents => "Agentes locais".into(),
+                        Page::Preferences => "Preferências".into(),
                     };
-                    let title = nav.painter().layout_no_wrap(
-                        if labels {
-                            label.to_owned()
-                        } else {
-                            String::new()
-                        },
-                        style::title_font(14.),
-                        ink,
-                    );
-                    let w = if !labels { 34. } else { 40. + title.size().x };
-                    let badge = (count > 0 && width >= 490.).then(|| {
-                        let color = if light {
-                            Color32::from_rgb(125, 71, 8)
-                        } else {
-                            nav.visuals().warn_fg_color
-                        };
-                        nav.painter().layout_no_wrap(
-                            if count > 99 {
-                                "99+".into()
-                            } else {
-                                count.to_string()
-                            },
-                            style::title_font(12.),
-                            color,
-                        )
-                    });
-                    let w = w + badge.as_ref().map_or(0., |b| b.size().x + 17.);
-                    let (r, response) =
-                        nav.allocate_exact_size(egui::vec2(w, 34.), egui::Sense::click());
-                    let name = if count == 0 {
-                        label.to_owned()
-                    } else {
-                        format!("{label} · {count}")
-                    };
-                    response.widget_info(|| {
-                        egui::WidgetInfo::selected(egui::WidgetType::Button, true, active, &name)
-                    });
-                    if response.hovered() || (!labels && active) {
-                        nav.painter()
-                            .rect_filled(r, 7., nav.visuals().selection.bg_fill);
-                    }
-                    if response.has_focus() {
-                        nav.painter().rect_stroke(
-                            r,
-                            7.,
-                            (1., style::focus_line(light)),
-                            egui::StrokeKind::Inside,
-                        );
-                    }
+                    let cap = (width - 545.).clamp(90., 355.);
+                    let (crumb, _) =
+                        nav.allocate_exact_size(egui::vec2(19., 30.), egui::Sense::hover());
                     style::draw_icon(
                         nav.painter(),
-                        r.left_center() + egui::vec2(17., 0.),
-                        icon,
-                        ink,
-                    );
-                    nav.painter().galley(
-                        egui::pos2(r.left() + 32., r.center().y - title.size().y / 2.),
-                        title,
-                        ink,
-                    );
-                    if let Some(badge) = badge {
-                        let center = r.right_center() - egui::vec2(badge.size().x / 2. + 12., 0.);
-                        let bg = if light {
-                            Color32::from_rgb(250, 230, 194)
+                        crumb.center(),
+                        if self.page == Page::Work {
+                            Icon::Folder
                         } else {
-                            Color32::from_rgb(66, 48, 31)
+                            Icon::Sidebar
+                        },
+                        style::muted(light),
+                    );
+                    nav.allocate_ui_with_layout(
+                        egui::vec2(cap, 32.),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(&label)
+                                        .font(style::title_font(14.))
+                                        .color(style::muted(light)),
+                                )
+                                .truncate(),
+                            )
+                            .on_hover_text(label);
+                        },
+                    );
+                } else {
+                    let labels = width >= 866.;
+                    for (page, icon, label, count) in self.destinations(pending, validations) {
+                        let active = self.page == page;
+                        let ink = if active {
+                            style::accent(light)
+                        } else {
+                            style::muted(light)
                         };
-                        nav.painter().rect_filled(
-                            egui::Rect::from_center_size(
-                                center,
-                                egui::vec2(badge.size().x + 11., 20.),
-                            ),
-                            10.,
-                            bg,
+                        let title = nav.painter().layout_no_wrap(
+                            if labels {
+                                label.to_owned()
+                            } else {
+                                String::new()
+                            },
+                            style::title_font(14.),
+                            ink,
                         );
-                        nav.painter().galley(center - badge.size() / 2., badge, ink);
-                    }
-                    if active {
-                        nav.painter()
-                            .hline(r.x_range(), rect.bottom() - 1., (2., ink));
-                    }
-                    if count > 0 && width < 490. {
-                        nav.painter().circle_filled(
-                            r.right_top() + egui::vec2(-3., 5.),
-                            3.,
-                            nav.visuals().warn_fg_color,
+                        let w = if !labels { 34. } else { 40. + title.size().x };
+                        let badge = (count > 0 && width >= 490.).then(|| {
+                            let color = if light {
+                                Color32::from_rgb(125, 71, 8)
+                            } else {
+                                nav.visuals().warn_fg_color
+                            };
+                            nav.painter().layout_no_wrap(
+                                if count > 99 {
+                                    "99+".into()
+                                } else {
+                                    count.to_string()
+                                },
+                                style::title_font(12.),
+                                color,
+                            )
+                        });
+                        // Reserve the counter even when zero. Incoming decisions must not
+                        // move the next destination while the pointer is over it.
+                        let has_count =
+                            matches!(page, Page::Inbox | Page::Validations | Page::Dashboard);
+                        let w = w + if has_count && width >= 490. { 37. } else { 0. };
+                        let (r, response) =
+                            nav.allocate_exact_size(egui::vec2(w, 34.), egui::Sense::click());
+                        let name = if count == 0 {
+                            label.to_owned()
+                        } else {
+                            format!("{label} · {count}")
+                        };
+                        response.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::WidgetType::Button,
+                                true,
+                                active,
+                                &name,
+                            )
+                        });
+                        if response.hovered() || (!labels && active) {
+                            nav.painter()
+                                .rect_filled(r, 7., nav.visuals().selection.bg_fill);
+                        }
+                        if response.has_focus() {
+                            nav.painter().rect_stroke(
+                                r,
+                                7.,
+                                (1., style::focus_line(light)),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                        style::draw_icon(
+                            nav.painter(),
+                            r.left_center() + egui::vec2(17., 0.),
+                            icon,
+                            ink,
                         );
-                    }
-                    let help = match page {
-                        Page::Validations => "Fila de validações    Ctrl+Alt+U",
-                        Page::Compare => "Comparar tentativas    Ctrl+Alt+M",
-                        Page::Dashboard => "Painel, agendamentos e diagnóstico    Ctrl+Alt+1",
-                        Page::Teams => "Equipes e execuções    Ctrl+Alt+E",
-                        Page::Inbox => "Pendências    Ctrl+Alt+I",
-                        _ => label,
-                    };
-                    let help = if count == 0 {
-                        help.to_owned()
-                    } else {
-                        format!("{help}\n{name}")
-                    };
-                    if response
-                        .on_hover_cursor(CursorIcon::PointingHand)
-                        .on_hover_text(help)
-                        .clicked()
-                    {
-                        self.compact_nav = false;
-                        self.page = page;
+                        nav.painter().galley(
+                            egui::pos2(r.left() + 32., r.center().y - title.size().y / 2.),
+                            title,
+                            ink,
+                        );
+                        if let Some(badge) = badge {
+                            let center =
+                                r.right_center() - egui::vec2(badge.size().x / 2. + 12., 0.);
+                            let bg = if light {
+                                Color32::from_rgb(250, 230, 194)
+                            } else {
+                                Color32::from_rgb(66, 48, 31)
+                            };
+                            nav.painter().rect_filled(
+                                egui::Rect::from_center_size(
+                                    center,
+                                    egui::vec2(badge.size().x + 11., 20.),
+                                ),
+                                10.,
+                                bg,
+                            );
+                            nav.painter().galley(center - badge.size() / 2., badge, ink);
+                        }
+                        if active {
+                            nav.painter()
+                                .hline(r.x_range(), rect.bottom() - 1., (2., ink));
+                        }
+                        if count > 0 && width < 490. {
+                            nav.painter().circle_filled(
+                                r.right_top() + egui::vec2(-3., 5.),
+                                3.,
+                                nav.visuals().warn_fg_color,
+                            );
+                        }
+                        let help = match page {
+                            Page::Validations => "Fila de validações    Ctrl+Alt+U",
+                            Page::Compare => "Comparar tentativas    Ctrl+Alt+M",
+                            Page::Dashboard => "Painel, agendamentos e diagnóstico    Ctrl+Alt+1",
+                            Page::Teams => "Equipes e execuções    Ctrl+Alt+E",
+                            Page::Inbox => "Pendências    Ctrl+Alt+I",
+                            _ => label,
+                        };
+                        let help = if count == 0 {
+                            help.to_owned()
+                        } else {
+                            format!("{help}\n{name}")
+                        };
+                        if response
+                            .on_hover_cursor(CursorIcon::PointingHand)
+                            .on_hover_text(help)
+                            .clicked()
+                        {
+                            self.compact_nav = false;
+                            self.page = page;
+                        }
                     }
                 }
                 let remaining = nav.available_rect_before_wrap();
@@ -223,27 +272,43 @@ impl App {
                         .max_rect(remaining)
                         .layout(egui::Layout::right_to_left(egui::Align::Center)),
                 );
-                for (page, icon, label) in [
-                    (Page::Preferences, Icon::Settings, "Preferências"),
-                    (
-                        Page::Agents,
-                        Icon::Agents,
-                        "Agentes locais e limites de uso",
-                    ),
-                ] {
-                    if style::icon_button(&mut end, icon, label, self.page == page).clicked() {
-                        self.compact_nav = false;
-                        self.page = page;
+                if rail {
+                    let theme_hint = if light {
+                        "Usar tema escuro"
+                    } else {
+                        "Usar tema claro"
+                    };
+                    if style::icon_button(&mut end, Icon::Sun, theme_hint, false).clicked() {
+                        self.state.follow_system_theme = false;
+                        self.state.light = !light;
+                        self.dirty = true;
+                        ctx.request_repaint();
+                    }
+                } else {
+                    for (page, icon, label) in [
+                        (Page::Preferences, Icon::Settings, "Preferências"),
+                        (
+                            Page::Agents,
+                            Icon::Agents,
+                            "Agentes locais e limites de uso",
+                        ),
+                    ] {
+                        if style::icon_button(&mut end, icon, label, self.page == page).clicked() {
+                            self.compact_nav = false;
+                            self.page = page;
+                        }
                     }
                 }
-                let search = if end.available_width() >= 285. {
-                    let label = if self.state.shortcuts {
+                let search = if end.available_width() >= 92. {
+                    // Keep a drag target between the destinations and search.
+                    let search_width = (end.available_width() - 28.).clamp(84., 242.);
+                    let label = if self.state.shortcuts && search_width >= 184. {
                         "Buscar        Ctrl+Alt+K"
                     } else {
                         "Buscar"
                     };
-                    let (r, res) =
-                        end.allocate_exact_size(egui::vec2(242., 32.), egui::Sense::click());
+                    let (r, res) = end
+                        .allocate_exact_size(egui::vec2(search_width, 32.), egui::Sense::click());
                     res.widget_info(|| {
                         egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label)
                     });

@@ -103,19 +103,19 @@ class Machines(ProjectFlow):
 
 def validate_register(gui):
     gui.key("ctrl+alt+e")
-    gui.click(695, 74)
+    gui.click(453, 74)
     gui.capture("cadastro")
-    for y, value in [(383, HOST), (402, str(gui.remote)), (511, str(gui.remote / "SKILL.md"))]:
+    for y, value in [(332, HOST), (394, str(gui.remote)), (593, str(gui.remote / "SKILL.md"))]:
         gui.click(455, y)
         gui.type(value)
     gui.capture("preenchido")
-    gui.click(*wait(lambda: gui.primary((280, 575, 400, 666)), 3))
+    gui.click(*wait(lambda: gui.primary((216, 655, 420, 750)), 3))
     wait(lambda: gui.read()["projects"][0].get("machines"), 3)
     assert gui.read()["projects"][0]["machines"] == [dict(gui.machine, executable="")]
     gui.stop()
     gui.start()
     gui.key("ctrl+alt+e")
-    gui.click(695, 74)
+    gui.click(453, 74)
     gui.capture("cadastrado")
     assert gui.read()["projects"][0]["machines"] == [dict(gui.machine, executable="")]
     assert not gui.turns() and not gui.calls()
@@ -202,7 +202,7 @@ def validate(gui):
     assert len(gui.turns()) == 1 and gui.turns()[0]["cwd"] == str(gui.remote)
     assert str(gui.remote / "SKILL.md") in str(gui.turns()[0])
     assert str(gui.home / ".agents") not in str(gui.turns()[0])
-    gui.click(286, 185)
+    gui.team_tab(286)
     gui.capture("conversa")
     gui.click(390, 767)
     gui.type("Resuma o resultado")

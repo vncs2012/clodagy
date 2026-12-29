@@ -26,6 +26,7 @@
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20a2.5 2.5 0 0 0 4 0"/></symbol>
     <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 3c-4 4-10 0-14 5-5 6 2 15 9 11 5-3 5-10 5-16zM3 21l11-11"/></symbol>
     <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-6 1-3 3a4 4 0 0 0 6 6l3-3m2-4 3-3a4 4 0 0 0-6-6l-3 3"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M3 14l1 2a8.5 8.5 0 0 0 16-1"/></symbol>
   </svg>
@@ -159,27 +160,47 @@
         <button type="button" id="runningLink"><span>Em execução</span><b id="runningTotal">—</b></button>
         <button type="button" id="pendingLink"><span>Pendências</span><b id="attentionTotal">—</b></button>
       </div>
+      <h2>Neste dispositivo</h2>
+      <div class="surface prefs device-prefs">
+        <button type="button" id="install" aria-controls="installHint"><svg class="icon" aria-hidden="true"><use href="#i-install"/></svg><span>Instalar Clodagy<small>Adicionar à tela inicial</small></span><span class="task-chevron" aria-hidden="true"></span></button>
+        <p id="installHint" role="status" hidden></p>
+        <button type="button" id="alerts" role="switch" aria-checked="false" aria-labelledby="alertLabel" aria-describedby="alertHint"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span><span id="alertLabel">Notificações</span><small id="alertHint">Conclusões, falhas e aprovações enquanto o painel estiver aberto.</small></span></button>
+        <button type="button" id="testAlert" hidden><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Enviar notificação de teste</span></button>
+        <p id="testAlertHint" role="status" hidden></p>
+      </div>
       <h2>Computador</h2>
       <div class="surface" id="computer"></div>
-      <h2>Preferências deste dispositivo</h2>
+      <h2>Preferências</h2>
       <div class="surface prefs">
-        <button type="button" id="alerts" role="switch" aria-checked="false"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Notificações<small id="alertHint">Conclusões, falhas e aprovações enquanto o painel estiver aberto.</small></span></button>
         <button type="button" id="eco" role="switch" aria-checked="false"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>Modo econômico<small id="ecoHint">Atualizar com menos frequência.</small></span></button>
-        <button type="button" id="install"><svg class="icon" aria-hidden="true"><use href="#i-install"/></svg><span>Instalar Clodagy<small>Adicionar à tela inicial</small></span><span class="task-chevron"></span></button>
+        <button type="button" id="saveLink" role="switch" aria-checked="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span>Lembrar este link<small id="saveLinkHint">Quem usar este aparelho poderá abrir o painel pelos links recentes.</small></span></button>
       </div>
-      <p id="installHint" role="status" hidden></p>
     </section>
     <nav id="minimizedTray" class="minimized-tray" aria-label="Conversas minimizadas" hidden>
       <p aria-hidden="true">Minimizadas</p>
       <ul id="minimizedTasks"></ul>
     </nav>
   </main>
-  <form id="pair" hidden>
-    <h1>Conectar ao Clodagy</h1>
-    <p class="muted" id="pairHint">No computador, copie o link privado em Preferências → Acesso remoto. Cole-o aqui para conectar esta sessão.</p>
+  <form id="pair" aria-labelledby="pairTitle" hidden>
+    <h1 id="pairTitle"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>Conectar ao Clodagy</h1>
+    <div id="pairStatus">
+      <p id="pairFeedback" role="alert"></p>
+      <button id="retryConnection" type="button" class="primary" hidden>Tentar novamente</button>
+    </div>
+    <section id="recentLinks" aria-labelledby="recentTitle" hidden>
+      <h2 id="recentTitle">Links recentes</h2>
+      <small class="muted" id="recentHost"></small>
+      <div class="surface" id="recentList"></div>
+    </section>
+    <p class="muted" id="pairHint">No computador, abra <strong>Preferências → Acesso remoto</strong> e copie o link privado.</p>
     <label for="link">Link privado</label>
-    <input type="password" id="link" required autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="actions"><p id="pairFeedback" role="alert"></p><button id="connect" class="primary" type="submit">Conectar</button></div>
+    <input type="password" id="link" required placeholder="Cole o link aqui" aria-describedby="pairHint"
+           enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <label class="remember-link">
+      <input type="checkbox" id="rememberLink" autocomplete="off">
+      <span>Lembrar este link<small class="muted" id="rememberHint">Use apenas em um aparelho pessoal.</small></span>
+    </label>
+    <button id="connect" class="primary" type="submit">Conectar</button>
   </form>
   <dialog id="roomDialog" aria-labelledby="roomTitle">
     <form id="roomForm">

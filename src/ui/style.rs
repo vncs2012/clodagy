@@ -1,25 +1,25 @@
 use eframe::egui::{self, Color32, FontId, RichText, Stroke, TextStyle};
 const INK: Color32 = Color32::from_gray(235);
-const LIGHT_CANVAS: Color32 = Color32::from_rgb(220, 222, 226);
-const LIGHT_RAIL: Color32 = Color32::from_rgb(207, 210, 216);
-const LIGHT_SURFACE: Color32 = Color32::from_rgb(229, 231, 235);
-const LIGHT_INPUT: Color32 = Color32::from_rgb(224, 227, 231);
-const LIGHT_SELECTION: Color32 = Color32::from_rgb(193, 204, 218);
-const LIGHT_INK: Color32 = Color32::from_rgb(48, 51, 57);
-const LIGHT_MUTED: Color32 = Color32::from_rgb(78, 84, 95);
-const DARK_CANVAS: Color32 = Color32::from_rgb(18, 19, 22);
-const DARK_RAIL: Color32 = Color32::from_rgb(22, 24, 28);
-const DARK_SURFACE: Color32 = Color32::from_rgb(27, 29, 34);
-const DARK_INPUT: Color32 = Color32::from_rgb(15, 16, 19);
-const DARK_SELECTION: Color32 = Color32::from_rgb(34, 47, 66);
-const DARK_INK: Color32 = Color32::from_rgb(206, 211, 219);
-const DARK_MUTED: Color32 = Color32::from_rgb(159, 167, 180);
+const LIGHT_CANVAS: Color32 = Color32::from_rgb(255, 255, 255);
+const LIGHT_RAIL: Color32 = Color32::from_rgb(244, 248, 250);
+const LIGHT_SURFACE: Color32 = Color32::from_rgb(245, 249, 251);
+const LIGHT_INPUT: Color32 = Color32::from_rgb(234, 242, 245);
+const LIGHT_SELECTION: Color32 = Color32::from_rgb(217, 242, 236);
+const LIGHT_INK: Color32 = Color32::from_rgb(20, 34, 46);
+const LIGHT_MUTED: Color32 = Color32::from_rgb(83, 107, 121);
+const DARK_CANVAS: Color32 = Color32::from_rgb(16, 23, 30);
+const DARK_RAIL: Color32 = Color32::from_rgb(11, 17, 23);
+const DARK_SURFACE: Color32 = Color32::from_rgb(21, 31, 40);
+const DARK_INPUT: Color32 = Color32::from_rgb(10, 17, 23);
+const DARK_SELECTION: Color32 = Color32::from_rgb(21, 56, 52);
+const DARK_INK: Color32 = Color32::from_rgb(238, 244, 248);
+const DARK_MUTED: Color32 = Color32::from_rgb(145, 167, 184);
 
 pub fn accent(light: bool) -> Color32 {
     if light {
-        Color32::from_rgb(34, 77, 126)
+        Color32::from_rgb(0, 108, 98)
     } else {
-        Color32::from_rgb(169, 205, 251)
+        Color32::from_rgb(118, 225, 205)
     }
 }
 pub fn surface(light: bool) -> Color32 {
@@ -30,9 +30,9 @@ pub fn rail(light: bool) -> Color32 {
 }
 pub fn line(light: bool) -> Color32 {
     if light {
-        Color32::from_rgb(174, 179, 189)
+        Color32::from_rgb(198, 213, 219)
     } else {
-        Color32::from_rgb(55, 61, 72)
+        Color32::from_rgb(52, 69, 84)
     }
 }
 pub fn focus_line(light: bool) -> Color32 {
@@ -107,6 +107,33 @@ pub(super) fn settings_card(ui: &egui::Ui) -> egui::Frame {
         .inner_margin(egui::Margin::symmetric(14, 10))
         .corner_radius(13)
 }
+
+/// Keep both ends of a long profile or path in a single line.
+/// This is only for display. Selection and tooltips use the original value.
+pub(super) fn middle_ellipsis(ui: &egui::Ui, text: &str, font: FontId, width: f32) -> String {
+    let full = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), font.clone(), Color32::PLACEHOLDER);
+    if full.size().x <= width {
+        return text.to_owned();
+    }
+    let dots = ui.fonts(|f| f.glyph_width(&font, '…'));
+    let available = (width - dots - 2.).max(0.);
+    let Some(row) = full.rows.first() else {
+        return String::new();
+    };
+    let glyphs = &row.glyphs;
+    let head = glyphs.partition_point(|g| g.max_x() <= available * 0.5);
+    let used = glyphs[..head].last().map_or(0., |g| g.max_x());
+    let tail = glyphs.partition_point(|g| g.pos.x < full.size().x - (available - used));
+    glyphs[..head]
+        .iter()
+        .map(|g| g.chr)
+        .chain(['…'])
+        .chain(glyphs[tail..].iter().map(|g| g.chr))
+        .collect()
+}
+
 pub fn title_font(size: f32) -> FontId {
     FontId::new(size, egui::FontFamily::Name("heading".into()))
 }
@@ -116,26 +143,38 @@ pub fn load_fonts(ctx: &egui::Context) {
     let heading = egui::FontFamily::Name("heading".into());
     defs.families
         .insert(heading.clone(), defs.families[&body].clone());
-    for (family, file, name) in [
+    let medium = egui::FontFamily::Name("medium".into());
+    defs.families
+        .insert(medium.clone(), defs.families[&body].clone());
+    // Keep the egui fallback chain for symbols and scripts outside the Latin subsets.
+    for (family, name, bytes) in [
         (
             body,
-            "/usr/share/fonts/truetype/lato/Lato-Regular.ttf",
-            "Lato",
+            "Adwaita Sans",
+            include_bytes!("../../assets/fonts/Adwaita440.ttf").as_slice(),
+        ),
+        (
+            medium,
+            "Adwaita Medium",
+            include_bytes!("../../assets/fonts/Adwaita565.ttf").as_slice(),
         ),
         (
             heading,
-            "/usr/share/fonts/truetype/lato/Lato-Bold.ttf",
-            "Lato Bold",
+            "Adwaita Semibold",
+            include_bytes!("../../assets/fonts/Adwaita660.ttf").as_slice(),
+        ),
+        (
+            egui::FontFamily::Monospace,
+            "Fira Code",
+            include_bytes!("../../assets/fonts/FiraCode400.ttf").as_slice(),
         ),
     ] {
-        if let Ok(data) = std::fs::read(file) {
-            defs.font_data
-                .insert(name.into(), egui::FontData::from_owned(data).into());
-            defs.families
-                .get_mut(&family)
-                .unwrap()
-                .insert(0, name.into());
-        }
+        defs.font_data
+            .insert(name.into(), egui::FontData::from_static(bytes).into());
+        defs.families
+            .get_mut(&family)
+            .unwrap()
+            .insert(0, name.into());
     }
     ctx.set_fonts(defs);
 }
@@ -185,12 +224,10 @@ fn install_theme(ctx: &egui::Context, theme: egui::Theme) {
     style
         .text_styles
         .insert(TextStyle::Body, FontId::proportional(15.));
-    style
-        .text_styles
-        .insert(TextStyle::Button, FontId::proportional(14.));
-    style
-        .text_styles
-        .insert(TextStyle::Heading, FontId::proportional(24.));
+    style.text_styles.insert(
+        TextStyle::Button,
+        FontId::new(14., egui::FontFamily::Name("medium".into())),
+    );
     style
         .text_styles
         .insert(TextStyle::Small, FontId::proportional(12.));
@@ -203,18 +240,18 @@ fn install_theme(ctx: &egui::Context, theme: egui::Theme) {
 }
 
 fn apply_light(visuals: &mut egui::Visuals) {
-    const BUTTON: Color32 = Color32::from_rgb(209, 213, 220);
-    const HOVER: Color32 = Color32::from_rgb(197, 202, 213);
-    const LINK: Color32 = Color32::from_rgb(36, 76, 110);
+    const BUTTON: Color32 = Color32::from_rgb(233, 240, 243);
+    const HOVER: Color32 = Color32::from_rgb(220, 233, 239);
+    const LINK: Color32 = Color32::from_rgb(0, 108, 98);
 
     visuals.panel_fill = LIGHT_CANVAS;
     visuals.window_fill = LIGHT_SURFACE;
     visuals.extreme_bg_color = LIGHT_INPUT;
-    visuals.faint_bg_color = Color32::from_rgb(213, 217, 224);
-    visuals.code_bg_color = Color32::from_rgb(207, 211, 219);
+    visuals.faint_bg_color = Color32::from_rgb(239, 245, 247);
+    visuals.code_bg_color = Color32::from_rgb(234, 242, 245);
     visuals.hyperlink_color = LINK;
     visuals.text_cursor.stroke.color = LINK;
-    visuals.warn_fg_color = Color32::from_rgb(118, 66, 23);
+    visuals.warn_fg_color = Color32::from_rgb(137, 75, 6);
     visuals.error_fg_color = Color32::from_rgb(132, 44, 47);
 
     paint_widgets(
@@ -226,18 +263,18 @@ fn apply_light(visuals: &mut egui::Visuals) {
 }
 
 fn apply_dark(visuals: &mut egui::Visuals) {
-    const BUTTON: Color32 = Color32::from_rgb(33, 36, 43);
-    const HOVER: Color32 = Color32::from_rgb(41, 45, 55);
-    const LINK: Color32 = Color32::from_rgb(138, 178, 222);
+    const BUTTON: Color32 = Color32::from_rgb(28, 41, 52);
+    const HOVER: Color32 = Color32::from_rgb(37, 54, 71);
+    const LINK: Color32 = Color32::from_rgb(118, 225, 205);
 
     visuals.panel_fill = DARK_CANVAS;
     visuals.window_fill = DARK_SURFACE;
     visuals.extreme_bg_color = DARK_INPUT;
-    visuals.faint_bg_color = Color32::from_rgb(25, 27, 32);
-    visuals.code_bg_color = Color32::from_rgb(35, 39, 47);
+    visuals.faint_bg_color = Color32::from_rgb(21, 31, 40);
+    visuals.code_bg_color = Color32::from_rgb(28, 41, 52);
     visuals.hyperlink_color = LINK;
     visuals.text_cursor.stroke.color = LINK;
-    visuals.warn_fg_color = Color32::from_rgb(224, 185, 130);
+    visuals.warn_fg_color = Color32::from_rgb(255, 204, 128);
     visuals.error_fg_color = Color32::from_rgb(233, 158, 158);
 
     paint_widgets(
@@ -268,6 +305,7 @@ fn paint_widgets(visuals: &mut egui::Visuals, light: bool, tint: Color32, fills:
         widget.weak_bg_fill = fill;
         widget.bg_fill = fill;
         widget.fg_stroke.color = ink;
+        widget.corner_radius = 7.into();
     }
     widgets.open.bg_stroke.color = focus_line(light);
 }
@@ -377,7 +415,7 @@ pub fn primary(ui: &mut egui::Ui, text: &str, enabled: bool) -> egui::Response {
     };
     ui.add_enabled(
         enabled,
-        egui::Button::new(RichText::new(text).strong().color(ink))
+        egui::Button::new(RichText::new(text).font(title_font(14.)).color(ink))
             .min_size(egui::vec2(0., 34.))
             .corner_radius(7)
             .fill(fill),
@@ -391,6 +429,21 @@ pub fn eyebrow(ui: &mut egui::Ui, text: &str) {
             .color(muted(!ui.visuals().dark_mode)),
     );
 }
+/// In-page section heading. The title remains readable without the glyph.
+pub(super) fn section_title(ui: &mut egui::Ui, icon: Icon, title: &str) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 7.;
+        let (area, _) = ui.allocate_exact_size(egui::Vec2::splat(19.), egui::Sense::hover());
+        draw_icon(
+            ui.painter(),
+            area.center(),
+            icon,
+            accent(!ui.visuals().dark_mode),
+        );
+        ui.add(egui::Label::new(RichText::new(title).font(title_font(18.))).wrap());
+    });
+}
+
 pub fn mark(ui: &mut egui::Ui, side: f32) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::hover());
     let p = ui.painter();
@@ -410,6 +463,11 @@ pub fn mark(ui: &mut egui::Ui, side: f32) {
 
 #[derive(Clone, Copy)]
 pub enum Icon {
+    Queue,
+    Inbox,
+    Team,
+    Compare,
+    Task,
     Dashboard,
     More,
     Subagents,
@@ -458,6 +516,65 @@ pub(super) fn draw_icon(p: &egui::Painter, center: egui::Pos2, icon: Icon, color
         );
     };
     match icon {
+        Icon::Task => {
+            rect(-6., -6., 6., 6.);
+            line(-3.5, 0., -1., 2.5);
+            line(-1., 2.5, 4., -3.);
+        }
+        Icon::Queue => {
+            for y in [-5., 0., 5.] {
+                p.circle_filled(at(-6., y), 1., color);
+                line(-2.5, y, 6., y);
+            }
+        }
+        Icon::Inbox => {
+            p.add(egui::Shape::line(
+                vec![
+                    at(-7., 0.),
+                    at(-4., -6.),
+                    at(4., -6.),
+                    at(7., 0.),
+                    at(7., 5.),
+                    at(-7., 5.),
+                    at(-7., 0.),
+                    at(-3., 0.),
+                    at(-1.5, 2.),
+                    at(1.5, 2.),
+                    at(3., 0.),
+                    at(7., 0.),
+                ],
+                stroke,
+            ));
+        }
+        Icon::Team => {
+            p.circle_stroke(at(-2., -3.), 3., stroke);
+            p.add(egui::Shape::line(
+                vec![
+                    at(-7., 6.),
+                    at(-6., 3.),
+                    at(-3., 1.5),
+                    at(-1., 1.5),
+                    at(2., 3.),
+                    at(3., 6.),
+                ],
+                stroke,
+            ));
+            p.add(egui::Shape::line(
+                vec![
+                    at(3., -6.),
+                    at(5., -5.),
+                    at(5.5, -3.),
+                    at(5., -1.),
+                    at(3., 0.),
+                ],
+                stroke,
+            ));
+            line(5., 2., 7., 5.);
+        }
+        Icon::Compare => {
+            rect(-7., -6., -1.5, 6.);
+            rect(1.5, -6., 7., 6.);
+        }
         Icon::Dashboard => {
             rect(-7., -7., -1.5, 1.);
             rect(1.5, -7., 7., -2.);
@@ -652,7 +769,7 @@ pub fn icon_button(ui: &mut egui::Ui, icon: Icon, label: &str, selected: bool) -
     let send = matches!(icon, Icon::Send);
     if send || selected || response.hovered() {
         let fill = if send && ui.is_enabled() {
-            ui.visuals().text_color()
+            accent(light)
         } else {
             ui.visuals().selection.bg_fill
         };
@@ -661,7 +778,7 @@ pub fn icon_button(ui: &mut egui::Ui, icon: Icon, label: &str, selected: bool) -
     }
     if response.has_focus() {
         ui.painter()
-            .rect_stroke(r, 8., (1., focus_line(light)), egui::StrokeKind::Inside);
+            .rect_stroke(r, 8., (2., accent(light)), egui::StrokeKind::Inside);
     }
     let color = if send && ui.is_enabled() {
         ui.visuals().panel_fill
@@ -724,22 +841,40 @@ pub(super) fn counted_row(
             ui.painter(),
             egui::pos2(start + 7., r.center().y),
             icon,
-            muted(light),
+            if selected {
+                accent(light)
+            } else {
+                muted(light)
+            },
         );
         start += 25.;
     }
     let mut end = r.right() - 6.;
     if count > 0 {
-        let bounds = ui.painter().text(
-            egui::pos2(end - 4., r.center().y),
-            egui::Align2::RIGHT_CENTER,
-            count,
-            title_font(12.),
-            accent(light),
-        );
-        end = bounds.left() - 8.;
+        let (background, foreground) = if light {
+            (
+                Color32::from_rgb(250, 230, 194),
+                Color32::from_rgb(112, 60, 7),
+            )
+        } else {
+            (Color32::from_rgb(66, 48, 31), ui.visuals().warn_fg_color)
+        };
+        let number = ui
+            .painter()
+            .layout_no_wrap(count.to_string(), title_font(12.), foreground);
+        let size = egui::vec2((number.size().x + 11.).max(20.), 20.);
+        let center = egui::pos2(end - size.x / 2., r.center().y);
+        ui.painter()
+            .rect_filled(egui::Rect::from_center_size(center, size), 6., background);
+        ui.painter()
+            .galley(center - number.size() / 2., number, foreground);
+        end -= size.x + 8.;
     }
-    let ink = ui.style().interact(&response).text_color();
+    let ink = if selected {
+        accent(light)
+    } else {
+        ui.style().interact(&response).text_color()
+    };
     let galley = egui::WidgetText::from(RichText::new(label).color(ink)).into_galley(
         ui,
         Some(egui::TextWrapMode::Truncate),
@@ -763,6 +898,7 @@ pub(super) fn family_icon(p: &egui::Painter, area: egui::Rect, family: &str, lig
         "codex" => "CX",
         "agy" => "AG",
         "opencode" => "OC",
+        "grok" => "GB",
         _ => "",
     };
     if !initials.is_empty() {
@@ -787,4 +923,65 @@ pub(super) fn cli_icon(ui: &mut egui::Ui, family: &str, caption: &str) {
     let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(21.), egui::Sense::hover());
     family_icon(ui.painter(), rect, family, !ui.visuals().dark_mode);
     response.on_hover_text(caption);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn similar_profiles_keep_their_distinct_suffix_in_narrow_fields() {
+        let ctx = egui::Context::default();
+        load_fonts(&ctx);
+        install(&ctx);
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                for (font, width) in [
+                    (title_font(15.), 404.),
+                    (TextStyle::Button.resolve(ui.style()), 172.),
+                    (FontId::monospace(12.), 185.),
+                ] {
+                    assert_eq!(
+                        middle_ellipsis(ui, "Principal", font.clone(), width),
+                        "Principal"
+                    );
+                    for end in ["leitura", "escrita"] {
+                        let name =
+                            format!("codex-equipe-integrações-ambiente-de-homologação-{end}");
+                        let shown = middle_ellipsis(ui, &name, font.clone(), width);
+                        assert!(shown.starts_with("codex") && shown.contains('…'));
+                        assert!(shown.ends_with(end), "{shown}");
+                        let label = ui.painter().layout_no_wrap(shown, font.clone(), INK);
+                        assert!(label.size().x <= width);
+                    }
+                }
+            });
+        });
+    }
+
+    #[test]
+    fn text_and_focus_keep_contrast_across_themes() {
+        let luminance = |color: Color32| {
+            let rgb = egui::Rgba::from(color);
+            0.2126 * rgb.r() + 0.7152 * rgb.g() + 0.0722 * rgb.b()
+        };
+        for (light, canvas, ink, input) in [
+            (true, LIGHT_CANVAS, LIGHT_INK, LIGHT_INPUT),
+            (false, DARK_CANVAS, DARK_INK, DARK_INPUT),
+        ] {
+            for bg in [canvas, rail(light), surface(light), input] {
+                let a = luminance(bg);
+                for (fg, minimum) in [
+                    (ink, 4.5),
+                    (muted(light), 4.5),
+                    (accent(light), 4.5),
+                    (focus_line(light), 3.),
+                ] {
+                    let b = luminance(fg);
+                    let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+                    assert!(ratio >= minimum, "{fg:?} on {bg:?}: {ratio}");
+                }
+            }
+        }
+    }
 }

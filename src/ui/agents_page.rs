@@ -46,6 +46,18 @@ impl Registration {
     }
 }
 
+fn parse_arguments(value: &str) -> Result<Vec<String>, &'static str> {
+    if value.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    serde_json::from_str::<Vec<String>>(value)
+        .map_err(|_| "Use uma lista JSON de textos, um item por argumento.")
+}
+
+fn catalog_columns(width: f32) -> usize {
+    if width >= 980. { 2 } else { 1 }
+}
+
 enum CatalogAction<'a> {
     Edit(&'a str),
     Remove(&'a str),
@@ -53,11 +65,12 @@ enum CatalogAction<'a> {
 
 impl App {
     pub(super) fn agents_page(&mut self, ui: &mut egui::Ui) {
-        style::settings_column(ui, |ui| {
+        style::page_column(ui, 1320., |ui| {
             let width = ui.available_width();
-            if width < 610. {
+            style::eyebrow(ui, "CONFIGURAÇÃO DE AGENTES");
+            if width < 920. {
                 page_title(ui);
-                ui.add_space(5.);
+                ui.add_space(9.);
                 ui.horizontal_wrapped(|ui| self.catalog_toolbar(ui));
             } else {
                 ui.horizontal(|ui| {
@@ -68,10 +81,27 @@ impl App {
                 });
             }
             let ready = self.catalog.agents.iter().filter(|a| a.ready).count();
-            ui.add_space(7.);
+            let manual = self
+                .catalog
+                .agents
+                .iter()
+                .filter(|agent| self.state.manual.iter().any(|entry| entry.id == agent.id))
+                .count();
+            ui.add_space(8.);
+            ui.horizontal_wrapped(|ui| {
+                ui.small(format!(
+                    "{} ferramentas · {ready} disponíveis · {manual} cadastros locais",
+                    self.catalog.agents.len()
+                ));
+                if self.scan.is_some() {
+                    ui.spinner();
+                    ui.small("Verificação em andamento");
+                }
+            });
+            ui.add_space(8.);
             self.agent_filters
                 .show(ui, ready, self.catalog.agents.len());
-            ui.add_space(4.);
+            ui.add_space(9.);
             let mut action = None;
             egui::ScrollArea::vertical()
                 .id_salt("local-agent-list")
@@ -130,28 +160,53 @@ impl App {
         {
             self.refresh(ui.ctx());
         }
+        if ui
+            .add(egui::Button::new("Diagnósticos").min_size(vec2(0., 34.)))
+            .on_hover_text("Verificar instalações, perfis, sessões e orientações")
+            .clicked()
+        {
+            self.open_diagnostics();
+        }
     }
 
     pub(super) fn registration_form(&mut self, ui: &mut egui::Ui, form: &mut Registration) -> bool {
-        ui.weak("Informe o caminho de uma CLI já instalada.");
-        ui.add_space(4.);
-        field(ui, "Nome da ferramenta", "Minha ferramenta", &mut form.name);
-        field(
-            ui,
-            "Executável instalado",
-            "/caminho/para/agente",
-            &mut form.path,
-        );
-        field(
-            ui,
-            "Argumentos opcionais · lista JSON",
-            r#"["--profile", "trabalho local"]"#,
-            &mut form.args,
-        );
+        let ctx = ui.ctx().clone();
+        egui::ScrollArea::vertical()
+            .id_salt("local-cli-registration")
+            .max_height((ctx.screen_rect().height() - 220.).clamp(155., 500.))
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.weak("Cadastre uma CLI instalada para que ela apareça na seleção de agentes.");
+                ui.add_space(8.);
+                style::eyebrow(ui, "IDENTIFICAÇÃO");
+                ui.add_space(4.);
+                field(ui, "Nome da ferramenta", "Minha ferramenta", &mut form.name);
+                ui.add_space(8.);
+                style::eyebrow(ui, "EXECUÇÃO LOCAL");
+                ui.add_space(4.);
+                field(
+                    ui,
+                    "Caminho do executável",
+                    "/usr/local/bin/minha-ferramenta",
+                    &mut form.path,
+                );
+                ui.small("Aceita caminho absoluto ou um caminho iniciado por `~/`.");
+                ui.add_space(6.);
+                ui.label("Argumentos opcionais · lista JSON");
+                ui.add(
+                    egui::TextEdit::multiline(&mut form.args)
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(2)
+                        .margin(egui::Margin::symmetric(9, 7))
+                        .hint_text(r#"["--profile", "trabalho local"]"#),
+                );
+                ui.small("Deixe vazio se a CLI não precisar de argumentos adicionais.");
+                if let Some(error) = form.error {
+                    ui.colored_label(ui.visuals().error_fg_color, error);
+                }
+            });
 
-        if let Some(error) = form.error {
-            ui.colored_label(ui.visuals().error_fg_color, error);
-        }
         let mut saved = false;
         let mut cancel = false;
         style::dialog_actions(ui, |ui| {
@@ -162,14 +217,10 @@ impl App {
             )
             .clicked()
             {
-                let args = if form.args.trim().is_empty() {
-                    Ok(vec![])
-                } else {
-                    serde_json::from_str::<Vec<String>>(&form.args)
-                };
+                let args = parse_arguments(&form.args);
                 let path = expanded(Path::new(form.path.trim()));
                 form.error = match args {
-                    Err(_) => Some("Use uma lista JSON de textos, um item por argumento."),
+                    Err(error) => Some(error),
                     Ok(_) if !path.is_absolute() => Some("Use o caminho absoluto do executável."),
                     Ok(args) => {
                         let id = form
@@ -186,7 +237,7 @@ impl App {
                         self.state.selected_agent = id;
                         self.agent_filters = Filters::default();
                         self.dirty = true;
-                        self.refresh(ui.ctx());
+                        self.refresh(&ctx);
                         saved = true;
                         None
                     }
@@ -201,7 +252,7 @@ impl App {
 fn page_title(ui: &mut egui::Ui) {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 4.;
-        ui.heading("Agentes locais");
+        ui.label(RichText::new("Agentes locais").font(style::title_font(25.)));
         ui.weak("Instalações, perfis e limites de uso.");
     });
 }
@@ -222,7 +273,7 @@ impl Filters {
         let search_width = if width < 690. {
             width
         } else {
-            (width - 365.).min(380.)
+            (width - 375.).min(440.)
         };
         ui.horizontal_wrapped(|ui| {
             let search = ui.add(
@@ -262,6 +313,15 @@ impl Filters {
                     .clicked()
                 {
                     self.availability = filter;
+                }
+            }
+            if !self.query.trim().is_empty() || self.availability != Availability::All {
+                if ui
+                    .add(egui::Button::new("Limpar filtros").min_size(vec2(0., 31.)))
+                    .clicked()
+                {
+                    self.query.clear();
+                    self.availability = Availability::All;
                 }
             }
         });
@@ -318,51 +378,98 @@ fn catalog_list<'a>(
         return None;
     }
 
-    let light = !ui.visuals().dark_mode;
     let mut action = None;
-    for group in groups {
-        let first = group[0];
-        ui.push_id(&first.family, |ui| {
-            style::settings_card(ui).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    let (icon, _) = ui.allocate_exact_size(vec2(32., 32.), egui::Sense::hover());
-                    style::family_icon(ui.painter(), icon, &first.family, light);
-                    ui.add(
-                        egui::Label::new(RichText::new(&first.name).font(style::title_font(18.)))
-                            .truncate(),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        let count = group.len();
-                        ui.small(if count == 1 {
-                            "1 perfil".into()
-                        } else {
-                            format!("{count} perfis")
-                        });
-                    });
-                });
-                for agent in group {
-                    ui.separator();
-                    ui.push_id(&agent.id, |ui| {
-                        if let Some(request) = profile(
+    let width = ui.available_width();
+    let columns = catalog_columns(width);
+    let card_width = if columns == 2 {
+        (width - 12.) / 2.
+    } else {
+        width
+    };
+    for row in groups.chunks(columns) {
+        let row_profiles = row.iter().map(Vec::len).max().unwrap_or_default();
+        let profile_height = if card_width < 565. { 66. } else { 44. };
+        let row_height = 54. + row_profiles as f32 * profile_height;
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.;
+            for group in row {
+                ui.allocate_ui_with_layout(
+                    vec2(card_width, 0.),
+                    egui::Layout::top_down(Align::Min),
+                    |ui| {
+                        ui.set_width(card_width);
+                        if let Some(request) = family_card(
                             ui,
-                            agent,
-                            manual.iter().any(|item| item.id == agent.id),
+                            group,
+                            manual,
                             usage,
                             &catalog.path,
                             scanning,
+                            row_height,
                         ) {
                             action = Some(request);
                         }
-                    });
-                }
-            });
-            ui.add_space(2.);
+                    },
+                );
+            }
         });
+        ui.add_space(10.);
     }
     ui.small(
         "A disponibilidade se refere à CLI local. Cada ferramenta administra o próprio login.",
     );
+    action
+}
+
+fn family_card<'a>(
+    ui: &mut egui::Ui,
+    group: &[&'a Agent],
+    manual: &[Manual],
+    usage: &mut HashMap<String, Usage>,
+    path: &std::ffi::OsStr,
+    scanning: bool,
+    row_height: f32,
+) -> Option<CatalogAction<'a>> {
+    let first = group[0];
+    let light = !ui.visuals().dark_mode;
+    let mut action = None;
+    ui.push_id(&first.family, |ui| {
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.set_min_height((row_height - 20.).max(80.));
+            ui.horizontal(|ui| {
+                let (icon, _) = ui.allocate_exact_size(vec2(32., 32.), egui::Sense::hover());
+                style::family_icon(ui.painter(), icon, &first.family, light);
+                ui.add(
+                    egui::Label::new(RichText::new(&first.name).font(style::title_font(18.)))
+                        .truncate(),
+                );
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    let count = group.len();
+                    ui.small(if count == 1 {
+                        "1 perfil".into()
+                    } else {
+                        format!("{count} perfis")
+                    });
+                });
+            });
+            for agent in group {
+                ui.separator();
+                ui.push_id(&agent.id, |ui| {
+                    if let Some(request) = profile(
+                        ui,
+                        agent,
+                        manual.iter().any(|item| item.id == agent.id),
+                        usage,
+                        path,
+                        scanning,
+                    ) {
+                        action = Some(request);
+                    }
+                });
+            }
+        });
+    });
     action
 }
 
@@ -475,6 +582,7 @@ fn availability_badge(ui: &mut egui::Ui, agent: &Agent) {
     };
     egui::Frame::new()
         .fill(ink.gamma_multiply(if light { 0.10 } else { 0.12 }))
+        .stroke((1., ink.gamma_multiply(0.25)))
         .inner_margin(egui::Margin::symmetric(8, 4))
         .corner_radius(12)
         .show(ui, |ui| {
@@ -498,6 +606,7 @@ fn installation<'a>(
         .corner_radius(8)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
+            style::eyebrow(ui, "INSTALAÇÃO E CAPACIDADE");
             if let Some(exe) = &agent.exe {
                 path_line(ui, "Executável", exe);
             }
@@ -508,7 +617,7 @@ fn installation<'a>(
             }
             ui.label(
                 RichText::new(&agent.diagnostic)
-                    .small()
+                    .size(13.)
                     .color(if agent.ready {
                         style::muted(light)
                     } else {
@@ -519,9 +628,13 @@ fn installation<'a>(
                 ui.small("Consulta de limites indisponível para este perfil.");
             }
             if manual {
+                ui.separator();
+                style::eyebrow(ui, "CADASTRO LOCAL");
+                ui.small("Este perfil usa o executável e os argumentos definidos aqui.");
+                ui.add_space(3.);
                 ui.horizontal_wrapped(|ui| {
                     edit = ui.button("Editar cadastro").clicked();
-                    remove = ui.button("Remover cadastro").clicked();
+                    remove = style::destructive(ui, "Remover cadastro").clicked();
                 });
             }
         });
@@ -544,4 +657,61 @@ fn path_line(ui: &mut egui::Ui, label: &str, path: &Path) {
         ui.add(egui::Label::new(RichText::new(&text).monospace().size(12.)).truncate())
             .on_hover_text(text);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn agent(profile: Option<&str>, executable: &str) -> Agent {
+        Agent {
+            family: "codex".into(),
+            profile: profile.map(str::to_owned),
+            config_home: None,
+            id: "codex-profile".into(),
+            name: "Codex CLI".into(),
+            exe: Some(executable.into()),
+            target: None,
+            args: Vec::new(),
+            resume: None,
+            version: Some("0.1.0".into()),
+            diagnostic: String::new(),
+            ready: true,
+            structured: true,
+            claude_subagent_text: false,
+            claude_streaming_text: false,
+        }
+    }
+
+    #[test]
+    fn profile_filters_match_name_profile_and_executable_case_insensitively() {
+        let mut filters = Filters::default();
+        let agent = agent(Some("Revisão local"), "/home/user/.local/bin/codex");
+
+        filters.query = "REVISÃO".into();
+        assert!(filters.matches(&agent, &filters.query.to_lowercase()));
+        filters.query = "LOCAL/BIN".into();
+        assert!(filters.matches(&agent, &filters.query.to_lowercase()));
+        filters.availability = Availability::Unavailable;
+        assert!(!filters.matches(&agent, ""));
+    }
+
+    #[test]
+    fn manual_arguments_accept_an_empty_list_and_reject_non_string_lists() {
+        assert_eq!(parse_arguments(" ").unwrap(), Vec::<String>::new());
+        assert_eq!(
+            parse_arguments(r#"["--profile", "trabalho local"]"#).unwrap(),
+            vec!["--profile", "trabalho local"]
+        );
+        assert!(parse_arguments(r#"{"profile":"local"}"#).is_err());
+        assert!(parse_arguments(r#"["--profile", 3]"#).is_err());
+    }
+
+    #[test]
+    fn catalog_uses_two_columns_only_when_the_content_area_can_support_them() {
+        assert_eq!(catalog_columns(826.), 1);
+        assert_eq!(catalog_columns(979.), 1);
+        assert_eq!(catalog_columns(980.), 2);
+        assert_eq!(catalog_columns(1320.), 2);
+    }
 }

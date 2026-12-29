@@ -60,7 +60,7 @@ class CapacityChat(TeamChat):
         left, top, right, bottom = 80, 300, 515, 885
         image = ImageGrab.grab(bbox=(left, top, right, bottom), xdisplay=self.display).convert("RGB")
         pixels = image.load()
-        accent = (169, 205, 251)
+        accent = (118, 225, 205)
         for y in range(0, image.height - 16, 2):
             for x in range(0, image.width - 40, 4):
                 if pixels[x, y] == accent and all(

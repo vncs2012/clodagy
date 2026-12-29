@@ -89,10 +89,10 @@ pub fn start(
     )
 }
 
-pub fn capture(exe: &Path, flag: &str, path: &std::ffi::OsStr) -> io::Result<Process> {
+pub fn capture(exe: &Path, args: &[String], path: &std::ffi::OsStr) -> io::Result<Process> {
     spawn(
         exe,
-        &[flag.to_owned()],
+        args,
         Path::new("/"),
         None,
         PROBE,

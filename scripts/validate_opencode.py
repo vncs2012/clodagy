@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Valida o ACP OpenCode na janela X11 com uma CLI local simulada, sem conta."""
+"""Valida o ACP OpenCode ou Grok Build na janela X11 com uma CLI local simulada, sem conta."""
 import argparse
 import json
 import os
@@ -11,11 +11,18 @@ import time
 
 
 def fixture():
+    grok = Path(sys.argv[0]).name == "grok"
     mode = (Path.home() / "modo").read_text().strip()
     if "--version" in sys.argv:
-        print("1.19.6")
+        print("grok 1.0.116" if grok else "1.19.6")
         return
     if "--help" in sys.argv:
+        if grok:
+            if sys.argv[1:] == ["agent", "--help"]:
+                print("  stdio   Run the agent over stdio" if mode != "terminal" else "  serve   Server")
+            else:
+                print("Grok Build TUI\nCommands:\n  agent   Run Grok without the interactive UI")
+            return
         print("  opencode acp   start ACP server" if mode != "terminal" else "  opencode run   run a prompt",
               file=sys.stderr)
         return
@@ -26,8 +33,10 @@ def fixture():
             print(json.dumps(value), file=f)
 
     trace(dict(argv=sys.argv[1:]))
-    if "acp" not in sys.argv:
+    if not sys.argv[1:]:
         return
+
+    assert sys.argv[1:] == (["agent", "stdio"] if grok else ["acp"])
 
     def send(**frame):
         print(json.dumps(dict(jsonrpc="2.0", **frame)), flush=True)
@@ -83,7 +92,8 @@ def fixture():
             send(id=active, result=dict(stopReason="cancelled"))
 
 
-def validate(base, binary, mode, out):
+def validate(base, binary, mode, out, cli="opencode"):
+    tool = "Grok Build" if cli == "grok" else "OpenCode"
     from PIL import ImageGrab
     from validate_chat import wait, dialog_button_position
     from validate_navigation import click, key, project, x
@@ -91,18 +101,20 @@ def validate(base, binary, mode, out):
     config.mkdir()
     bins.mkdir()
     (base / "modo").write_text(mode)
-    (bins / "opencode").symlink_to(Path(__file__).resolve())
-    wrapper = bins / "opencode-equipe"
+    location = base / ".grok/bin" if cli == "grok" else bins
+    location.mkdir(parents=True, exist_ok=True)
+    (location / cli).symlink_to(Path(__file__).resolve())
+    wrapper = bins / f"{cli}-equipe"
     wrapper.write_text('#!/bin/sh\ntouch "$HOME/wrapper-executado"\n')
     wrapper.chmod(0o755)
-    p = project(base, "Oficina", 1, "Testar OpenCode")
+    p = project(base, "Oficina", 1, f"Testar {tool}")
     meta = p["sessions"]["1"]
-    meta.update(agent="opencode", tool="OpenCode")
-    meta["chat"].update(agent="opencode", caption="OpenCode")
+    meta.update(agent=cli, tool=tool)
+    meta["chat"].update(agent=cli, caption=tool)
     if mode == "normal":
         meta["chat"]["model"] = dict(id="b", name="Beta")
     cfg = config / "workspace.json"
-    cfg.write_text(json.dumps(dict(version=3, projects=[p], next=2, selected_agent="opencode")))
+    cfg.write_text(json.dumps(dict(version=3, projects=[p], next=2, selected_agent=cli)))
     env = {k: os.environ[k] for k in ("DISPLAY", "XAUTHORITY", "LD_LIBRARY_PATH",
            "XDG_RUNTIME_DIR", "LIBGL_ALWAYS_SOFTWARE", "LP_NUM_THREADS") if k in os.environ}
     env.update(HOME=str(base), PATH=f"{bins}:/usr/bin:/bin", LANG="C.UTF-8",
@@ -162,17 +174,19 @@ def validate(base, binary, mode, out):
             wait(lambda: {"argv": []} in events())
         else:
             wait(lambda: any(e.get("method") == "session/prompt" for e in events()))
-            x("mousemove", 320, 560)
+            x("mousemove", 353, 554)
             time.sleep(.45)
             capture("decisao")
-            click(320, 560)
+            click(353, 554)
             wait(lambda: any(m["text"] == "Decisão respeitada." for m in history()["messages"]))
+            capture("recusada")
             submit("permitir")
             wait(lambda: sum(e.get("method") == "session/prompt" for e in events()) == 2)
-            click(397, 560)
+            click(430, 554)
             wait(lambda: any(m["text"] == "Decisão confirmada." for m in history()["messages"]))
             assert [e["method"] for e in events() if "method" in e][:4] == [
                 "initialize", "session/new", "session/set_config_option", "session/prompt"]
+            capture("permitida")
             assert history()["native_session"] == "sessao-13"
             stop()
             count = len(events())
@@ -185,10 +199,11 @@ def validate(base, binary, mode, out):
             prompt = next(e["params"]["prompt"][0]["text"] for e in frames if e.get("method") == "session/prompt")
             assert prompt == "continue"
             assert "Duplicata do replay" not in json.dumps(history(), ensure_ascii=False)
+            capture("retomada")
             submit("aguarde")
             wait(lambda: sum(e.get("method") == "session/prompt" for e in events()) == 4)
             time.sleep(.4)
-            click(855, 665)
+            click(1008, 665)
             click(*wait(lambda: dialog_button_position(destructive=True)))
             wait(lambda: any(e.get("method") == "session/cancel" for e in events()))
         assert not (base / "wrapper-executado").exists()
@@ -203,17 +218,18 @@ def validate(base, binary, mode, out):
 
 
 if __name__ == "__main__":
-    if Path(sys.argv[0]).name == "opencode":
+    if Path(sys.argv[0]).name in ("opencode", "grok"):
         fixture()
     else:
         parser = argparse.ArgumentParser()
         parser.add_argument("--binary", type=Path, default=Path("target/release/clodagy"))
         parser.add_argument("--out", type=Path)
         parser.add_argument("--mode", choices=["normal", "incompativel", "login", "terminal"])
+        parser.add_argument("--cli", choices=["opencode", "grok"], default="opencode")
         a = parser.parse_args()
         if a.out:
             a.out.mkdir(parents=True, exist_ok=True)
         for mode in [a.mode] if a.mode else ["normal", "incompativel", "login", "terminal"]:
             with tempfile.TemporaryDirectory() as d:
-                validate(Path(d), a.binary.resolve(), mode, a.out)
+                validate(Path(d), a.binary.resolve(), mode, a.out, a.cli)
             print("OK", mode)

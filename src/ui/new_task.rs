@@ -84,40 +84,50 @@ impl Form {
 
     fn directory_field(&mut self, ui: &mut egui::Ui, projects: &[Project]) {
         ui.horizontal(|ui| {
-            let label = ui.strong("Pasta");
+            let label = ui.strong("Projeto");
             let layer = ui.layer_id();
             let path = self
                 .directory
                 .as_ref()
                 .map_or_else(|| "Sem projeto".to_owned(), |dir| dir.display().to_string());
-            egui::ComboBox::from_id_salt("new-task-project")
-                .selected_text(path.as_str())
-                .width((ui.available_width() - 144.).max(90.))
-                .truncate()
-                .show_ui(ui, |ui| {
-                    ui.ctx().set_sublayer(layer, ui.layer_id());
-                    if ui
-                        .selectable_label(self.directory.is_none(), "Sem projeto")
-                        .clicked()
-                    {
-                        self.choose_directory(None);
-                    }
-                    for project in projects.iter().filter(|p| !p.standalone) {
+            // ComboBox::width is a minimum. Bound the field itself so the folder
+            // action cannot be pushed past the right edge by a long path.
+            let width = (ui.available_width() - 150.).max(90.);
+            ui.scope(|ui| {
+                ui.set_max_width(width);
+                let font = egui::TextStyle::Button.resolve(ui.style());
+                let shown = style::middle_ellipsis(ui, &path, font, (width - 42.).max(1.));
+                egui::ComboBox::from_id_salt("new-task-project")
+                    .selected_text(shown)
+                    .width(width)
+                    .truncate()
+                    .show_ui(ui, |ui| {
+                        ui.ctx().set_sublayer(layer, ui.layer_id());
+                        ui.set_max_width((ui.ctx().screen_rect().width() - 80.).min(360.));
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                         if ui
-                            .selectable_label(
-                                self.directory.as_ref() == Some(&project.dir),
-                                project.name(),
-                            )
-                            .on_hover_text(project.dir.display().to_string())
+                            .selectable_label(self.directory.is_none(), "Sem projeto")
                             .clicked()
                         {
-                            self.choose_directory(Some(project.dir.clone()));
+                            self.choose_directory(None);
                         }
-                    }
-                })
-                .response
-                .labelled_by(label.id)
-                .on_hover_text(path);
+                        for project in projects.iter().filter(|p| !p.standalone) {
+                            if ui
+                                .selectable_label(
+                                    self.directory.as_ref() == Some(&project.dir),
+                                    project.name(),
+                                )
+                                .on_hover_text(project.dir.display().to_string())
+                                .clicked()
+                            {
+                                self.choose_directory(Some(project.dir.clone()));
+                            }
+                        }
+                    })
+                    .response
+                    .labelled_by(label.id)
+                    .on_hover_text(path);
+            });
             if ui.button("Escolher pasta…").clicked() {
                 let start = self
                     .directory
@@ -163,8 +173,10 @@ impl Form {
         if let Some(a) = current
             && catalog.profiles(&a.family).count() == 1
         {
-            let text = RichText::new(a.profile_label()).color(ui.visuals().text_color());
             let width = ui.available_width();
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            let shown = style::middle_ellipsis(ui, a.profile_label(), font, (width - 22.).max(1.));
+            let text = RichText::new(shown).color(ui.visuals().text_color());
             let height = ui.spacing().interact_size.y;
             egui::Frame::new()
                 .stroke((1., style::line(!ui.visuals().dark_mode)))
@@ -186,28 +198,128 @@ impl Form {
             return;
         }
         ui.add_enabled_ui(current.is_some(), |ui| {
+            let width = ui.available_width();
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            let selected = current.map_or_else(
+                || "Escolher perfil".to_owned(),
+                |agent| {
+                    style::middle_ellipsis(ui, agent.profile_label(), font, (width - 34.).max(1.))
+                },
+            );
             egui::ComboBox::from_id_salt("new-task-profile")
-                .width(ui.available_width())
+                .width(width)
                 .truncate()
-                .selected_text(current.map_or("Escolher perfil", |a| a.profile_label()))
+                .selected_text(selected.as_str())
                 .show_ui(ui, |ui| {
                     ui.ctx().set_sublayer(dialog_layer, ui.layer_id());
+                    ui.set_width(width);
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                     if let Some(a) = current {
                         for p in catalog.profiles(&a.family) {
-                            ui.selectable_value(&mut self.agent, p.id.clone(), p.profile_label());
+                            ui.selectable_value(&mut self.agent, p.id.clone(), p.profile_label())
+                                .on_hover_text(p.caption());
                         }
                     }
                 })
                 .response
-                .labelled_by(label.id);
+                .labelled_by(label.id)
+                .on_hover_text(
+                    current.map_or_else(|| "Escolher perfil".to_owned(), |agent| agent.caption()),
+                );
         });
     }
 }
 
+fn show_project_context(screen: egui::Vec2) -> bool {
+    screen.x >= 1200. && screen.y >= 680.
+}
+
+fn task_form_width(screen: egui::Vec2, with_context: bool) -> f32 {
+    (screen.x - 64.).clamp(150., if with_context { 924. } else { 482. })
+}
+
+fn project_context(ui: &mut egui::Ui, form: &Form, catalog: &Catalog, projects: &[Project]) {
+    let light = !ui.visuals().dark_mode;
+    let project = form
+        .directory
+        .as_ref()
+        .and_then(|directory| projects.iter().find(|project| project.dir == *directory));
+    let name = project.map_or_else(
+        || {
+            form.directory.as_ref().map_or_else(
+                || "Sem projeto".to_owned(),
+                |directory| {
+                    directory
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or("Projeto")
+                        .to_owned()
+                },
+            )
+        },
+        Project::name,
+    );
+    style::settings_card(ui)
+        .fill(ui.visuals().panel_fill)
+        .inner_margin(egui::Margin::symmetric(17, 16))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(30., 30.), egui::Sense::hover());
+                ui.painter().rect_filled(
+                    rect,
+                    8.,
+                    style::accent(light).gamma_multiply(if light { 0.11 } else { 0.16 }),
+                );
+                style::draw_icon(
+                    ui.painter(),
+                    rect.center(),
+                    style::Icon::Folder,
+                    style::accent(light),
+                );
+                ui.add(egui::Label::new(RichText::new(name).strong()).truncate());
+            });
+            ui.add_space(6.);
+            ui.separator();
+            style::eyebrow(ui, "PASTA DE TRABALHO");
+            let path = form.directory.as_ref().map_or_else(
+                || "O Clodagy criará uma pasta própria.".to_owned(),
+                |p| p.display().to_string(),
+            );
+            egui::ScrollArea::vertical()
+                .id_salt("task-context-path")
+                .max_height(94.)
+                .show(ui, |ui| {
+                    ui.add(egui::Label::new(RichText::new(&path).monospace()).wrap())
+                        .on_hover_text(&path);
+                });
+            ui.add_space(5.);
+            style::eyebrow(ui, "AGENTE E PERFIL");
+            if let Some(agent) = catalog.agents.iter().find(|agent| agent.id == form.agent) {
+                ui.add(egui::Label::new(agent.caption()).wrap());
+                ui.small(if Adapter::for_agent(agent).is_some() {
+                    "Conversa e terminal"
+                } else {
+                    "Somente terminal"
+                });
+            } else {
+                ui.weak("Selecione um perfil disponível para continuar.");
+            }
+            ui.add_space(5.);
+            style::eyebrow(ui, "INÍCIO");
+            ui.small(match form.mode {
+                Mode::Chat => "Conversa · o agente começa no primeiro envio.",
+                Mode::Terminal => "Terminal · inicia a interface da CLI.",
+                Mode::Resume => "Retomar · continua a conversa anterior da CLI.",
+                Mode::Persistent { .. } => "Terminal persistente · sessão local.",
+            });
+        });
+}
+
 fn mode_card(ui: &mut egui::Ui, mode: Mode, selected: bool) -> egui::Response {
     let (icon, title, detail) = match mode {
-        Mode::Chat => (style::Icon::Chat, "Conversa", "Chat do Clodagy"),
-        _ => (style::Icon::Agents, "Terminal", "Interface da CLI"),
+        Mode::Chat => (style::Icon::Chat, "Conversa", "Mensagens e revisão"),
+        _ => (style::Icon::Agents, "Terminal", "Comandos da CLI"),
     };
     let height = if ui.ctx().screen_rect().height() < 550. {
         48.
@@ -263,7 +375,13 @@ fn mode_card(ui: &mut egui::Ui, mode: Mode, selected: bool) -> egui::Response {
     if selected {
         p.circle_filled(dot, 2.4, color);
     }
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(if mode == Mode::Chat {
+            "Escreva no Clodagy. O primeiro envio inicia o agente na pasta escolhida."
+        } else {
+            "Inicie a CLI agora e use os comandos e atalhos dela no terminal."
+        })
 }
 
 impl App {
@@ -330,7 +448,8 @@ impl App {
 
     pub(super) fn new_task_form(&mut self, ui: &mut egui::Ui, form: &mut Form) -> bool {
         let screen = ui.ctx().screen_rect().size();
-        ui.set_width((screen.x - 64.).clamp(150., 482.));
+        let with_context = show_project_context(screen);
+        ui.set_width(task_form_width(screen, with_context));
         let light = !ui.visuals().dark_mode;
         let compact = screen.y < 550.;
         ui.spacing_mut().item_spacing.y = if compact { 3. } else { 5. };
@@ -348,6 +467,13 @@ impl App {
                 .font(style::title_font(if compact { 24. } else { 28. }))
                 .color(ui.visuals().strong_text_color()),
         );
+        if with_context {
+            ui.label(
+                RichText::new("Escolha como o agente vai trabalhar neste projeto.")
+                    .color(style::muted(light)),
+            );
+            ui.add_space(9.);
+        }
         if let Some(picker) = &mut form.picker {
             let escape = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
             let choice = if escape {
@@ -365,6 +491,36 @@ impl App {
             }
             return false;
         }
+        if with_context {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 24.;
+                let done = ui
+                    .allocate_ui_with_layout(
+                        egui::vec2(566., screen.y - 160.),
+                        egui::Layout::top_down(Align::Min),
+                        |ui| {
+                            ui.spacing_mut().item_spacing.x = 8.;
+                            ui.set_width(566.);
+                            self.task_fields(ui, form, compact)
+                        },
+                    )
+                    .inner;
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.;
+                    ui.set_width(334.);
+                    project_context(ui, form, &self.catalog, &self.state.projects);
+                });
+                done
+            })
+            .inner
+        } else {
+            self.task_fields(ui, form, compact)
+        }
+    }
+
+    fn task_fields(&mut self, ui: &mut egui::Ui, form: &mut Form, compact: bool) -> bool {
+        let screen = ui.ctx().screen_rect().size();
+        let light = !ui.visuals().dark_mode;
         ui.add_enabled_ui(!form.creating_worktree(), |ui| {
             form.directory_field(ui, &self.state.projects);
         });
@@ -394,8 +550,13 @@ impl App {
         let mut manage = false;
         let scanning = self.scan.is_some();
         let mut ready = false;
-        let footer_height = if compact { 185. } else { 222. }
-            + f32::from(form.isolated) * 20.
+        let footer_height = if compact {
+            185.
+        } else if show_project_context(screen) {
+            264.
+        } else {
+            222.
+        } + f32::from(form.isolated) * 20.
             + f32::from(form.error.is_some()) * 48.;
         egui::ScrollArea::vertical()
             .id_salt("new-task-fields")
@@ -441,7 +602,7 @@ impl App {
                 }
                 if !self.catalog.agents.iter().any(|a| a.ready) {
                     ui.strong("Nenhum agente disponível");
-                    ui.label("Cadastre o caminho de uma CLI instalada para criar a tarefa.");
+                    ui.label("Instale uma CLI ou cadastre o executável em Agentes locais.");
                     manage = ui.button("Abrir agentes locais").clicked();
                     return;
                 }
@@ -498,7 +659,8 @@ impl App {
                     if form.mode != Mode::Resume || agent.resume.is_none() {
                         form.mode = Mode::Terminal;
                     }
-                    ui.label("Somente Terminal · Este perfil usa a interface da CLI.");
+                    ui.label("Somente Terminal · Conversa indisponível neste perfil.");
+                    ui.weak("Use a interface da CLI ou escolha outro perfil para conversar.");
                 }
                 if form.mode != Mode::Chat && agent.resume.is_some() {
                     let mut resume = form.mode == Mode::Resume;
@@ -512,10 +674,15 @@ impl App {
                 if form.mode != Mode::Chat {
                     let available = self.persistence.available();
                     ui.add_enabled_ui(available, |ui| {
-                        ui.checkbox(&mut form.persistent, "Manter terminal ao sair · tmux local")
-                            .on_hover_text(
-                                "Desconecte o terminal e volte ao mesmo processo depois.",
-                            );
+                        ui.checkbox(
+                            &mut form.persistent,
+                            if available {
+                                "Manter terminal ao sair · tmux local"
+                            } else {
+                                "Manter terminal ao sair · requer tmux"
+                            },
+                        )
+                        .on_hover_text("Desconecte o terminal e volte ao mesmo processo depois.");
                     })
                     .response
                     .on_disabled_hover_text("Instale o tmux para habilitar sessões persistentes.");
@@ -535,6 +702,7 @@ impl App {
                 widgets.hovered.corner_radius = 4.into();
                 widgets.active.corner_radius = 4.into();
                 ui.checkbox(&mut form.isolated, "Usar branch e pasta próprias")
+                    .on_hover_text("Exige um repositório Git com um commit. Edições locais não entram na nova pasta.")
             });
             if isolation.inner.changed() {
                 form.error = None;
@@ -628,6 +796,50 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_path_leaves_room_for_the_folder_action() {
+        let ctx = egui::Context::default();
+        style::load_fonts(&ctx);
+        style::install(&ctx);
+        let mut form = Form::new(
+            "codex".into(),
+            Some(PathBuf::from(
+                "/pasta/".to_owned() + &"ambiente/".repeat(15) + "Oficina",
+            )),
+        );
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(500., 430.),
+            )),
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let width = task_form_width(ctx.screen_rect().size(), false);
+                let row = ui.scope(|ui| {
+                    ui.set_width(width);
+                    form.directory_field(ui, &[]);
+                });
+                assert!(
+                    row.response.rect.width() <= width,
+                    "folder row exceeds the modal"
+                );
+            });
+        });
+    }
+
+    #[test]
+    fn task_context_leaves_room_for_fields_and_footer() {
+        assert!(show_project_context(egui::vec2(1366., 768.)));
+        assert!(!show_project_context(egui::vec2(1130., 740.)));
+        assert!(!show_project_context(egui::vec2(1366., 500.)));
+        assert!(!show_project_context(egui::vec2(500., 430.)));
+        assert_eq!(task_form_width(egui::vec2(500., 430.), false), 436.);
+        assert_eq!(task_form_width(egui::vec2(1130., 740.), false), 482.);
+        assert_eq!(task_form_width(egui::vec2(1366., 768.), true), 924.);
+    }
 
     #[test]
     fn changing_folder_keeps_the_draft_and_clears_project_only_options_when_standalone() {

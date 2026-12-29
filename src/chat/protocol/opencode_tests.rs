@@ -3,7 +3,7 @@ use super::*;
 fn exchange() -> Exchange {
     let mut ex =
         Exchange::new(Rpc::Acp, Path::new("/task"), "histórico e instrução".into()).unwrap();
-    ex.opencode = true;
+    ex.session_acp = Some(SessionAcp::OpenCode);
     ex.resume = Some(Resume {
         id: "sessao-salva".into(),
         prompt: "só a instrução atual".into(),
@@ -156,4 +156,21 @@ fn opencode_session_service_fallback_happens_before_any_prompt() {
     assert!(matches!(&step.events[..], [Event::ResumeUnavailable]));
     assert_eq!(step.frames.len(), 1);
     assert_eq!(step.frames[0]["method"], "session/new");
+}
+
+#[test]
+fn grok_setup_notification_and_login_do_not_send_prompt() {
+    let mut ex = exchange();
+    ex.session_acp = Some(SessionAcp::Grok);
+    ex.resume = None;
+    assert_eq!(initialize(&mut ex, true).frames[0]["method"], "session/new");
+    let update = ex
+        .receive(json!({"jsonrpc":"2.0","method":"_x.ai/session/setup","params":{"phase":"auth"}}))
+        .unwrap();
+    assert!(update.frames.is_empty());
+    let failure = ex.receive(json!({"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"Authentication required"}})).unwrap();
+    assert!(failure.stop && failure.frames.is_empty());
+    assert!(
+        matches!(&failure.events[..], [Event::Failure{message,..}] if message.contains("grok login"))
+    );
 }

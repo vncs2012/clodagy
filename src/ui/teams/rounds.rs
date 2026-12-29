@@ -135,7 +135,8 @@ impl App {
         if self.state.projects[index].sessions[&id].team_finished() {
             return Some("Reabra a equipe antes de iniciar outra rodada.");
         }
-        if room.pending
+        if self.teams.preparing.contains_key(&id)
+            || room.pending
             || room.run.as_ref().is_some_and(Run::active)
             || self.teams.pending.contains_key(&id)
             || self.teams.live.contains_key(&id)
@@ -187,7 +188,8 @@ impl App {
             .ok_or("Cartão indisponível.")?
             .clone();
         let member = card.member.ok_or("Selecione o responsável pelo cartão.")?;
-        let team = routing::for_card(&room.team, member)?;
+        let configured = card.models.apply(&room.board.models.apply(&room.team));
+        let team = routing::for_card(&configured, member)?;
         let goal = card.goal();
         self.propose(index, id, team, &goal, Some(card))?;
         let room = self.room_data_mut(index, id).unwrap();
@@ -445,7 +447,7 @@ impl App {
             let validation = validation
                 .as_ref()
                 .ok_or("Receita revisada indisponível.")?;
-            full_flow_review(&live, run, validation)
+            full_flow_review(&live, run, Some(validation))
         });
         let review_missing = review.as_ref().is_some_and(Result::is_err);
         let held = live
@@ -542,10 +544,10 @@ impl App {
     }
 }
 
-fn full_flow_review(
+pub(super) fn full_flow_review(
     live: &Launch,
     run: &Run,
-    validation: &super::autonomy::FlowValidation,
+    validation: Option<&super::autonomy::FlowValidation>,
 ) -> Result<crate::team::board::Review, String> {
     use crate::team::{
         board::{Review, ReviewStep},
@@ -564,17 +566,22 @@ fn full_flow_review(
         return Err("A branch do cartão mudou.".into());
     }
     let stamp = candidate::capture_flow_commit(&tree.dir, base)?;
-    let selected = run
-        .steps
-        .get(validation.step)
-        .ok_or("Etapa de validação indisponível.")?;
-    if selected.state == State::Done
-        && (selected.validation_recipe.as_ref() != Some(&validation.recipe)
-            || selected.validation.is_none())
-    {
-        return Err("A receita selecionada não foi validada.".into());
+    if let Some(validation) = validation {
+        let selected = run
+            .steps
+            .get(validation.step)
+            .ok_or("Etapa de validação indisponível.")?;
+        if selected.state == State::Done
+            && (selected.validation_recipe.as_ref() != Some(&validation.recipe)
+                || selected.validation.is_none())
+        {
+            return Err("A receita selecionada não foi validada.".into());
+        }
     }
-    for step in &run.steps {
+    for (i, step) in run.steps.iter().enumerate() {
+        if live.column_before_commit(i) {
+            continue;
+        }
         if step.state == State::Done && step.candidate.as_ref() != Some(&stamp) {
             return Err("A versão validada mudou.".into());
         }

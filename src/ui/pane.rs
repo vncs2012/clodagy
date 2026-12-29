@@ -14,6 +14,13 @@ pub enum Action {
     PickAttachment(u64),
     PasteClipboard(u64),
     AttachFiles(u64, super::file_drop::Files),
+    InsertTerminalFiles(u64, super::file_drop::Files),
+    ChooseTerminalFile {
+        task: u64,
+        run: u64,
+    },
+    PasteTerminalFiles(u64),
+    PasteTerminalClipboard(u64),
     LinkProject(u64),
     CopyPreviousDirectory(u64),
     SetFinished(u64, bool),
@@ -292,14 +299,23 @@ impl TabViewer for Panes<'_> {
                                 );
                             });
                             if let Some(session) = session {
-                                if let Some(e) = terminal::show(
+                                let view = terminal::show(
                                     ui,
                                     session,
                                     self.font,
                                     focus,
-                                    self.interactive && live,
+                                    self.interactive,
+                                    live,
+                                    supports_image_paste(self.catalog, runner),
+                                );
+                                if let Some(action) = terminal_action(
+                                    ui,
+                                    view,
+                                    self.file_drop.as_deref_mut().filter(|_| live),
+                                    *id,
+                                    run,
                                 ) {
-                                    self.command = Some(Action::Error(e));
+                                    self.command = Some(action);
                                 }
                             } else {
                                 ui.weak("Sem processo. Clique em Iniciar para abrir a CLI.");
@@ -608,15 +624,74 @@ impl TabViewer for Panes<'_> {
             if take {
                 *self.focus = None;
             }
-            if let Some(e) = terminal::show(
+            let live = status.is_some_and(|s| s.running());
+            let view = terminal::show(
                 ui,
                 s,
                 self.font,
                 take,
-                self.interactive && status.is_some_and(|s| s.running()),
+                self.interactive,
+                live,
+                supports_image_paste(self.catalog, runner),
+            );
+            if let Some(action) = terminal_action(
+                ui,
+                view,
+                self.file_drop.as_deref_mut().filter(|_| live),
+                *id,
+                run,
             ) {
-                self.command = Some(Action::Error(e));
+                self.command = Some(action);
             }
         }
+    }
+}
+
+fn supports_image_paste(
+    catalog: &crate::agents::Catalog,
+    runner: &crate::workspace::AgentRun,
+) -> bool {
+    catalog
+        .agents
+        .iter()
+        .any(|agent| agent.id == runner.agent && agent.family == "claude")
+}
+
+fn terminal_action(
+    ui: &egui::Ui,
+    view: terminal::View,
+    drop: Option<&mut super::file_drop::Frame>,
+    task: u64,
+    run: u64,
+) -> Option<Action> {
+    let shortcut_id = view.response.id.with(("clipboard-shortcut", run));
+    let paste_fallback = if view.paste_images && view.response.has_focus() {
+        let mut shortcut = ui.data_mut(|data| {
+            data.get_temp::<super::clipboard::ClipboardShortcut>(shortcut_id)
+                .unwrap_or_default()
+        });
+        let requested = ui.input(|input| shortcut.fallback_requested(&input.events));
+        ui.data_mut(|data| data.insert_temp(shortcut_id, shortcut));
+        requested
+    } else {
+        ui.data_mut(|data| data.remove::<super::clipboard::ClipboardShortcut>(shortcut_id));
+        false
+    };
+    if let Some(files) = drop.and_then(|drop| {
+        drop.target(
+            ui,
+            view.response.rect,
+            "Solte para inserir os caminhos no terminal",
+        )
+    }) {
+        view.response.request_focus();
+        return Some(Action::InsertTerminalFiles(run, files));
+    }
+    match view.file_action {
+        Some(terminal::FileAction::Choose) => Some(Action::ChooseTerminalFile { task, run }),
+        Some(terminal::FileAction::Paste) => Some(Action::PasteTerminalFiles(run)),
+        Some(terminal::FileAction::PasteClipboard) => Some(Action::PasteTerminalClipboard(run)),
+        None if paste_fallback => Some(Action::PasteTerminalClipboard(run)),
+        None => view.error.map(Action::Error),
     }
 }

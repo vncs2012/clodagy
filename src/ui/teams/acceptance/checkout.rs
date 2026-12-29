@@ -37,7 +37,8 @@ impl Checkout {
 
     pub(super) fn candidate(live: &Launch, index: usize) -> Result<Self, String> {
         let mut checkout = Self::step(live, index)?;
-        if let Some(tree) = live.step_tree(index)
+        if !live.column_before_commit(index)
+            && let Some(tree) = live.step_tree(index)
             && tree
                 .branch
                 .starts_with(crate::worktree::FLOW_CARD_BRANCH_PREFIX)

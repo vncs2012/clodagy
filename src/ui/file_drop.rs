@@ -5,6 +5,7 @@ use std::{
     io::{self, Read},
     os::unix::net::UnixStream,
     path::PathBuf,
+    sync::mpsc,
     time::Duration,
 };
 use x11rb::{protocol::xproto::ConnectionExt, rust_connection::RustConnection};
@@ -13,14 +14,14 @@ pub(super) const URI_LIST: &str = "text/uri-list";
 
 pub enum Files {
     Paths(Vec<PathBuf>),
-    UriList(UnixStream),
+    UriList(UnixStream, mpsc::Sender<()>),
 }
 
 impl Files {
     pub(super) fn paths(self) -> io::Result<Vec<PathBuf>> {
-        let stream = match self {
+        let (stream, received) = match self {
             Self::Paths(paths) => return Ok(paths),
-            Self::UriList(stream) => stream,
+            Self::UriList(stream, received) => (stream, received),
         };
         const MAX_URI_BYTES: u64 = 256 * 1024;
         stream.set_read_timeout(Some(Duration::from_secs(3)))?;
@@ -33,11 +34,14 @@ impl Files {
         if paths.is_empty() {
             return Err(io::Error::other("Arraste arquivos do seu computador."));
         }
+        // Acknowledge only a complete URI list. An abandoned or failed read
+        // disconnects the channel instead of reporting a successful drop.
+        let _ = received.send(());
         Ok(paths)
     }
 }
 
-fn local_paths(list: &str) -> Vec<PathBuf> {
+pub(super) fn local_paths(list: &str) -> Vec<PathBuf> {
     list.lines()
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| url::Url::parse(line).ok())
@@ -49,14 +53,18 @@ fn local_paths(list: &str) -> Vec<PathBuf> {
 pub struct Frame {
     pub(super) hovered: Option<Pos2>,
     pub(super) dropped: Option<(Pos2, Files)>,
-    pub(super) wayland: bool,
+    pub(super) poll_fallback: bool,
 }
 
 impl Frame {
-    pub(super) fn target(&mut self, ui: &egui::Ui, area: Rect) -> Option<Files> {
+    fn fallback_poll_interval(&self) -> Option<Duration> {
+        self.poll_fallback.then_some(Duration::from_millis(80))
+    }
+
+    pub(super) fn target(&mut self, ui: &egui::Ui, area: Rect, prompt: &str) -> Option<Files> {
         let area = area.intersect(ui.clip_rect());
-        if self.wayland {
-            ui.ctx().request_repaint_after(Duration::from_millis(80));
+        if let Some(interval) = self.fallback_poll_interval() {
+            ui.ctx().request_repaint_after(interval);
         }
         if self.hovered.is_some_and(|pos| area.contains(pos)) {
             let light = !ui.visuals().dark_mode;
@@ -65,7 +73,7 @@ impl Frame {
             let outline = area.shrink(2.);
             painter.rect_stroke(outline, 12., (2., accent), StrokeKind::Inside);
             let label = painter.layout_no_wrap(
-                "Solte para anexar à conversa".into(),
+                prompt.into(),
                 FontId::proportional(14.),
                 ui.visuals().text_color(),
             );
@@ -141,7 +149,7 @@ impl X11 {
             dropped: pos
                 .filter(|_| !paths.is_empty())
                 .map(|pos| (pos, Files::Paths(paths))),
-            wayland: false,
+            poll_fallback: false,
         }
     }
 }
@@ -149,6 +157,33 @@ impl X11 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn uri_transfer_acknowledged_only_after_successful_read() {
+        use std::io::Write;
+        for (data, valid) in [
+            ("file:///tmp/test%20file.txt\r\n", true),
+            ("https://example.com/no-local-file\n", false),
+            ("", false),
+        ] {
+            let (reader, mut writer) = UnixStream::pair().unwrap();
+            let (tx, rx) = mpsc::channel();
+            let files = Files::UriList(reader, tx);
+            writer.write_all(data.as_bytes()).unwrap();
+            drop(writer);
+            assert_eq!(rx.try_recv(), Err(mpsc::TryRecvError::Empty));
+            assert_eq!(files.paths().is_ok(), valid);
+            assert_eq!(rx.try_recv().is_ok(), valid);
+        }
+    }
+
+    #[test]
+    fn uri_transfer_discarded_outside_a_target_is_not_acknowledged() {
+        let (reader, _writer) = UnixStream::pair().unwrap();
+        let (tx, rx) = mpsc::channel();
+        drop(Files::UriList(reader, tx));
+        assert_eq!(rx.try_recv(), Err(mpsc::TryRecvError::Disconnected));
+    }
 
     #[test]
     fn uri_drops_use_local_paths_with_escaped_file_names() {
@@ -164,6 +199,26 @@ mod tests {
                 PathBuf::from("/tmp/Minha imagem.jpg"),
                 PathBuf::from("/tmp/a#b.txt")
             ]
+        );
+    }
+
+    #[test]
+    fn fallback_polling_is_reserved_for_wayland_without_a_queue_pump() {
+        assert_eq!(
+            Frame {
+                poll_fallback: true,
+                ..Default::default()
+            }
+            .fallback_poll_interval(),
+            Some(Duration::from_millis(80))
+        );
+        assert_eq!(
+            Frame {
+                poll_fallback: false,
+                ..Default::default()
+            }
+            .fallback_poll_interval(),
+            None
         );
     }
 }

@@ -34,15 +34,15 @@ def validate(gui):
 
     gui.key("ctrl+alt+e")
     gui.messages_tab(SOURCE)
-    gui.click(345, 218)
+    gui.click(506, 190)
     gui.capture("01-conectar")
     assert not calls() and not history()
-    gui.click(396, 407)
+    gui.click(396, 370)
     gui.paste(TOKEN)
     primary()
     gui.capture("02-vincular")
     assert [c["op"] for c in calls()] == ["getMe"]
-    gui.click(328, 340)
+    gui.click(328, 305)
     link = gui.clipboard()
     pair = re.fullmatch(r"https://t[.]me/clodagy_teste_bot[?]start=([a-f0-9]{32})", link)
     assert pair, "Link de vínculo inválido"
@@ -50,14 +50,14 @@ def validate(gui):
     primary()
     wait(lambda: history().get("link", {}).get("chat") == 1500, seconds=4)
     gui.capture("03-vinculado")
-    gui.click(322, 305)
+    gui.click(322, 270)
     time.sleep(.4)
     gui.capture("04-recebida")
     assert [m["text"] for m in history().get("messages", [])] == [INCOMING]
-    gui.click(314, 308)
+    gui.click(314, 270)
     wait(lambda: len(calls()) == 4)
     assert calls()[-1]["offset"] == 5
-    gui.click(344, 500)
+    gui.click(344, 460)
     gui.paste(OUTGOING)
     primary()
     gui.capture("05-confirmar")
@@ -84,23 +84,23 @@ def validate(gui):
     gui.start()
     gui.key("ctrl+alt+e")
     gui.messages_tab(SOURCE)
-    gui.click(345, 218)
+    gui.click(506, 190)
     gui.capture("08-reaberta")
     assert len(history()["messages"]) == 2
     assert len(calls()) == 6
-    gui.click(360, 364)
+    gui.click(360, 329)
     gui.paste(TOKEN)
     primary()
     assert calls()[-1]["op"] == "getMe"
-    gui.click(320, 313)
+    gui.click(320, 270)
     wait(lambda: len(calls()) == 8)
     assert calls()[-1]["offset"] == 5
-    gui.click(694, 277)  # Desconectar
+    gui.click(720, 240)  # Desconectar
     gui.capture("09-desconectada")
     assert history()["link"]["chat"] == 1500
-    gui.click(709, 277)  # Desvincular
+    gui.click(730, 240)  # Desvincular
     gui.capture("10-confirmar-desvinculo")
-    gui.click(343, 341)
+    gui.click(343, 305)
     wait(lambda: "link" not in history(), seconds=3)
     assert len(history()["messages"]) == 2
     assert not gui.turns() and not gui.cli_starts()

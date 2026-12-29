@@ -108,7 +108,7 @@ fn unique_target(name: &str, index: usize, another: Option<usize>) -> Result<Tar
     Ok(Target::Member(index))
 }
 
-pub(super) fn normalize(name: &str) -> String {
+pub(crate) fn normalize(name: &str) -> String {
     name.split_whitespace()
         .map(|word| {
             word.chars()

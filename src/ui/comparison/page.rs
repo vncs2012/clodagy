@@ -53,7 +53,7 @@ impl App {
             .id_salt(("comparison-page", self.comparison.selected))
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                let margin = if ui.available_width() > 700. { 18 } else { 8 };
+                let margin = if draft.is_some() { 0 } else if ui.available_width() > 700. { 18 } else { 8 };
                 egui::Frame::new().inner_margin(margin).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     if let Some(form) = &mut draft {
@@ -357,7 +357,13 @@ impl App {
                 || history.is_none_or(|history| history.outcome != Some(chat::Outcome::Completed)));
         let confirming = self.comparison.confirm_b == Some(key);
         let mut intent = None;
-        style::settings_card(ui).show(ui, |ui| {
+        let frame = style::settings_card(ui);
+        let frame = if selected {
+            frame.stroke((1., style::accent(!ui.visuals().dark_mode)))
+        } else {
+            frame
+        };
+        frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 style::eyebrow(ui, &format!("TENTATIVA {}", SIDES[side]));
@@ -607,50 +613,81 @@ fn elapsed(ms: u64) -> String {
     }
 }
 
+fn comparison_blocker(form: &Draft, agents: &[&crate::agents::Agent]) -> Option<&'static str> {
+    if !form.base.as_ref().is_some_and(Result::is_ok) {
+        return Some("Aguarde uma base Git válida para iniciar.");
+    }
+    if agents.len() < 2 {
+        return Some("Configure dois perfis de conversa em Agentes locais.");
+    }
+    if form
+        .profiles
+        .iter()
+        .any(|id| !agents.iter().any(|a| a.id == *id))
+    {
+        return Some("Selecione um perfil disponível para cada tentativa.");
+    }
+    if form.profiles[0] == form.profiles[1] {
+        return Some("Escolha perfis diferentes para A e B.");
+    }
+    input_blocker(&form.objective, &form.recipe.command)
+}
+
+fn input_blocker(objective: &str, command: &str) -> Option<&'static str> {
+    let objective = objective.trim();
+    if objective.is_empty() {
+        return Some("Descreva o objetivo das duas tentativas.");
+    }
+    if objective.len() > chat::MAX_PROMPT_BYTES {
+        return Some("Reduza o objetivo para até 64 kB.");
+    }
+    if command.trim().is_empty() {
+        return Some("Informe o comando que validará as duas tentativas.");
+    }
+    None
+}
+
+fn attempt_profile(ui: &mut Ui, agents: &[&crate::agents::Agent], profile: &mut String, i: usize) {
+    let selected = agents.iter().find(|a| a.id == *profile);
+    style::settings_card(ui).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal_wrapped(|ui| {
+            if let Some(agent) = selected {
+                style::cli_icon(ui, &agent.family, &agent.caption());
+            }
+            ui.label(RichText::new(format!("Tentativa {}", SIDES[i])).font(style::title_font(17.)));
+            ui.weak(if i == 0 {
+                "Inicia primeiro"
+            } else {
+                "Exige confirmação"
+            });
+        });
+        ui.add_space(4.);
+        egui::ComboBox::from_id_salt(("compare-agent", i))
+            .width(ui.available_width())
+            .truncate()
+            .selected_text(selected.map_or_else(|| "Escolher perfil".into(), |a| a.caption()))
+            .show_ui(ui, |ui| {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                for agent in agents {
+                    ui.selectable_value(profile, agent.id.clone(), agent.caption());
+                }
+            });
+    });
+}
+
 fn form_ui(
     ui: &mut Ui,
     form: &mut Draft,
     project: &Project,
     catalog: &crate::agents::Catalog,
 ) -> Option<Intent> {
-    ui.label(RichText::new("Nova comparação").font(style::title_font(24.)));
-    ui.weak("As duas CLIs receberão o mesmo objetivo em branches e pastas próprias.");
-    ui.strong(project.name());
-    match &form.base {
-        Some(Ok((base, dirty))) => {
-            ui.monospace(format!("Base comum · {}", short(base.commit())))
-                .on_hover_text(base.commit());
-            if *dirty {
-                ui.colored_label(
-                    ui.visuals().warn_fg_color,
-                    "Há alterações locais. Só o conteúdo do commit entra nas tentativas.",
-                );
-            }
-        }
-        Some(Err(e)) => {
-            ui.colored_label(ui.visuals().warn_fg_color, e);
-            if ui.button("Consultar base novamente").clicked() {
-                return Some(Intent::New);
-            }
-        }
-        None => {
-            ui.weak("Conferindo o commit do projeto…");
-        }
-    }
-    ui.separator();
-    ui.strong("Objetivo comum");
-    ui.add(
-        egui::TextEdit::multiline(&mut form.objective)
-            .desired_width(f32::INFINITY)
-            .desired_rows(2)
-            .hint_text("O que as duas tentativas devem entregar?"),
-    );
     let agents: Vec<_> = catalog
         .agents
         .iter()
         .filter(|a| Adapter::for_agent(a).is_some())
         .collect();
-    // A discovery scan can finish after the project page was first opened.
+    // Discovery may complete after the form is open. Never replace an explicit choice.
     for i in 0..2 {
         if form.profiles[i].is_empty()
             && let Some(agent) = agents.iter().find(|a| a.id != form.profiles[1 - i])
@@ -658,79 +695,140 @@ fn form_ui(
             form.profiles[i] = agent.id.clone();
         }
     }
-    for (i, profile) in form.profiles.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
-            ui.strong(format!("Perfil {}", SIDES[i]));
-            egui::ComboBox::from_id_salt(("compare-agent", i))
-                .width(ui.available_width().min(420.))
-                .truncate()
-                .selected_text(
-                    agents
-                        .iter()
-                        .find(|a| a.id == *profile)
-                        .map_or_else(|| "Escolher perfil".into(), |a| a.caption()),
+    let mut intent = None;
+    style::page_column(ui, 960., |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Nova comparação").font(style::title_font(25.)));
+            ui.weak(project.name())
+                .on_hover_text(project.dir.display().to_string());
+            if let Some(Ok((base, _))) = &form.base {
+                ui.label(
+                    RichText::new(format!("Base · {}", short(base.commit())))
+                        .monospace()
+                        .color(style::accent(!ui.visuals().dark_mode)),
                 )
-                .show_ui(ui, |ui| {
-                    for agent in &agents {
-                        ui.selectable_value(profile, agent.id.clone(), agent.caption());
-                    }
-                });
+                .on_hover_text(base.commit());
+            }
         });
-    }
-    if agents.len() < 2 {
-        ui.weak("A comparação precisa de dois perfis locais com suporte a conversa.");
-    }
-    ui.separator();
-    ui.strong("Validação comum · /bin/sh");
-    let recipes: Vec<_> = project
-        .recipes
-        .iter()
-        .filter(|r| r.kind == Kind::Validation)
-        .collect();
-    if !recipes.is_empty() {
-        egui::ComboBox::from_id_salt("comparison-recipe")
-            .selected_text("Usar receita do projeto…")
-            .show_ui(ui, |ui| {
-                for recipe in recipes {
-                    if ui
-                        .selectable_label(form.recipe == *recipe, &recipe.name)
-                        .clicked()
-                    {
-                        form.recipe = recipe.clone();
-                    }
+        ui.weak(
+            "As duas tentativas partem do mesmo commit, cada uma em sua própria pasta e branch.",
+        );
+        match &form.base {
+            Some(Ok((_, true))) => {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    "Há alterações locais. Só o conteúdo do commit entra nas tentativas.",
+                );
+            }
+            Some(Err(error)) => {
+                ui.colored_label(ui.visuals().warn_fg_color, error);
+                if ui.button("Consultar base novamente").clicked() {
+                    let dir = project.dir.clone();
+                    form.lookup = Some(job(ui.ctx(), move || Base::inspect(&dir)));
+                    form.base = None;
+                }
+            }
+            None => {
+                ui.weak("Conferindo o commit do projeto…");
+            }
+            _ => {}
+        }
+        ui.add_space(14.);
+        style::section_title(ui, style::Icon::Compare, "Objetivo comum");
+        ui.add(
+            egui::TextEdit::multiline(&mut form.objective)
+                .id_salt("comparison-objective")
+                .desired_width(f32::INFINITY)
+                .desired_rows(3)
+                .margin(egui::Margin::same(9))
+                .hint_text("O que as duas tentativas devem entregar?"),
+        );
+        ui.add_space(8.);
+        if ui.available_width() >= 680. {
+            ui.columns(2, |cols| {
+                for (i, col) in cols.iter_mut().enumerate() {
+                    attempt_profile(col, &agents, &mut form.profiles[i], i);
                 }
             });
+        } else {
+            for (i, profile) in form.profiles.iter_mut().enumerate() {
+                attempt_profile(ui, &agents, profile, i);
+            }
+        }
+        ui.add_space(10.);
+        style::settings_card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                style::section_title(ui, style::Icon::Queue, "Validação comum");
+                let recipes = project
+                    .recipes
+                    .iter()
+                    .filter(|r| r.kind == Kind::Validation);
+                if recipes.clone().next().is_some() {
+                    egui::ComboBox::from_id_salt("comparison-recipe")
+                        .selected_text("Usar receita do projeto…")
+                        .show_ui(ui, |ui| {
+                            for recipe in recipes {
+                                if ui
+                                    .selectable_label(form.recipe == *recipe, &recipe.name)
+                                    .clicked()
+                                {
+                                    form.recipe = recipe.clone();
+                                }
+                            }
+                        });
+                }
+            });
+            ui.add_space(5.);
+            ui.label("Pasta relativa");
+            ui.add(
+                egui::TextEdit::singleline(&mut form.recipe.folder)
+                    .desired_width(f32::INFINITY)
+                    .hint_text("Deixe em branco para usar a raiz de cada tarefa"),
+            );
+            ui.label("Comando · /bin/sh");
+            ui.add(
+                egui::TextEdit::multiline(&mut form.recipe.command)
+                    .code_editor()
+                    .desired_rows(1)
+                    .desired_width(f32::INFINITY)
+                    .hint_text("Exemplo: cargo test"),
+            );
+            ui.weak("A fila só executa o comando quando você clicar em Validar.");
+        });
+        ui.add_space(8.);
+        let blocker = comparison_blocker(form, &agents);
+        ui.horizontal_wrapped(|ui| {
+            if style::primary(ui, "Criar e iniciar A", blocker.is_none()).clicked() {
+                intent = Some(Intent::Create);
+            }
+            if !project.comparisons.is_empty() && ui.button("Voltar").clicked() {
+                intent = Some(Intent::Back);
+            }
+            if let Some(reason) = blocker {
+                ui.weak(reason);
+            }
+        });
+        ui.add_space(10.);
+    });
+    intent
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{chat, input_blocker};
+
+    #[test]
+    fn comparison_requires_both_objective_and_validation_command() {
+        assert!(input_blocker(" \n ", "cargo test").is_some());
+        assert!(input_blocker("Corrigir a busca", "  \t").is_some());
+        assert!(input_blocker(" Corrigir a busca ", "cargo test").is_none());
     }
-    ui.add(
-        egui::TextEdit::singleline(&mut form.recipe.folder)
-            .desired_width(f32::INFINITY)
-            .hint_text("Pasta relativa · deixe em branco para a raiz da tarefa"),
-    );
-    ui.add(
-        egui::TextEdit::multiline(&mut form.recipe.command)
-            .code_editor()
-            .desired_rows(1)
-            .desired_width(f32::INFINITY)
-            .hint_text("Comando local, por exemplo cargo test"),
-    );
-    ui.weak("O comando será executado pela fila somente ao clicar em Validar.");
-    ui.add_space(4.);
-    let ready = form.base.as_ref().is_some_and(Result::is_ok)
-        && !form.objective.trim().is_empty()
-        && !form.recipe.command.trim().is_empty()
-        && form.profiles[0] != form.profiles[1]
-        && form
-            .profiles
-            .iter()
-            .all(|id| agents.iter().any(|a| a.id == *id));
-    ui.horizontal_wrapped(|ui| {
-        if style::primary(ui, "Criar e iniciar A", ready).clicked() {
-            return Some(Intent::Create);
-        }
-        if !project.comparisons.is_empty() && ui.button("Voltar").clicked() {
-            return Some(Intent::Back);
-        }
-        None
-    })
-    .inner
+
+    #[test]
+    fn comparison_limit_counts_the_trimmed_utf8_bytes() {
+        let limit = "á".repeat(chat::MAX_PROMPT_BYTES / 2);
+        assert!(input_blocker(&format!(" {limit}\n"), "cargo test").is_none());
+        assert!(input_blocker(&format!("{limit}a"), "cargo test").is_some());
+    }
 }

@@ -286,7 +286,9 @@ enabled = false
         time.sleep(2.6)
         send("OFICINA-21")
         assert server.first.wait(15), "Codex não enviou a solicitação ao servidor local"
-        click(111, 195)
+        key("ctrl+alt+k")
+        x("type", "Revisar carrinho")
+        key("Return")
         wait(lambda: json.loads(cfg.read_text())["current"] == 1)
         send("LOJA-42")
         click(*wait(lambda: dialog_button_position(display=env["DISPLAY"]), 5))

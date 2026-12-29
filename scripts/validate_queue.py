@@ -204,7 +204,7 @@ else:
         wait(lambda: capacity.is_file() and capacity.read_text().strip() == str(saved))
 
     def select_project(index):
-        click(105, 160 + index * 35)
+        click(105, 383 + index * 35)
         wait(lambda: workspace()["current"] == index)
 
     def release(stage):
@@ -215,13 +215,13 @@ else:
         time.sleep(.45)
 
     def serial_scenario():
-        click(422, 24)
+        click(106, 187)
         time.sleep(.45)
         empty = queue_header()
         key("ctrl+alt+b")
         run_recipe(0)
         wait(lambda: events() == ["oficina inicio"])
-        click(105, 195)
+        click(105, 418)
         wait(lambda: workspace()["current"] == 1)
         key("ctrl+alt+t")
         wait(lambda: (base / "claude-start").exists())
@@ -236,13 +236,13 @@ else:
         assert events() == ["oficina inicio"]
         key("Escape")
         run_recipe(1)
-        click(422, 24)
+        click(106, 187)
         time.sleep(0.45)
         capture("receitas")
         assert events() == ["oficina inicio"]
         click(146, 344)  # Abrir a tarefa que ocupa a vaga.
         wait(lambda: workspace()["current"] == 0)
-        click(422, 24)
+        click(106, 187)
         release("oficina")
         wait(lambda: "loja inicio" in events())
         (base / "continue").touch()  # O mesmo agente ainda pode iniciar outra validação.

@@ -78,13 +78,14 @@ class OverviewChat(ProjectFlow):
             state["next"] = 8
         self.cfg.write_text(json.dumps(state, ensure_ascii=False), encoding="utf8")
 
-    def check_destination(self, project, task, tab, y=174):
+    def check_destination(self, project, task, tab):
+        y = {"conversa": 188, "quadro": 224, "fluxo": 260, "mensagens": 404}[tab]
         def reached():
             state = self.read()
             if state["current"] != project or state["projects"][project]["dock"][1] != task:
                 return False
-            active = (193, 204, 218) if self.options.light else (34, 47, 66)
-            pixel = ImageGrab.grab(bbox=(tab, y, tab + 1, y + 1), xdisplay=self.display)
+            active = (216, 232, 233) if self.options.light else (39, 68, 71)
+            pixel = ImageGrab.grab(bbox=(196, y, 197, y + 1), xdisplay=self.display)
             return pixel.getpixel((0, 0))[:3] == active
 
         wait(reached, 5)
@@ -98,7 +99,7 @@ class OverviewChat(ProjectFlow):
 def validate(gui):
     gui.key("ctrl+alt+e")
     gui.capture("inicio")
-    gui.click(128, 141)
+    gui.click(144, 595)
     gui.capture("geral")
     assert gui.unread()
     gui.click(383, 135)
@@ -106,18 +107,18 @@ def validate(gui):
     gui.capture("filtro")
     gui.click(766, 257)
     gui.capture("quadro")
-    gui.check_destination(1, 5, 580)
+    gui.check_destination(1, 5, "quadro")
     assert gui.unread()
 
     if not gui.options.light:
         def awaiting_review():
             return gui.read()["projects"][1]["sessions"]["5"]["team_chat"].get("pending")
 
-        gui.click(321, 476)  # Preparar rodada a partir do cartão, sem liberação.
+        gui.click(321, 372)  # Preparar rodada a partir do cartão, sem liberação.
         wait(awaiting_review)
-        gui.click(129, 123)
+        gui.click(144, 631)
         gui.capture("plano")
-        gui.click(1000, 257)  # Finalização bloqueada enquanto o plano aguarda revisão.
+        gui.click(625, 292)  # Finalização bloqueada enquanto o plano aguarda revisão.
         assert awaiting_review() and not gui.primary((310, 420, 553, 665))
         gui.click(605, 257)
         gui.capture("revisao")
@@ -127,36 +128,36 @@ def validate(gui):
         wait(lambda: not awaiting_review())
         assert gui.unread() and not gui.turns()
 
-    gui.click(129, 123)
+    gui.click(144, 631)
     gui.capture("retorno")
     gui.click(742, 138)
     gui.click(193, 183)
     gui.capture("atencao")
     gui.click(700, 257)
     gui.capture("etapa")
-    gui.check_destination(0, 4, 342)
+    gui.check_destination(0, 4, "fluxo")
     assert gui.unread()
 
-    gui.click(129, 123)
+    gui.click(144, 631)
     gui.click(513, 181)
     gui.capture("nao-lidas")
     gui.click(831, 257)
     gui.capture("mensagens")
-    gui.check_destination(0, 3, 736, 169)
+    gui.check_destination(0, 3, "mensagens")
     wait(lambda: not gui.unread(), 5)
-    gui.click(129, 123)
+    gui.click(144, 631)
     gui.capture("sem-mensagens")
     gui.click(58, 181)
     gui.click(363, 139)
     gui.type("bugnaldo")
     gui.click(596, 257)
     gui.capture("fluxo-original")
-    gui.check_destination(0, 1, 255)
+    gui.check_destination(0, 1, "conversa")
     gui.click(296, 229)
     gui.capture("anteriores")
     gui.click(389, 229)
     gui.capture("recentes")
-    gui.click(128, 141)
+    gui.click(144, 595)
     gui.click(740, 137)
     gui.width, gui.height = 720, 680
     gui.x("windowsize", gui.window, gui.width, gui.height)
@@ -185,21 +186,21 @@ def validate_finish(gui):
         gui.click(*wait(lambda: gui.primary((310, 420, 553, 665)), 4))
 
     gui.key("ctrl+alt+e")
-    gui.click(128, 141)
+    gui.click(144, 595)
     gui.capture("equipes")
     select(5)
-    gui.click(1000, 257)
+    gui.click(625, 292)  # Ações de sala ocupam duas linhas.
     gui.capture("confirmar-sala")
     gui.key("Escape")
     assert not sessions(1)["6"].get("finished")
-    gui.click(1000, 257)
+    gui.click(625, 292)
     confirm()
     wait(lambda: sessions(1)["6"].get("finished"))
     assert gui.read()["current"] == 0 and not sessions(0)["2"].get("finished")
     assert sessions(1)["5"]["finished_team"] == [5, 6]
     gui.capture("sala-finalizada")
     select(1)
-    gui.click(1000, 257)
+    gui.click(625, 292)
     gui.capture("confirmar-fluxo")
     confirm()
     wait(lambda: sessions(0)["2"].get("finished"))
@@ -208,13 +209,13 @@ def validate_finish(gui):
     gui.start()
     gui.key("ctrl+alt+e")
     gui.capture("historico")
-    gui.click(128, 141)
-    gui.click(903, 182)
+    gui.click(144, 595)
+    gui.click(976, 182)  # Finalizadas, depois do filtro Em aberto.
     gui.capture("finalizadas")
     assert sessions(0)["1"]["finished_team"] == [1, 2]
     assert sessions(1)["5"]["finished_team"] == [5, 6]
     select(5)
-    gui.click(1000, 257)
+    gui.click(1000, 257)  # Reabrir equipe cabe na primeira linha.
     wait(lambda: not sessions(1)["5"].get("finished"))
     assert not sessions(1)["6"]["finished"] and sessions(1)["7"]["finished"]
     assert sessions(1)["5"]["team_chat"]["draft"] == "Rascunho da sala"
@@ -222,7 +223,9 @@ def validate_finish(gui):
     assert sessions(0)["2"]["finished"] and gui.unread()
     select(1)
     gui.click(600, 257)
-    gui.click(765, 112)  # Reabrir pelo cabeçalho do fluxo.
+    gui.click(69, 151)  # O cabeçalho de reabertura fica no Resumo.
+    gui.capture("reabrir-fluxo")
+    gui.click(813, 112)  # Reabrir pelo cabeçalho do fluxo.
     wait(lambda: not sessions(0)["1"].get("finished"))
     assert not sessions(0)["2"]["finished"]
     assert len(sessions(0)["2"]["chat"]["messages"]) == 38

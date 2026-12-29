@@ -69,10 +69,10 @@ def validate(gui):
     gui.review_round()
     assert source.read_bytes() == DIRTY and not snapshots(gui.project)
     if not active:
-        gui.click(590, 273)  # Checkpoints.
+        gui.click(790, 228)  # Checkpoints.
         gui.capture("sem-checkpoint-configuracao")
-        gui.click(66, 364)  # Desmarque Implementação.
-        gui.click(590, 273)
+        gui.click(270, 338)  # Desmarque Implementação.
+        gui.click(790, 228)
         gui.capture("sem-checkpoint-desmarcado")
     gui.click_button("start-full")
     try:
@@ -95,9 +95,9 @@ def validate(gui):
     assert header == {"task": step["task"], "record": step["checkpoint"]}
     assert record.parent.name == str(step["task"]) and contents == DIRTY
     assert header["record"]["label"] == f"Automático · Antes de {IMPLEMENTATION}"
-    gui.open_flow()
+    gui.team_tab(360)
     gui.capture("automatico-etapa")
-    gui.click(805, 433)   # Ver checkpoint.
+    gui.click(900, 393)   # Ver checkpoint.
     gui.capture("automatico-historico")
     gui.click(958, 604)   # Revisar.
     gui.capture("automatico-previa")

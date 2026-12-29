@@ -3,6 +3,7 @@
 mod acceptance;
 mod autonomy;
 mod checkout;
+mod column;
 mod consultations;
 mod continuity;
 mod decisions;
@@ -62,6 +63,10 @@ pub(super) struct Controller {
     editor: page::Editor,
     telegram: telegram::Controller,
     live: HashMap<u64, Launch>,
+    preparing: HashMap<u64, column::Preparing>,
+    queue: HashMap<u64, Vec<column::Request>>,
+    siblings: std::collections::BTreeMap<(u64, u64), Launch>,
+    column_trust: HashMap<u64, Folder>,
     autonomy: HashMap<u64, autonomy::Batch>,
     pending: HashMap<u64, Pending>,
     decisions: Vec<TeamDecision>,
@@ -76,6 +81,7 @@ struct SyncPlan {
 }
 
 struct Launch {
+    column: Option<column::Execution>,
     file_sync: SyncPlan,
     machines: std::collections::BTreeMap<usize, crate::machine::Machine>,
     machines_approved: bool,
@@ -222,6 +228,14 @@ impl Launch {
                 text.push_str(&progress.prompt());
             }
         }
+        if let Some(column) = &self.column {
+            text.push_str(&column.instructions(
+                i,
+                self.team.runs_skill(),
+                self.step_tree(i).is_some(),
+                self.team.steps[i].requires_verdict,
+            ));
+        }
         text
     }
 }
@@ -239,6 +253,18 @@ impl App {
         goal: &str,
         chat_mode: bool,
     ) -> Result<Launch, String> {
+        self.build_launch(index, parent, team, goal, chat_mode, false)
+    }
+
+    fn build_launch(
+        &self,
+        index: usize,
+        parent: u64,
+        team: &Template,
+        goal: &str,
+        chat_mode: bool,
+        sibling: bool,
+    ) -> Result<Launch, String> {
         let goal = Run::new(parent, team, goal, false)?.goal;
         let project = &self.state.projects[index];
         let room = chat_mode.then_some(parent);
@@ -251,8 +277,9 @@ impl App {
             .as_ref()
             .ok_or("Selecione uma conversa principal.")?;
         if self.scan.is_some()
-            || project.team_view(room).is_some_and(Run::active)
-            || self.teams.live.contains_key(&parent)
+            || (!sibling
+                && (project.team_view(room).is_some_and(Run::active)
+                    || self.teams.live.contains_key(&parent)))
         {
             return Err("Aguarde o fim da verificação de perfis ou da equipe atual.".into());
         }
@@ -283,6 +310,7 @@ impl App {
         }
         static NEXT_LAUNCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Ok(Launch {
+            column: None,
             file_sync: Default::default(),
             machines: Default::default(),
             machines_approved: false,
@@ -322,7 +350,19 @@ impl App {
         i: usize,
     ) -> Result<(), String> {
         let step = &live.team.steps[i];
-        let board = self.autonomy_dispatch_board(project, run.parent, live, run)?;
+        let board = if live.column.is_some() {
+            let room = self
+                .room_data(project, run.parent)
+                .ok_or("Sala indisponível.")?;
+            if !room.board.column_running
+                || room.board.active != live.continuity.card.as_ref().map(|c| c.id)
+            {
+                return Err("O cartão perdeu a autorização de execução.".into());
+            }
+            None
+        } else {
+            self.autonomy_dispatch_board(project, run.parent, live, run)?
+        };
         if let Some(entry) = &step.skill_entry {
             crate::team::skill::check_entry(entry)?;
             live.check_mobile_skill()?;
@@ -459,7 +499,18 @@ impl App {
     /// in the same conversation. A later reply must never unlock a failed step.
     pub(super) fn collect_team_results(&mut self, ctx: &egui::Context) {
         let mut transfers = Vec::new();
-        for (&parent, live) in &mut self.teams.live {
+        let launches = self
+            .teams
+            .live
+            .iter_mut()
+            .map(|(&id, l)| (id, None, l))
+            .chain(
+                self.teams
+                    .siblings
+                    .iter_mut()
+                    .map(|(&(id, card), l)| (id, Some(card), l)),
+            );
+        for (parent, sibling, live) in launches {
             let Some(p) = self
                 .state
                 .projects
@@ -468,7 +519,14 @@ impl App {
             else {
                 continue;
             };
-            let Some(run) = p.team_view(live.room) else {
+            let running = match sibling {
+                Some(card) => p.sessions[&parent]
+                    .team_chat
+                    .as_ref()
+                    .and_then(|room| room.parallel.get(&card)),
+                None => p.team_view(live.room),
+            };
+            let Some(run) = running else {
                 continue;
             };
             let mut updates = Vec::new();
@@ -478,6 +536,7 @@ impl App {
                 }
                 let Some(id) = step.task else { continue };
                 let (role, profile) = live.consultations.current(i, live);
+                let role = role.to_owned();
                 let history = p.sessions.get(&id).and_then(|m| m.chat.as_ref());
                 let measured = live
                     .consultations
@@ -509,6 +568,9 @@ impl App {
                             continue;
                         }
                         result.complete(answer);
+                        if let Some(column) = &mut live.column {
+                            column.record(i, live.team.runs_skill(), &mut result, answer);
+                        }
                         acceptance::hold_for_check(&mut result);
                     }
                     Some(Outcome::Failed) if live.machines.contains_key(&i) => {
@@ -534,7 +596,7 @@ impl App {
                 let post = live.room.map(|_| crate::team::room::Post {
                     starts_round: false,
                     speaker: crate::team::room::Speaker::Member,
-                    name: role.to_owned(),
+                    name: role,
                     text: excerpt(
                         answer
                             .or_else(|| history.and_then(|h| h.status.as_deref()))
@@ -559,7 +621,19 @@ impl App {
                 if result.state != State::Running {
                     live.consultations.finish(i);
                 }
-                p.team_view_mut(live.room).unwrap().steps[i] = result;
+                let target = match sibling {
+                    Some(card) => p
+                        .sessions
+                        .get_mut(&parent)
+                        .unwrap()
+                        .team_chat
+                        .as_mut()
+                        .unwrap()
+                        .parallel
+                        .get_mut(&card),
+                    None => p.team_view_mut(live.room),
+                };
+                target.unwrap().steps[i] = result;
                 if let Some(post) = post
                     && let Some(room) = p
                         .sessions
@@ -578,6 +652,7 @@ impl App {
     }
 
     pub(super) fn poll_teams(&mut self, ctx: &egui::Context) {
+        self.poll_columns(ctx);
         self.poll_autonomy_preparation(ctx);
         if self.scan.is_none() {
             self.dirty |= self.teams.telegram.poll(&mut self.state.projects);
@@ -597,77 +672,119 @@ impl App {
             .dispatch_order
             .parents(self.teams.live.keys().copied());
         for parent in parents {
-            let mut live = self.teams.live.remove(&parent).unwrap();
-            let Some(index) = self
-                .state
-                .projects
-                .iter()
-                .position(|p| p.sessions.contains_key(&parent))
-            else {
-                self.teams.dispatch_order.remove(parent);
-                self.teams.autonomy.remove(&parent);
-                continue;
-            };
-            let p = &self.state.projects[index];
-            let Some(run) = p.team_view(live.room).filter(|run| run.parent == parent) else {
-                self.teams.dispatch_order.remove(parent);
-                self.teams.autonomy.remove(&parent);
-                continue;
-            };
-            if !acceptance::needs_polling(run, &live, &capacity) {
-                self.teams.live.insert(parent, live);
-                continue;
-            }
-            // Scheduling needs only this round. Avoid copying archived receipts and
-            // potentially long instructions each time a validation is polled.
-            let mut run = Run {
-                parent: run.parent,
-                name: run.name.clone(),
-                goal: run.goal.clone(),
-                constraints: run.constraints.clone(),
-                criteria: run.criteria.clone(),
-                share: run.share,
-                steps: run.steps.clone(),
-                plan: Vec::new(),
-                info: run.info.clone(),
-                previous: Vec::new(),
-            };
-            let before = run.steps.iter().map(|s| s.state).collect::<Vec<_>>();
-            self.advance_team(ctx, index, &mut run, &mut live, &mut capacity);
-            let active = run.active();
-            if run
-                .steps
-                .iter()
-                .zip(&before)
-                .any(|(step, old)| step.state == State::Running && *old != State::Running)
-            {
-                self.teams.dispatch_order.dispatched(parent);
-            }
-            let changed = run.steps.iter().map(|s| s.state).ne(before);
-            let project = &mut self.state.projects[index];
-            if changed {
-                self.dirty = true;
-                ctx.request_repaint();
-            }
-            if let Some(id) = live.room
-                && let Some(room) = project
-                    .sessions
-                    .get_mut(&id)
-                    .and_then(|m| m.team_chat.as_mut())
-            {
-                room.sync_states(&run);
-            }
-            project.team_view_mut(live.room).unwrap().steps = run.steps;
-            if active {
-                self.teams.live.insert(parent, live);
-            } else {
-                self.teams.dispatch_order.remove(parent);
-                self.notify_team_finished(ctx, index, parent, live.room);
-                if live.room.is_some() {
-                    let card = live.continuity.card.as_ref().map(|card| card.id);
-                    self.finish_round(ctx, index, parent, live);
-                    self.advance_autonomy(ctx, index, parent, card);
+            // The same dispatcher, quota checks and correction path serve every
+            // card. Temporarily focus each sibling while advancing its state.
+            let cards = self
+                .teams
+                .siblings
+                .range((parent, 0)..=(parent, u64::MAX))
+                .map(|(&(_, card), _)| card)
+                .collect::<Vec<_>>();
+            let original = self.teams.live[&parent]
+                .continuity
+                .card
+                .as_ref()
+                .map(|c| c.id);
+            self.poll_parent(ctx, parent, &mut capacity);
+            for card in cards {
+                if self.focus_column(parent, card) {
+                    self.poll_parent(ctx, parent, &mut capacity);
                 }
+            }
+            if let Some(card) = original
+                && !self.focus_column(parent, card)
+                && !self.teams.live.contains_key(&parent)
+                && let Some((&(_, next), _)) = self
+                    .teams
+                    .siblings
+                    .range((parent, 0)..=(parent, u64::MAX))
+                    .next()
+            {
+                self.focus_column(parent, next);
+            }
+        }
+    }
+
+    fn poll_parent(
+        &mut self,
+        ctx: &egui::Context,
+        parent: u64,
+        capacity: &mut acceptance::Capacity,
+    ) {
+        let mut live = self.teams.live.remove(&parent).unwrap();
+        let Some(index) = self
+            .state
+            .projects
+            .iter()
+            .position(|p| p.sessions.contains_key(&parent))
+        else {
+            self.teams.dispatch_order.remove(parent);
+            self.teams.autonomy.remove(&parent);
+            return;
+        };
+        let p = &self.state.projects[index];
+        let Some(run) = p.team_view(live.room).filter(|run| run.parent == parent) else {
+            self.teams.dispatch_order.remove(parent);
+            self.teams.autonomy.remove(&parent);
+            return;
+        };
+        if !acceptance::needs_polling(run, &live, capacity) {
+            self.teams.live.insert(parent, live);
+            return;
+        }
+        // Scheduling needs only this round. Avoid copying archived receipts and
+        // potentially long instructions each time a validation is polled.
+        let mut run = Run {
+            parent: run.parent,
+            name: run.name.clone(),
+            goal: run.goal.clone(),
+            constraints: run.constraints.clone(),
+            criteria: run.criteria.clone(),
+            share: run.share,
+            steps: run.steps.clone(),
+            plan: Vec::new(),
+            info: run.info.clone(),
+            previous: Vec::new(),
+        };
+        let before = run.steps.iter().map(|s| s.state).collect::<Vec<_>>();
+        self.advance_team(ctx, index, &mut run, &mut live, capacity);
+        let active = run.active();
+        if run
+            .steps
+            .iter()
+            .zip(&before)
+            .any(|(step, old)| step.state == State::Running && *old != State::Running)
+        {
+            self.teams.dispatch_order.dispatched(parent);
+        }
+        let changed = run.steps.iter().map(|s| s.state).ne(before);
+        let project = &mut self.state.projects[index];
+        if changed {
+            self.dirty = true;
+            ctx.request_repaint();
+        }
+        if let Some(id) = live.room
+            && let Some(room) = project
+                .sessions
+                .get_mut(&id)
+                .and_then(|m| m.team_chat.as_mut())
+        {
+            room.sync_states(&run);
+        }
+        project.team_view_mut(live.room).unwrap().steps = run.steps;
+        if active {
+            self.teams.live.insert(parent, live);
+        } else {
+            self.teams.dispatch_order.remove(parent);
+            if live.column.is_some() {
+                self.finish_column(ctx, index, parent, live);
+                return;
+            }
+            self.notify_team_finished(ctx, index, parent, live.room);
+            if live.room.is_some() {
+                let card = live.continuity.card.as_ref().map(|card| card.id);
+                self.finish_round(ctx, index, parent, live);
+                self.advance_autonomy(ctx, index, parent, card);
             }
         }
     }

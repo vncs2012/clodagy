@@ -1,4 +1,5 @@
 //! Read issue snapshots through the authenticated local CLIs.
+mod bugnaldo;
 use crate::{
     git, process,
     pull_request::{self, Provider},
@@ -23,8 +24,10 @@ pub(crate) struct Source {
 
 impl Source {
     /// Compare the issue to the checkout's effective fetch URLs without network access.
-    pub(crate) fn belongs_to_repository(&self, dir: &Path) -> Result<bool, String> {
+    pub(crate) fn verify_repository(&self, dir: &Path) -> Result<(), String> {
         let link = Link::parse(&self.url, None).ok_or("O link de origem do cartão é inválido.")?;
+        let code = bugnaldo::target(&link.project, &self.labels)?;
+        let expected = code.as_ref().unwrap_or(&link.project);
         let mut command = git::local_command(dir);
         command.arg("remote");
         let (status, output) = git::capture(command, 64 * 1024)?;
@@ -34,6 +37,10 @@ impl Source {
         let remotes =
             std::str::from_utf8(&output).map_err(|_| "A lista de remotos do Git é inválida.")?;
         for name in remotes.lines() {
+            // A secondary remote for another project must not authorize a shared-board task.
+            if code.is_some() && name != "origin" {
+                continue;
+            }
             let mut command = git::local_command(dir);
             command.args(["remote", "get-url", "--all", "--", name]);
             let (status, urls) = git::capture(command, 64 * 1024)?;
@@ -42,14 +49,33 @@ impl Source {
             }
             let urls =
                 std::str::from_utf8(&urls).map_err(|_| "O endereço do remoto Git é inválido.")?;
-            if urls
+            if code.is_some() {
+                if urls
+                    .lines()
+                    .next()
+                    .is_some_and(|url| remote_matches_project(url, expected))
+                {
+                    return Ok(());
+                }
+            } else if urls
                 .lines()
-                .any(|url| remote_matches_project(url, &link.project))
+                .any(|url| remote_matches_project(url, expected))
             {
-                return Ok(true);
+                return Ok(());
             }
         }
-        Ok(false)
+        if code.is_some() {
+            Err(format!(
+                "A issue de {} aponta para {}. O remoto origin desta pasta não corresponde ao projeto indicado pelo Seu-Bugnaldo.",
+                link.project.path(),
+                expected.path()
+            ))
+        } else {
+            Err(format!(
+                "Nenhum remoto Git corresponde a {}. Se for um quadro compartilhado, confira o perfil local do Seu-Bugnaldo.",
+                link.project.path()
+            ))
+        }
     }
 
     pub(crate) fn link(&self) -> Option<(String, String)> {
@@ -195,10 +221,12 @@ fn remote_matches_project(input: &str, project: &Project) -> bool {
     if !matches!(url.scheme(), "https" | "ssh")
         || url.query().is_some()
         || url.fragment().is_some()
-        || url.password().is_some()
+        || (url.scheme() == "ssh" && url.password().is_some())
     {
         return false;
     }
+    // HTTPS fetch URLs may contain userinfo. Only compare the parsed host,
+    // port and repository path. Never display the local URL in diagnostics.
     // SSH's port identifies the transport, not the web service port.
     let same_host = if url.scheme() == "ssh" {
         url.host_str()
@@ -517,6 +545,36 @@ mod tests {
     use serde_json::{Value, json};
 
     #[test]
+    fn https_fetch_identity_ignores_userinfo_but_requires_the_expected_project() {
+        let project = Link::parse("https://gitlab.example/group/app/-/issues/1", None)
+            .unwrap()
+            .project;
+        assert!(remote_matches_project(
+            "https://user:fake%40test@gitlab.example/group/app.git",
+            &project
+        ));
+        for remote in [
+            "https://user:example@gitlab.example/group/other.git",
+            "https://user:example@gitlab.example:9443/group/app.git",
+            "https://gitlab.example:example@other.example/group/app.git",
+            "https://user:example@gitlab.example/group/app.git?x=1",
+            "https://user:example@gitlab.example/group/app.git#other",
+            "http://user:example@gitlab.example/group/app.git",
+            "ssh://git:example@gitlab.example/group/app.git",
+        ] {
+            assert!(!remote_matches_project(remote, &project));
+        }
+        // The exception is local to Git remotes, not links imported into cards.
+        assert!(
+            Link::parse(
+                "https://user:example@gitlab.example/group/app/-/issues/1",
+                None
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
     fn source_checks_fetch_remotes_in_the_checkout_without_contacting_them() {
         let folder = std::env::temp_dir().join(format!(
             "clodagy-issue-repository-{}-{}",
@@ -537,12 +595,12 @@ mod tests {
             url: "https://github.com/org/app/issues/4".into(),
             labels: vec![],
         };
-        assert!(source.belongs_to_repository(&folder).unwrap());
+        assert!(source.verify_repository(&folder).is_ok());
         let wrong = Source {
             url: "https://github.com/org/other/issues/4".into(),
             labels: vec![],
         };
-        assert!(!wrong.belongs_to_repository(&folder).unwrap());
+        assert!(wrong.verify_repository(&folder).is_err());
         run(&[
             "remote",
             "add",
@@ -553,12 +611,21 @@ mod tests {
             url: "https://gitlab.example/Team/Web/App/-/issues/5".into(),
             labels: vec![],
         };
-        assert!(gitlab.belongs_to_repository(&folder).unwrap());
+        assert!(gitlab.verify_repository(&folder).is_ok());
         let wrong_case = Source {
             url: "https://gitlab.example/team/Web/App/-/issues/5".into(),
             labels: vec![],
         };
-        assert!(!wrong_case.belongs_to_repository(&folder).unwrap());
+        assert!(wrong_case.verify_repository(&folder).is_err());
+        run(&[
+            "remote",
+            "set-url",
+            "gitlab",
+            "https://tester:fixture-credential@gitlab.example/Team/Web/App.git",
+        ]);
+        gitlab.verify_repository(&folder).unwrap();
+        let diagnostic = wrong_case.verify_repository(&folder).unwrap_err();
+        assert!(!diagnostic.contains("fixture-credential") && !diagnostic.contains("tester"));
         assert!(remote_matches_project(
             "https://gitlab.example/Team/Web/App.git",
             &Link::parse(&gitlab.url, None).unwrap().project

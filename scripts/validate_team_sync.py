@@ -138,7 +138,7 @@ def validate(gui):
     copy = Path(gui.turns()[0]["cwd"])
     assert copy.name.startswith(".clodagy-") and copy.parent == gui.home
     assert (copy / "resultado.txt").exists()
-    gui.click(286, 185)
+    gui.team_tab(286)
     gui.capture("retorno")
     gui.click(420, 819)
     gui.capture("consulta")

@@ -40,6 +40,12 @@ fn suffix<'a>(filename: &'a str, base: &str) -> Option<&'a str> {
     Some(name)
 }
 
+// The Linux desktop distribution installs /usr/bin/grok-bot through
+// alternatives. A user's own launcher with the same name is still a profile.
+fn is_desktop_app(command: &str, target: &Path) -> bool {
+    command == "grok-bot" && target.ends_with("Grok Bot/grok-bot")
+}
+
 pub fn commands(base: &str, dirs: &[PathBuf]) -> BTreeMap<String, PathBuf> {
     let mut found = BTreeMap::new();
     for dir in dirs {
@@ -54,7 +60,7 @@ pub fn commands(base: &str, dirs: &[PathBuf]) -> BTreeMap<String, PathBuf> {
                 continue;
             }
             let path = entry.path();
-            if validate(&path).is_ok() {
+            if validate(&path).is_ok_and(|target| !is_desktop_app(&name, &target)) {
                 found.insert(name, path);
             }
         }
@@ -190,6 +196,26 @@ pub fn discover(
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+    #[test]
+    fn grok_desktop_is_not_a_terminal_profile_or_a_shadow_of_a_named_cli() {
+        let root = std::env::temp_dir().join(format!("clodagy-grok-{}", std::process::id()));
+        let desktop = root.join("Grok Bot");
+        let system = root.join("bin");
+        let local = root.join("local");
+        for dir in [&desktop, &system, &local] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        fs::copy("/bin/true", desktop.join("grok-bot")).unwrap();
+        symlink(desktop.join("grok-bot"), system.join("grok-bot")).unwrap();
+        assert!(commands("grok", std::slice::from_ref(&system)).is_empty());
+        symlink("/bin/sh", local.join("grok-bot")).unwrap();
+        assert_eq!(
+            commands("grok", &[system, local.clone()])["grok-bot"],
+            local.join("grok-bot")
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn local_profiles_respect_path_order_and_exclude_helpers() {
         let root = std::env::temp_dir().join(format!("clodagy-profiles-{}", std::process::id()));

@@ -97,8 +97,20 @@ enum Action {
 impl App {
     pub(super) fn diagnostics_page(&mut self, ui: &mut Ui) {
         let scanning = self.scan.is_some();
-        ui.label(RichText::new("Central de diagnóstico").font(style::title_font(22.)));
-        ui.weak("Verifique instalações locais e acompanhe sessões do Clodagy.");
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Central de diagnóstico").font(style::title_font(22.)));
+            if !scanning && !self.catalog.agents.is_empty() {
+                let count = self.catalog.agents.iter().filter(|a| a.ready).count();
+                ui.colored_label(
+                    style::accent(!ui.visuals().dark_mode),
+                    format!(
+                        "{count} de {} perfis disponíveis",
+                        self.catalog.agents.len()
+                    ),
+                );
+            }
+        });
+        ui.weak("Verifique os perfis locais e acompanhe as sessões. O relatório copia apenas contagens e estados.");
         let mut copy = false;
         ui.horizontal_wrapped(|ui| {
             let refresh_label = if scanning {
@@ -255,44 +267,70 @@ fn cli_list(
         "perfis exibidos",
         "Nenhum perfil corresponde aos filtros.",
     );
-    for agent in agents.iter().take(filters.visible_rows.max(PAGE_SIZE)) {
-        card(ui, |ui| {
-            let state = Availability::of(agent);
-            let support = if !agent.ready {
-                "Suporte local não confirmado"
-            } else if Adapter::for_agent(agent).is_some() {
-                "Chat e terminal"
-            } else {
-                "Somente terminal"
-            };
-            ui.horizontal_wrapped(|ui| {
-                ui.strong(agent.caption());
-                let color = match state {
-                    Availability::Ready => ui.visuals().text_color(),
-                    Availability::Missing => ui.visuals().weak_text_color(),
-                    Availability::Invalid | Availability::ProbeFailed => ui.visuals().warn_fg_color,
-                };
-                ui.colored_label(color, state.badge());
-                ui.weak(support);
+    ui.add_space(5.);
+    let visible = &agents[..agents.len().min(filters.visible_rows.max(PAGE_SIZE))];
+    if ui.available_width() >= 900. {
+        for pair in visible.chunks(2) {
+            ui.columns(2, |columns| {
+                for (ui, agent) in columns.iter_mut().zip(pair) {
+                    profile_details(ui, agent, true);
+                }
             });
-            if let Some(path) = &agent.exe {
-                ui.label(
-                    RichText::new(path.display().to_string())
-                        .monospace()
-                        .small(),
-                );
-            }
-            if let Some(version) = &agent.version {
-                ui.small(version);
-            }
-            ui.small(&agent.diagnostic);
-            if let Some(guidance) = state.guidance() {
-                ui.weak(guidance);
-            }
-        });
+        }
+    } else {
+        for agent in visible {
+            profile_details(ui, agent, false);
+        }
     }
     show_more(ui, filters, agents.len());
     agents_clicked.then_some(Action::Agents)
+}
+
+fn profile_details(ui: &mut Ui, agent: &Agent, paired: bool) {
+    let state = Availability::of(agent);
+    let light = !ui.visuals().dark_mode;
+    let color = match state {
+        Availability::Ready => style::accent(light),
+        Availability::Missing => style::muted(light),
+        Availability::Invalid | Availability::ProbeFailed => ui.visuals().warn_fg_color,
+    };
+    let support = if !agent.ready {
+        "Suporte local não confirmado"
+    } else if Adapter::for_agent(agent).is_some() {
+        "Conversa e terminal"
+    } else {
+        "Somente terminal"
+    };
+    card(ui, |ui| {
+        // Balance short rows while allowing long paths and explanations to wrap.
+        if paired {
+            ui.set_min_height(120.);
+        }
+        ui.horizontal_wrapped(|ui| {
+            style::cli_icon(ui, &agent.family, &agent.name);
+            ui.label(RichText::new(agent.caption()).font(style::title_font(17.)));
+            ui.colored_label(color, state.badge());
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.weak(support);
+            if let Some(version) = &agent.version {
+                ui.weak("·");
+                ui.add(egui::Label::new(version).wrap());
+            }
+        });
+        if let Some(path) = &agent.exe {
+            ui.add(
+                egui::Label::new(RichText::new(path.display().to_string()).monospace())
+                    .wrap()
+                    .selectable(true),
+            );
+        }
+        ui.add_space(3.);
+        ui.add(egui::Label::new(&agent.diagnostic).wrap());
+        if let Some(guidance) = state.guidance() {
+            ui.weak(guidance);
+        }
+    });
 }
 
 fn session_list(
@@ -411,18 +449,22 @@ fn session_list(
 fn guidance(ui: &mut Ui) -> Option<Action> {
     let mut action = None;
     card(ui, |ui| {
-        ui.strong("CLI ausente ou indisponível");
+        style::section_title(ui, style::Icon::Agents, "CLI ausente ou indisponível");
         ui.label("Confirme o caminho da instalação, as permissões e o destino de links simbólicos. Após um ajuste no PATH, reinicie o Clodagy pelo ambiente que recebeu a alteração.");
         if ui.button("Abrir Agentes").clicked() {
             action = Some(Action::Agents);
         }
     });
     card(ui, |ui| {
-        ui.strong("CLI disponível apenas no terminal");
+        style::section_title(
+            ui,
+            style::Icon::Workspace,
+            "CLI disponível apenas no terminal",
+        );
         ui.label("O chat depende de um protocolo reconhecido nesta versão. Perfis cadastrados manualmente têm a permissão do executável verificada sem iniciar a CLI. Para autenticação ou limites, use os comandos e as instruções da própria ferramenta.");
     });
     card(ui, |ui| {
-        ui.strong("Conversa interrompida ou com falha");
+        style::section_title(ui, style::Icon::Alert, "Conversa interrompida ou com falha");
         ui.label("Abra a tarefa e confira o último estado da pasta e da conversa. Retome por lá quando decidir continuar.");
     });
     card(ui, |ui| {
