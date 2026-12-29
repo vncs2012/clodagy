@@ -9,6 +9,24 @@ use execution::native;
 
 const GROUP_RAIL: f32 = 220.;
 const ROUND_RAIL: f32 = 262.;
+const SHORT_RAIL_HEIGHT: f32 = 820.;
+const RAIL_ACTION_HEIGHT: f32 = 34.;
+const RAIL_DIVIDER_HEIGHT: f32 = 6.;
+
+fn pin_room_actions(screen_height: f32, compact: bool, has_room: bool) -> bool {
+    has_room && !compact && screen_height < SHORT_RAIL_HEIGHT
+}
+
+// Keep the heading and its first item together at the initial scroll position.
+// available_height is measured in content coordinates, independent of scrolling.
+fn rail_section(ui: &mut Ui, pinned: bool, gap: f32, first_item_height: f32) {
+    let remaining = ui.available_height();
+    if pinned && remaining < first_item_height {
+        ui.add_space(remaining);
+    }
+    ui.add_space(gap);
+    ui.separator();
+}
 
 #[derive(Default)]
 pub(in crate::ui::teams::page) struct Layout {
@@ -315,10 +333,28 @@ impl App {
         let index = self.state.current;
         let room =
             id.and_then(|id| Roster::project(self.state.projects.get(index)?, id, editor.room));
+        let pin_actions =
+            pin_room_actions(ui.ctx().screen_rect().height(), compact, room.is_some());
+        if pin_actions {
+            // Leave a visible hint of the rooms and roles below the fold.
+            let scroll = &mut ui.spacing_mut().scroll;
+            scroll.floating_allocated_width = 5.;
+            scroll.dormant_handle_opacity = 0.38;
+        }
         egui::ScrollArea::vertical()
             .id_salt(("team-rail-scroll", id, compact))
             .auto_shrink([false, compact])
-            .max_height(if compact { 250. } else { f32::INFINITY })
+            .max_height(if compact {
+                250.
+            } else if pin_actions {
+                // The gaps on both sides of the divider belong to the footer.
+                ui.available_height()
+                    - RAIL_ACTION_HEIGHT
+                    - RAIL_DIVIDER_HEIGHT
+                    - 2. * ui.spacing().item_spacing.y
+            } else {
+                f32::INFINITY
+            })
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 3.;
                 if let Some(room) = room {
@@ -377,7 +413,7 @@ impl App {
                         editor.workspace.agent.is_some(),
                         Icon::Agents,
                         "Agentes",
-                        Some("Orquestrador e papéis"),
+                        (!pin_actions).then_some("Orquestrador e papéis"),
                         None,
                     )
                     .clicked()
@@ -391,7 +427,7 @@ impl App {
                         false,
                         Icon::Folder,
                         "Biblioteca",
-                        Some("Equipes salvas"),
+                        (!pin_actions).then_some("Equipes salvas"),
                         None,
                     )
                     .clicked()
@@ -403,31 +439,26 @@ impl App {
                         editor.focus_step = None;
                         editor.workspace.reset_selection();
                     }
-                    ui.add_space(6.);
-                    ui.separator();
-                    if rail_row(
-                        ui,
-                        false,
-                        Icon::Plus,
-                        "Nova conversa",
-                        Some("Abrir uma sala de equipe"),
-                        None,
-                    )
-                    .clicked()
-                    {
-                        new_room = true;
-                    }
-                    if rail_row(
-                        ui,
-                        false,
-                        Icon::Settings,
-                        "Gerenciar equipes",
-                        Some("Editar e organizar a biblioteca"),
-                        None,
-                    )
-                    .clicked()
-                    {
-                        manage_teams = true;
+                    rail_section(ui, pin_actions, 6., 94.);
+                    if !pin_actions {
+                        new_room = rail_row(
+                            ui,
+                            false,
+                            Icon::Plus,
+                            "Nova conversa",
+                            Some("Abrir uma sala de equipe"),
+                            None,
+                        )
+                        .clicked();
+                        manage_teams = rail_row(
+                            ui,
+                            false,
+                            Icon::Settings,
+                            "Gerenciar equipes",
+                            Some("Editar e organizar a biblioteca"),
+                            None,
+                        )
+                        .clicked();
                     }
                 }
                 ui.horizontal_wrapped(|ui| {
@@ -451,11 +482,13 @@ impl App {
                     if conversations.peek().is_none() {
                         continue;
                     }
-                    ui.weak(if project.standalone {
+                    let project_name = if project.standalone {
                         "Sem projeto".into()
                     } else {
                         project.name()
-                    });
+                    };
+                    ui.add(egui::Label::new(RichText::new(&project_name).weak()).truncate())
+                        .on_hover_text(project_name);
                     for (task, meta, room) in conversations {
                         let state = room.run.as_ref().map(|r| self.conversation_status(r));
                         let unread = room.mailbox.unread();
@@ -549,14 +582,12 @@ impl App {
                     }
                 }
                 if let Some(room) = room {
-                    ui.add_space(9.);
-                    ui.separator();
+                    rail_section(ui, pin_actions, 9., 82.);
                     ui.strong("Agentes");
                     coordinator = self.team_roster(ui, editor, room);
                 }
                 if !editor.library {
-                    ui.add_space(10.);
-                    ui.separator();
+                    rail_section(ui, pin_actions, 10., 74.);
                     ui.strong("Supervisão");
                     if id.is_some()
                         && rail_row(
@@ -591,6 +622,21 @@ impl App {
                     }
                 }
             });
+        if pin_actions {
+            ui.add(egui::Separator::default().spacing(RAIL_DIVIDER_HEIGHT));
+            ui.horizontal(|ui| {
+                let width = ui.available_width() - 32. - ui.spacing().item_spacing.x;
+                new_room = ui
+                    .add_sized(
+                        [width, RAIL_ACTION_HEIGHT],
+                        style::secondary("+ Nova conversa"),
+                    )
+                    .on_hover_text("Abrir uma sala de equipe")
+                    .clicked();
+                manage_teams =
+                    style::icon_button(ui, Icon::Settings, "Gerenciar equipes", false).clicked();
+            });
+        }
         if coordinator && let Some(id) = editor.room {
             editor.workspace.reset_selection();
             editor.tab = Tab::Chat;
@@ -1157,6 +1203,18 @@ fn agent_entries(history: Option<&History>, author: timeline::Author) -> Vec<tim
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_room_rail_pins_actions_without_changing_popup_or_tall_layouts() {
+        for height in [690., 720., 740., 768.] {
+            assert!(pin_room_actions(height, false, true));
+        }
+        assert!(!pin_room_actions(820., false, true));
+        assert!(!pin_room_actions(939., false, true));
+        assert!(!pin_room_actions(940., false, true));
+        assert!(!pin_room_actions(740., true, true));
+        assert!(!pin_room_actions(740., false, false));
+    }
 
     #[test]
     fn agent_conversations_keep_older_messages_attachments_and_formatted_replies() {
